@@ -18,6 +18,10 @@ enum CatNestApp {
             DevTools.exportSpriteSheet(to: path)
             return
         }
+        if let path = value(after: "--tutorial-preview") {
+            DevTools.exportTutorialPreview(to: path)
+            return
+        }
         if let path = value(after: "--panel-preview") {
             DevTools.exportPanelPreview(to: path)
             return
@@ -52,6 +56,7 @@ enum CatNestApp {
         options.debugFast = arguments.contains("--debug-fast")
         options.debugCabinet = arguments.contains("--debug-cabinet")
         options.debugTreat = arguments.contains("--debug-treat")
+        options.debugTutorial = arguments.contains("--debug-tutorial")
         options.debugPanel = arguments.contains("--debug-panel")
         options.debugBreed = arguments.contains("--debug-breed")
         options.debugRename = arguments.contains("--debug-rename")

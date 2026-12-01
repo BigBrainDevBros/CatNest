@@ -125,6 +125,30 @@ enum DevTools {
         print("面板预览已导出到 \(path)")
     }
 
+    /// 新手教程的每一步，从上到下排成一张图
+    @MainActor static func exportTutorialPreview(to path: String) {
+        let steps = TutorialStep.all(catName: "奶茶")
+        let s = TutorialView.size
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(s.width) * 2 * 2, pixelsHigh: Int(s.height) * 2 * ((steps.count + 1) / 2),
+                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        rep.size = NSSize(width: s.width * 2, height: s.height * CGFloat((steps.count + 1) / 2))
+        let host = NSView(frame: NSRect(origin: .zero, size: rep.size))
+        for (i, step) in steps.enumerated() {
+            let view = TutorialView(frame: NSRect(x: CGFloat(i % 2) * s.width, y: rep.size.height - CGFloat(i / 2 + 1) * s.height,
+                                                  width: s.width, height: s.height))
+            view.step = step
+            view.index = i
+            view.count = steps.count
+            view.arrowX = 60 + CGFloat(i) * 36
+            view.arrowBelowCard = i != 3
+            host.addSubview(view)
+        }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+        print("教程预览已导出到 \(path)")
+    }
+
     /// 喂食碗和饮水机在不同剩余量时的样子
     @MainActor static func exportStations(to path: String) {
         let palette = ToyArtBook().palette

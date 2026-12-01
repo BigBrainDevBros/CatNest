@@ -7,6 +7,7 @@ struct LaunchOptions {
     var debugSleep = false          // --debug-sleep：落地就睡觉（测 CPU 用）
     var debugFast = false           // --debug-fast：行为加速，方便测试
     var debugPlay: ToyKind?         // --debug-play <玩具>：落地后马上去玩这个玩具
+    var debugTutorial = false       // --debug-tutorial：不管是不是第一次，都弹出新手教程
     var debugTreat = false          // --debug-treat：自动演示喂猫条
     var debugCabinet = false        // --debug-cabinet：自动演示开柜子、拖玩具
     var debugPanel = false          // --debug-panel：启动 3 秒后自动弹出信息面板
@@ -27,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var loop: GameLoop!
     private var room: Playroom!
     private var infoPanel: InfoPanelController!
+    private var tutorial: TutorialController!
     private var statusBar: StatusBarController!
     private var panelCatID: UUID?               // 信息面板现在显示的是哪只猫
     private var userWasAway = false
@@ -85,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.room.refill(self.room.fountain)
         }
         statusBar.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
+        statusBar.onTutorial = { [unowned self] in self.startTutorial() }
         statusBar.onChangeLanguage = { [unowned self] lang in self.setLanguage(lang) }
         statusBar.refresh()
 
@@ -105,6 +108,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         loop.start()
         if options.debugCabinet { room.runCabinetDemo() }
         if options.debugTreat { room.treats.runDemo() }
+
+        // 新手教程：只有全新的存档（tutorialDone == false）才自动弹；等猫落地了再出来
+        tutorial = TutorialController()
+        tutorial.targetFrame = { [unowned self] target in self.tutorialFrame(target) }
+        tutorial.onFinish = { [unowned self] in
+            self.save.tutorialDone = true
+            self.persist()
+        }
+        if save.tutorialDone == false || options.debugTutorial {
+            perform(#selector(startTutorial), with: nil, afterDelay: 2.5)
+        }
         if options.debugPanel { perform(#selector(debugShowPanel), with: nil, afterDelay: 3) }
         if options.debugRename { perform(#selector(debugRename), with: nil, afterDelay: 3) }
         if options.debugBreed { perform(#selector(debugBreed), with: nil, afterDelay: 2.5) }
@@ -325,6 +339,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             save.needs = first.needs
         }
         store.save(save)
+    }
+
+    /// 开始新手教程（第一次启动，或者从菜单栏点"新手教程"）
+    @objc private func startTutorial() {
+        guard let first = cats.first else { return }
+        infoPanel.close()
+        if save.userHidden { setUserHidden(false) }         // 猫藏着就没法指给你看了
+        tutorial.start(catName: first.name)
+        if options.debugTutorial { tutorial.autoAdvance() }
+    }
+
+    /// 教程气泡要指的东西现在在哪
+    private func tutorialFrame(_ target: TutorialStep.Target) -> CGRect? {
+        guard !save.userHidden, let room else { return nil }
+        switch target {
+        case .cat: return cats.first?.spriteFrame
+        case .feeders: return room.bowl.frame.union(room.fountain.frame)
+        case .treats: return room.treats.frame
+        case .cabinet: return room.cabinet.frame
+        }
     }
 
     @objc private func debugShowPanel() {

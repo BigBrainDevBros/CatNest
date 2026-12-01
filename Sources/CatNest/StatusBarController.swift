@@ -41,6 +41,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let growthItem = NSMenuItem()
     private let fedItem = NSMenuItem()
     private let feedItem = NSMenuItem()
+    private let tutorialItem = NSMenuItem()
     private let toggleItem = NSMenuItem()
     private let languageItem = NSMenuItem()
     private let languageMenu = NSMenu()
@@ -49,6 +50,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     // 闭包回调：菜单本身不知道怎么喂猫，交给 AppDelegate 处理
     var infoProvider: (@MainActor () -> MenuInfo)?
     var onFeed: (@MainActor () -> Void)?
+    var onTutorial: (@MainActor () -> Void)?        // 再看一遍新手教程
     var onToggleHidden: (@MainActor () -> Void)?
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
 
@@ -85,6 +87,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         languageItem.submenu = languageMenu
         menu.addItem(languageItem)
+        tutorialItem.action = #selector(tutorialClicked)
+        tutorialItem.image = NSImage(systemSymbolName: "questionmark.circle", accessibilityDescription: nil)
+        tutorialItem.target = self
+        menu.addItem(tutorialItem)
 
         menu.addItem(.separator())
         quitItem.action = #selector(quitClicked)
@@ -117,6 +123,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         toggleItem.image = NSImage(systemSymbolName: info.isHidden ? "eye" : "eye.slash",
                                    accessibilityDescription: nil)
         languageItem.title = L10n.tr("Language", "语言", "語言")
+        tutorialItem.title = L10n.tr("Show Tutorial", "新手教程", "新手教學")
         rebuildLanguageMenu()
         quitItem.title = L10n.tr("Quit CatNest", "退出 CatNest", "退出 CatNest")
     }
@@ -133,6 +140,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func feedClicked() { onFeed?() }
+    @objc private func tutorialClicked() { onTutorial?() }
     @objc private func toggleClicked() { onToggleHidden?() }
     @objc private func languageSelected(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let lang = AppLanguage(rawValue: raw) else { return }

@@ -239,6 +239,8 @@ final class TreatShelf: PixelMouseHandler {
 
     // MARK: - 查询
 
+    /// 架子在屏幕上的位置
+    var frame: CGRect { panel.frame }
     /// 存档里记的数量：地上没吃的也算，下次打开它们回到架子上
     var savedCount: Int { count + sticks.count }
     var heldStick: TreatStick? { sticks.first { $0.state == .held } }

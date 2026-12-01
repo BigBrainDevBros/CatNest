@@ -47,6 +47,9 @@ final class Cabinet: PixelMouseHandler {
 
     // MARK: - 位置
 
+    /// 柜子在屏幕上的位置（新手教程的气泡要指着它）
+    var frame: CGRect { CGRect(x: leftEdge, y: pos.y, width: rightEdge - leftEdge, height: platform.y - pos.y) }
+
     /// 柜身左右边缘（不算打开的门）
     var leftEdge: CGFloat { pos.x - 9.5 * ps }
     var rightEdge: CGFloat { pos.x + 9.5 * ps }
