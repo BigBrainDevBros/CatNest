@@ -1,0 +1,171 @@
+import Foundation
+
+// MARK: - 颜色小工具
+
+/// 一个 RGB 颜色，每个分量 0...1。
+struct RGB: Equatable {
+    var r: Double
+    var g: Double
+    var b: Double
+
+    init(_ r: Double, _ g: Double, _ b: Double) {
+        self.r = r
+        self.g = g
+        self.b = b
+    }
+
+    /// 用 0xRRGGBB 十六进制写颜色，比如 RGB(hex: 0xF0A04B)
+    init(hex: UInt32) {
+        self.init(Double((hex >> 16) & 0xFF) / 255,
+                  Double((hex >> 8) & 0xFF) / 255,
+                  Double(hex & 0xFF) / 255)
+    }
+
+    /// 整体变亮 / 变暗（f < 1 变暗）
+    func scaled(_ f: Double) -> RGB {
+        RGB(min(r * f, 1), min(g * f, 1), min(b * f, 1))
+    }
+
+    /// 亮度，用来判断是不是深色猫
+    var luminance: Double { 0.2126 * r + 0.7152 * g + 0.0722 * b }
+
+    var bytes: (UInt8, UInt8, UInt8) {
+        (UInt8((r * 255).rounded()), UInt8((g * 255).rounded()), UInt8((b * 255).rounded()))
+    }
+}
+
+// MARK: - 毛色"基因"
+
+/// 底色。rawValue（比如 "orange"）会原样写进存档 JSON，所以以后别随便改名。
+enum FurColor: String, Codable, CaseIterable {
+    case black, gray, orange, cream, chocolate
+
+    var displayName: String {
+        switch self {
+        case .black: return "黑色"
+        case .gray: return "蓝灰色"
+        case .orange: return "橘色"
+        case .cream: return "奶油色"
+        case .chocolate: return "巧克力色"
+        }
+    }
+
+    /// 底色本身
+    var rgb: RGB {
+        switch self {
+        case .black: return RGB(hex: 0x3D3A44)
+        case .gray: return RGB(hex: 0x8D97A8)
+        case .orange: return RGB(hex: 0xF0A04B)
+        case .cream: return RGB(hex: 0xF4DBB0)
+        case .chocolate: return RGB(hex: 0x8C5B3A)
+        }
+    }
+
+    /// 虎斑条纹的颜色（比底色深一点）
+    var stripeRGB: RGB {
+        switch self {
+        case .black: return RGB(hex: 0x2A2830)
+        case .gray: return RGB(hex: 0x667085)
+        case .orange: return RGB(hex: 0xC46F2A)
+        case .cream: return RGB(hex: 0xDDAE76)
+        case .chocolate: return RGB(hex: 0x603C25)
+        }
+    }
+}
+
+/// 一只猫的毛色参数。v0.1 只有三个"基因"，以后做遗传时可以把每一项拆成一对等位基因。
+struct Coat: Codable, Equatable {
+    var base: FurColor
+    var tabby: Bool             // 是否虎斑
+    var whiteSpotting: Double   // 白斑程度：0 = 没有，1 = 几乎全白
+
+    static func random() -> Coat {
+        Coat(base: FurColor.allCases.randomElement()!,
+             tabby: Bool.random(),
+             whiteSpotting: [0, 0, 0, 0.15, 0.3, 0.5, 0.7, 0.9].randomElement()!)
+    }
+
+    /// 遗传：小猫的毛色从爸爸妈妈那里来，带一点随机变异。
+    /// （现在是最简单的规则，以后可以换成真正的显性 / 隐性基因）
+    static func inherit(_ a: Coat, _ b: Coat) -> Coat {
+        // 底色：各有一半机会随爸爸或妈妈，10% 的机会突变成别的颜色
+        var base = Bool.random() ? a.base : b.base
+        if Double.random(in: 0..<1) < 0.1 { base = FurColor.allCases.randomElement()! }
+        // 虎斑：父母都有 → 90%；一方有 → 50%；都没有 → 10%
+        let tabbyChance = (a.tabby && b.tabby) ? 0.9 : ((a.tabby || b.tabby) ? 0.5 : 0.1)
+        // 白斑：取父母的平均，再随机偏一点
+        let white = min(1, max(0, (a.whiteSpotting + b.whiteSpotting) / 2 + .random(in: -0.15...0.15)))
+        return Coat(base: base, tabby: Double.random(in: 0..<1) < tabbyChance, whiteSpotting: (white * 100).rounded() / 100)
+    }
+
+    /// 给人看的描述，比如"橘色虎斑 · 少量白斑"
+    var summary: String {
+        var s = base.displayName + (tabby ? "虎斑" : "")
+        let w = whiteSpotting
+        if w >= 0.85 {
+            s += " · 几乎全白"
+        } else if w >= 0.55 {
+            s += " · 大面积白斑"
+        } else if w >= 0.3 {
+            s += " · 中等白斑"
+        } else if w >= 0.1 {
+            s += " · 少量白斑"
+        }
+        return s
+    }
+}
+
+// MARK: - 调色板
+
+/// 把"颜料编号"(Ink) 翻译成真正的颜色。
+/// 像素图里只记录"这里是底色 / 条纹 / 白色……"，换毛色时只要换调色板。
+struct Palette {
+    private var table: [RGB]
+
+    init(coat: Coat) {
+        let base = coat.base.rgb
+        let dark = base.luminance < 0.35          // 深色猫：眼睛用亮黄色才看得见
+        var t = [RGB](repeating: RGB(0, 0, 0), count: Ink.allCases.count)
+        func set(_ ink: Ink, _ c: RGB) { t[Int(ink.rawValue)] = c }
+
+        set(.outline, dark ? RGB(hex: 0x16131A) : RGB(hex: 0x2B2228))
+        set(.base, base)
+        set(.stripe, coat.base.stripeRGB)
+        set(.shade, base.scaled(0.84))            // 远处的腿稍微暗一点，有立体感
+        set(.white, RGB(hex: 0xFAF7F2))
+        set(.whiteShade, RGB(hex: 0xDCD6CC))
+        set(.eye, dark ? RGB(hex: 0xE9C46A) : RGB(hex: 0x2B2228))
+        set(.lid, dark ? RGB(hex: 0x8A8494) : RGB(hex: 0x2B2228))
+        set(.nose, RGB(hex: 0xE7849A))
+        set(.innerEar, RGB(hex: 0xEFA3B0))
+        set(.blush, RGB(hex: 0xF5B3BC))
+        set(.tongue, RGB(hex: 0xF0617F))
+        set(.bowl, RGB(hex: 0x4F86C6))
+        set(.bowlDark, RGB(hex: 0x3866A3))
+        set(.bowlRim, RGB(hex: 0x8DB6E6))
+        set(.food, RGB(hex: 0xA8642E))
+        set(.foodLight, RGB(hex: 0xD08A48))
+        set(.heart, RGB(hex: 0xFF5C7C))
+        set(.heartLight, RGB(hex: 0xFFC2CE))
+        set(.zzz, RGB(hex: 0xD6DEF7))
+        // 玩具和家具（不随毛色变化）
+        let fixed: [(Ink, UInt32)] = [
+            (.yarn, 0xE5677D), (.yarnDark, 0xB9445C), (.yarnLight, 0xF6A3B2),
+            (.gold, 0xF2C14E), (.goldDark, 0xC48A1E), (.goldLight, 0xFFE9A6),
+            (.mouseGray, 0x9C9AA5), (.mouseDark, 0x6E6C78), (.pink, 0xF29BB0),
+            (.wood, 0xB07A4F), (.woodDark, 0x7E5131), (.woodLight, 0xD29A68), (.knob, 0xF2C14E),
+            (.feather1, 0x8E6CE0), (.feather2, 0x4CC3B5), (.feather3, 0xF06A9B),
+            (.laserBody, 0x3A3F4B), (.laserRed, 0xFF3B3B), (.laserGlow, 0xFF9A9A),
+            (.cardboard, 0xC99B62), (.cardboardDark, 0x9C7244), (.cardboardLight, 0xE2BE8A),
+            (.sisal, 0xD8C29A), (.sisalDark, 0xA88F63),
+            (.fishBlue, 0x5AA9E6), (.fishOrange, 0xF39A3D), (.fishLight, 0xCFE8FA),
+            (.leaf, 0x6FBF5B), (.leafDark, 0x3E8A3A), (.cloth, 0xE8D7B0), (.clothDark, 0xB8A27A),
+            (.plastic, 0x57A0D3), (.plasticDark, 0x3A73A0), (.bubble, 0xBFE9FF), (.bubbleShine, 0xFFFFFF),
+            (.shelf, 0x4A3020), (.shelfDark, 0x2E1E14), (.slot, 0x5C3D26), (.sparkle, 0xFFE066), (.note, 0x6A5AD0),
+        ]
+        for (ink, hex) in fixed { set(ink, RGB(hex: hex)) }
+        table = t
+    }
+
+    func color(_ ink: Ink) -> RGB { table[Int(ink.rawValue)] }
+}

@@ -1,0 +1,125 @@
+import Foundation
+
+enum Sex: String, Codable {
+    case female, male
+    var symbol: String { self == .female ? "♀" : "♂" }
+    var other: Sex { self == .female ? .male : .female }
+}
+
+/// 一只猫的存档记录
+struct CatRecord: Codable {
+    var id = UUID()
+    var name: String
+    var coat: Coat
+    var sex: Sex
+    var needs = Needs()
+    var bornAt = 0.0                // 出生 / 领养时的"陪伴时钟"读数（秒）；年龄 = 现在的读数 - 它
+    var feedCount = 0
+    var lastFedAt: Date?
+    var inCage = false              // （以前有猫笼时用的，现在不用了，留着是为了老存档能读）
+    var breedReadyAt = 0.0          // 陪伴时钟走到这个读数之后才能再生小猫
+    var parents: [String]?          // 爸爸妈妈的名字（领养来的没有）
+    var renamed: Bool?              // 改过名了（每只猫成年前只能改一次）。用可选值，老存档没有这一项也能读
+}
+
+/// 存档内容。`Codable` 让它可以自动和 JSON 互相转换。
+struct SaveData: Codable {
+    var version: Int
+    var name: String
+    var coat: Coat
+    var companionSeconds: Double    // 累计陪伴秒数
+    var adoptedAt: Date             // 领养日期
+    var feedCount: Int
+    var lastFedAt: Date?            // 问号 = 可以没有（还没喂过）
+    var userHidden: Bool            // 用户手动隐藏了猫
+    var toys: [ToyState]?           // 每个玩具在柜子里还是地上、放在哪（老存档没有这一项）
+    var needs: Needs?               // （旧版单猫时期的状态，现在每只猫的状态在 cats 里）
+    var cats: [CatRecord]?          // 所有的猫。第一只就是最早领养的那只
+    var scale: Double?              // 像素格大小（pt），3 = 100%
+
+    enum CodingKeys: String, CodingKey {
+        case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale
+    }
+
+    /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
+    static let names = [
+        "团子", "年糕", "芝麻", "豆包", "奶茶", "布丁", "可乐", "汤圆", "麻薯", "栗子", "煤球", "饭团",
+        "馒头", "包子", "饺子", "烧麦", "春卷", "油条", "豆浆", "豆花", "豆腐", "粽子", "月饼", "元宵",
+        "蛋挞", "蛋卷", "曲奇", "泡芙", "慕斯", "奶酪", "奶盖", "奶昔", "拿铁", "摩卡", "抹茶", "可可",
+        "果冻", "果酱", "蜂蜜", "糖豆", "糖糖", "棉花糖", "巧克力", "太妃", "牛轧", "薄荷", "香草", "肉桂",
+        "桃子", "橘子", "柚子", "柿子", "梨子", "杏子", "李子", "荔枝", "芒果", "椰子", "樱桃", "草莓",
+        "蓝莓", "葡萄", "西瓜", "南瓜", "冬瓜", "土豆", "番薯", "芋头", "板栗", "花生", "核桃", "松子",
+        "花卷", "米糕", "米粒", "小麦", "燕麦", "玉米", "毛豆", "红豆", "绿豆", "黑豆", "黄豆", "豌豆",
+        "雪球", "雪糕", "冰棍", "云朵", "月亮", "星星", "太阳", "闪电", "小雨", "露珠", "彩虹", "极光",
+        "墨墨", "灰灰", "橘橘", "花花", "斑斑", "点点", "圆圆", "胖胖", "球球", "毛毛", "咪咪", "喵喵",
+        "大福", "福宝", "元宝", "金宝", "来福", "旺财", "如意", "平安", "小满", "立夏", "冬至", "腊八",
+        "小鱼", "虾米", "蟹黄", "海苔", "鲣鱼", "三文", "金枪", "泡泡", "嘟嘟", "噜噜", "咕噜", "呼噜",
+        "皮蛋", "卤蛋", "茶叶蛋", "咸鱼", "辣条", "薯条", "薯片", "爆米花", "跳跳糖", "棒棒糖",
+    ]
+
+    /// 第一次打开：领养一只随机的新猫
+    static func newCat() -> SaveData {
+        SaveData(version: 1, name: names.randomElement()!, coat: .random(),
+                 companionSeconds: 0, adoptedAt: Date(), feedCount: 0, lastFedAt: nil, userHidden: false, toys: nil, needs: nil, cats: nil, scale: nil)
+    }
+}
+
+extension SaveData {
+    /// 自己写解码：缺少的字段用默认值。以后给存档加新字段时，老存档照样能读。
+    /// （写在 extension 里，Swift 自动生成的"逐个成员初始化方法"就不会消失。）
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? SaveData.names.randomElement()!
+        coat = try c.decodeIfPresent(Coat.self, forKey: .coat) ?? .random()
+        companionSeconds = try c.decodeIfPresent(Double.self, forKey: .companionSeconds) ?? 0
+        adoptedAt = try c.decodeIfPresent(Date.self, forKey: .adoptedAt) ?? Date()
+        feedCount = try c.decodeIfPresent(Int.self, forKey: .feedCount) ?? 0
+        lastFedAt = try c.decodeIfPresent(Date.self, forKey: .lastFedAt)
+        userHidden = try c.decodeIfPresent(Bool.self, forKey: .userHidden) ?? false
+        toys = try c.decodeIfPresent([ToyState].self, forKey: .toys)
+        needs = try c.decodeIfPresent(Needs.self, forKey: .needs)
+        cats = try c.decodeIfPresent([CatRecord].self, forKey: .cats)
+        scale = try c.decodeIfPresent(Double.self, forKey: .scale)
+    }
+}
+
+/// 负责读写 ~/Library/Application Support/CatNest/save.json
+final class SaveStore {
+    let folder: URL
+    let fileURL: URL
+
+    init() {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        folder = support.appendingPathComponent("CatNest", isDirectory: true)
+        fileURL = folder.appendingPathComponent("save.json")
+    }
+
+    func load() -> SaveData? {
+        guard let bytes = try? Data(contentsOf: fileURL) else { return nil }   // 没有存档 = 第一次运行
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        do {
+            return try decoder.decode(SaveData.self, from: bytes)
+        } catch {
+            // 存档坏了：改名备份，绝不直接覆盖掉
+            let backup = folder.appendingPathComponent("save-broken-\(Int(Date().timeIntervalSince1970)).json")
+            try? FileManager.default.moveItem(at: fileURL, to: backup)
+            NSLog("CatNest: 存档读取失败，已备份到 %@：%@", backup.path, String(describing: error))
+            return nil
+        }
+    }
+
+    func save(_ data: SaveData) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]   // 人类可读，方便你直接打开改
+        encoder.dateEncodingStrategy = .iso8601
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            // .atomic：先写临时文件再替换，写到一半断电也不会把存档写坏
+            try encoder.encode(data).write(to: fileURL, options: .atomic)
+        } catch {
+            NSLog("CatNest: 保存失败：%@", String(describing: error))
+        }
+    }
+}

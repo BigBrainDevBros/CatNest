@@ -1,0 +1,408 @@
+import AppKit
+
+/// 命令行启动参数
+struct LaunchOptions {
+    var previewStage: LifeStage?    // --preview-stage：临时看看长大后的样子（不改存档，对所有猫生效）
+    var debugLog = false            // --debug：打印状态切换
+    var debugSleep = false          // --debug-sleep：落地就睡觉（测 CPU 用）
+    var debugFast = false           // --debug-fast：行为加速，方便测试
+    var debugPlay: ToyKind?         // --debug-play <玩具>：落地后马上去玩这个玩具
+    var debugCabinet = false        // --debug-cabinet：自动演示开柜子、拖玩具
+    var debugPanel = false          // --debug-panel：启动 3 秒后自动弹出信息面板
+    var debugNeeds: [Double]?       // --debug-needs 饱食,精力,心情,亲密度：临时指定状态（测试用）
+    var debugRename = false         // --debug-rename：启动 3 秒后弹出改名输入框
+    var debugBreed = false          // --debug-breed：凑够两只猫（配合 --preview-stage adult --debug-fast 测繁殖）
+}
+
+/// App 的"总管"：启动时把存档、计时器、猫、玩具、菜单栏都装配好，并监听系统事件。
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let options: LaunchOptions
+    private let store = SaveStore()
+    private let clock = CompanionClock()
+    // 感叹号 = "隐式解包可选值"：启动后一定会被赋值，之后当普通值用
+    private var save: SaveData!
+    private var records: [CatRecord] = []       // 每只猫的存档记录，和 loop.cats 一一对应（用 id 找）
+    private var loop: GameLoop!
+    private var room: Playroom!
+    private var infoPanel: InfoPanelController!
+    private var statusBar: StatusBarController!
+    private var panelCatID: UUID?               // 信息面板现在显示的是哪只猫
+    private var userWasAway = false
+
+    private var cats: [CatController] { loop.cats }
+    private var panelCat: CatController { cats.first { $0.id == panelCatID } ?? cats[0] }
+
+    init(options: LaunchOptions) {
+        self.options = options
+        super.init()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Log.enabled = options.debugLog
+        NSApp.setActivationPolicy(.accessory)       // 不在 Dock 里显示图标
+
+        if let loaded = store.load() {
+            save = loaded
+        } else {
+            save = SaveData.newCat()
+        }
+        clock.start(from: save.companionSeconds)
+
+        // 大小：必须在创建任何窗口之前定下来
+        if let s = save.scale, CatCanvas.sizeSteps.contains(CGFloat(s)) { CatCanvas.pixelSize = CGFloat(s) }
+
+        // 老存档只有一只猫（信息散在外层），把它搬进 cats 列表
+        records = save.cats ?? []
+        if records.isEmpty {
+            records = [CatRecord(name: save.name, coat: save.coat, sex: Bool.random() ? .female : .male,
+                                 needs: save.needs ?? Needs(), feedCount: save.feedCount, lastFedAt: save.lastFedAt)]
+        }
+        Log.debug("读取存档：\(records.map { "\($0.name)\($0.sex.symbol)" }.joined(separator: "、"))，陪伴 \(Format.duration(clock.total))，大小 \(CatCanvas.sizePercent)%")
+
+        room = Playroom(states: save.toys)          // 柜子和玩具
+        loop = GameLoop(room: room)
+        loop.clockNow = { [unowned self] in self.clock.total }
+        loop.onBirth = { [unowned self] mother, father in self.birth(mother, father) }
+        for (i, record) in records.enumerated() {
+            let cat = makeCat(record)
+            if i == 0 { cat.debugPlayKind = options.debugPlay }
+            loop.add(cat)
+        }
+        loop.hiddenByUser = save.userHidden
+
+        statusBar = StatusBarController()
+        statusBar.infoProvider = { [unowned self] in self.menuInfo(for: self.cats[0]) }
+        statusBar.onFeed = { [unowned self] in self.cats.forEach { self.feed($0) } }      // 菜单栏的"喂食"喂所有猫
+        statusBar.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
+        statusBar.refresh()
+
+        // 右键猫 / 玩具 / 柜子：弹出信息面板
+        infoPanel = InfoPanelController()
+        infoPanel.infoProvider = { [unowned self] in self.menuInfo(for: self.panelCat) }
+        infoPanel.portraitProvider = { [unowned self] in self.panelCat.portrait() }
+        infoPanel.onFeed = { [unowned self] in self.feed(self.panelCat) }
+        infoPanel.onToggleCabinet = { [unowned self] in self.room.toggleCabinet() }
+        infoPanel.onAdopt = { [unowned self] in self.adopt() }
+        infoPanel.onRename = { [unowned self] in self.rename(self.panelCat) }
+        infoPanel.onScale = { [unowned self] step in self.changeScale(by: step) }
+        infoPanel.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
+        infoPanel.onQuit = { NSApp.terminate(nil) }
+        room.onRightClick = { [unowned self] rect in self.showPanel(for: self.cats[0], near: rect) }
+
+        loop.start()
+        if options.debugCabinet { room.runCabinetDemo() }
+        if options.debugPanel { perform(#selector(debugShowPanel), with: nil, afterDelay: 3) }
+        if options.debugRename { perform(#selector(debugRename), with: nil, afterDelay: 3) }
+        if options.debugBreed { perform(#selector(debugBreed), with: nil, afterDelay: 2.5) }
+        observeSystemEvents()
+        startTimers()
+        checkFullscreen()
+        persist()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        persist()
+    }
+
+    // MARK: - 猫
+
+    /// 根据存档记录创建一只猫
+    private func makeCat(_ r: CatRecord) -> CatController {
+        let cat = CatController(id: r.id, name: r.name, sex: r.sex, coat: r.coat, stage: stage(for: r))
+        cat.needs = r.needs
+        if let v = options.debugNeeds, v.count == 4 {
+            cat.needs = Needs(fullness: v[0], energy: v[1], mood: v[2], bond: v[3])
+        }
+        cat.breedReadyAt = r.breedReadyAt
+        cat.debugSleepOnLand = options.debugSleep
+        cat.debugFast = options.debugFast
+        cat.onRightClick = { [unowned self, unowned cat] in self.showPanel(for: cat, near: cat.spriteFrame) }
+        return cat
+    }
+
+    /// 年龄 = 陪伴时钟现在的读数 - 它出生 / 被领养时的读数
+    private func age(of r: CatRecord) -> Double { max(0, clock.total - r.bornAt) }
+
+    private func stage(for r: CatRecord) -> LifeStage {
+        options.previewStage ?? LifeStage(companionSeconds: age(of: r))
+    }
+
+    private func record(of cat: CatController) -> CatRecord? { records.first { $0.id == cat.id } }
+
+    private func updateRecord(of cat: CatController, _ change: (inout CatRecord) -> Void) {
+        if let i = records.firstIndex(where: { $0.id == cat.id }) { change(&records[i]) }
+    }
+
+    private func freshName() -> String {
+        let used = Set(records.map(\.name))
+        return SaveData.names.filter { !used.contains($0) }.randomElement() ?? "小猫\(records.count + 1)"
+    }
+
+    /// 领养第二只猫（性别和第一只相反，这样以后能生小猫）
+    private func adopt() {
+        guard records.count < 2 else { return }
+        var r = CatRecord(name: freshName(), coat: .random(), sex: records[0].sex.other)
+        r.bornAt = clock.total
+        records.append(r)
+        loop.add(makeCat(r))
+        Log.debug("领养了新猫：\(r.name)\(r.sex.symbol)（\(r.coat.summary)）")
+        persist()
+    }
+
+    /// 生小猫了
+    private func birth(_ mother: CatController, _ father: CatController) {
+        guard records.count < GameLoop.maxCats else { return }
+        let rest: Double = options.debugFast ? 20 : 2 * 3600        // 爸爸妈妈休息 2 小时才能再生
+        mother.breedReadyAt = clock.total + rest
+        father.breedReadyAt = clock.total + rest
+        mother.needs.cheer(0.2)
+        father.needs.cheer(0.2)
+        var r = CatRecord(name: freshName(), coat: Coat.inherit(mother.coat, father.coat), sex: Bool.random() ? .female : .male)
+        r.bornAt = clock.total
+        r.parents = [mother.name, father.name]
+        records.append(r)
+        let kitten = makeCat(r)
+        loop.add(kitten)
+        kitten.pos = CGPoint(x: mother.pos.x + 20, y: mother.pos.y + 30)   // 出现在妈妈旁边
+        kitten.celebrate()
+        Log.debug("🎉 \(mother.name) 和 \(father.name) 生了小猫 \(r.name)\(r.sex.symbol)（\(r.coat.summary)）")
+        persist()
+    }
+
+    /// 成年之前、还没改过名，才能改
+    private func canRename(_ r: CatRecord) -> Bool {
+        r.renamed != true && stage(for: r) != .adult
+    }
+
+    /// 弹出一个输入框给猫改名。每只猫成年之前只能改一次
+    private func rename(_ cat: CatController) {
+        guard let r = record(of: cat), canRename(r) else { return }
+        NSApp.activate(ignoringOtherApps: true)         // 要打字，得先把我们的 App 切到前台
+        let alert = NSAlert()
+        alert.messageText = "给 \(r.name) 改名"
+        alert.informativeText = "每只猫在成年之前只能改一次名，最多 8 个字。改了就不能再改了哦。"
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
+        field.stringValue = r.name
+        alert.accessoryView = field
+        alert.addButton(withTitle: "改名")
+        alert.addButton(withTitle: "取消")
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let name = String(field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).prefix(8))
+        guard !name.isEmpty, name != r.name else { return }     // 没填或者没变：不算改过
+        Log.debug("\(r.name) 改名叫 \(name)")
+        cat.name = name
+        updateRecord(of: cat) {
+            $0.name = name
+            $0.renamed = true
+        }
+        cat.celebrate()
+        statusBar.refresh()
+        persist()
+    }
+
+    private func feed(_ cat: CatController) {
+        if save.userHidden { setUserHidden(false) }
+        cat.feed()
+        updateRecord(of: cat) {
+            $0.feedCount += 1
+            $0.lastFedAt = Date()
+        }
+        persist()
+    }
+
+    // MARK: - 大小
+
+    /// 换一档大小。所有窗口的尺寸都是创建时定的，所以存好之后让 App 自己重启一次
+    private func changeScale(by step: Int) {
+        let steps = CatCanvas.sizeSteps
+        let i = steps.firstIndex(of: CatCanvas.pixelSize) ?? 3
+        let j = min(max(i + step, 0), steps.count - 1)
+        guard j != i else { return }
+        save.scale = Double(steps[j])
+        persist()
+        Log.debug("大小改成 \(Int((steps[j] / 3 * 100).rounded()))%，重启")
+        let again = Process()
+        again.executableURL = Bundle.main.executableURL
+        again.arguments = Array(CommandLine.arguments.dropFirst())
+        try? again.run()
+        NSApp.terminate(nil)
+    }
+
+    // MARK: - 定时任务
+
+    private func startTimers() {
+        let slow = Timer(timeInterval: 1.5, target: self, selector: #selector(slowTick), userInfo: nil, repeats: true)
+        slow.tolerance = 0.3
+        RunLoop.main.add(slow, forMode: .common)
+
+        let saver = Timer(timeInterval: 60, target: self, selector: #selector(persist), userInfo: nil, repeats: true)
+        saver.tolerance = 5
+        RunLoop.main.add(saver, forMode: .common)
+    }
+
+    /// 每 1.5 秒：检查全屏、你有没有回来、有没有猫长大
+    @objc private func slowTick() {
+        checkFullscreen()
+        checkUserReturned()
+        for cat in cats {
+            guard let r = record(of: cat) else { continue }
+            let s = stage(for: r)
+            if s != cat.stage {
+                Log.debug("\(cat.name) 长大了！\(cat.stage.displayName) → \(s.displayName)")
+                cat.stage = s
+                cat.celebrate()
+                persist()
+            }
+        }
+    }
+
+    /// 多久没碰鼠标键盘了。离开 3 分钟以上再回来，猫会迎接你（不需要任何系统权限）
+    private func checkUserReturned() {
+        guard let anyInput = CGEventType(rawValue: ~0) else { return }
+        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+        if idle > (options.debugFast ? 8 : 180) {
+            userWasAway = true
+        } else if userWasAway && idle < 3 {
+            userWasAway = false
+            cats.forEach { $0.greet() }
+        }
+    }
+
+    /// 全屏时猫不躲起来，但那块屏幕上没有 Dock 了 —— 记下来，地形会按"没有 Dock"算
+    @objc private func checkFullscreen() {
+        let frames = WindowScanner.fullscreenScreens().map(\.frame)
+        if frames != Desk.fullscreenFrames {
+            Log.debug(frames.isEmpty ? "全屏结束，Dock 回来了" : "检测到全屏 App：这块屏幕没有 Dock 了")
+            Desk.fullscreenFrames = frames
+        }
+    }
+
+    @objc private func persist() {
+        for cat in cats {
+            updateRecord(of: cat) {
+                $0.needs = cat.needs
+                $0.breedReadyAt = cat.breedReadyAt
+            }
+        }
+        save.companionSeconds = clock.total
+        save.toys = room?.saveStates()
+        save.cats = records
+        if let first = records.first {              // 外层这几项留着，万一换回旧版本还能读
+            save.name = first.name
+            save.coat = first.coat
+            save.feedCount = first.feedCount
+            save.lastFedAt = first.lastFedAt
+            save.needs = first.needs
+        }
+        store.save(save)
+    }
+
+    @objc private func debugShowPanel() {
+        showPanel(for: cats[0], near: cats[0].spriteFrame)
+    }
+
+    @objc private func debugRename() { rename(cats[0]) }
+
+    @objc private func debugBreed() {
+        if records.count < 2 { adopt() }
+        Log.debug("[调试] 现在有 \(records.count) 只猫")
+    }
+
+    // MARK: - 面板和菜单
+
+    private func showPanel(for cat: CatController, near rect: CGRect) {
+        panelCatID = cat.id
+        infoPanel.show(near: rect)
+    }
+
+    private func setUserHidden(_ hidden: Bool) {
+        save.userHidden = hidden
+        loop.hiddenByUser = hidden
+        persist()
+    }
+
+    private func menuInfo(for cat: CatController) -> MenuInfo {
+        let r = record(of: cat) ?? records[0]
+        let age = age(of: r)
+        let stage = stage(for: r)
+        var growth = "已经是大猫啦"
+        if let next = stage.next, let hours = stage.nextStageHours {
+            growth = "再陪 \(Format.duration(max(0, hours * 3600 - age))) 长成\(next.displayName)"
+        }
+        if options.previewStage != nil { growth += "（预览模式）" }
+        if let parents = r.parents, parents.count == 2 { growth += " · \(parents[0])和\(parents[1])的孩子" }
+        let fed = r.lastFedAt.map { "上次喂食：\(Format.ago($0))" } ?? "还没喂过"
+        // 成长进度：这一阶段的起点到下一阶段之间，已经走了多少
+        let startHours: Double = stage == .kitten ? 0 : (stage == .young ? 10 : 40)
+        let progress = stage.nextStageHours.map { (age / 3600 - startHours) / ($0 - startHours) } ?? 1
+        return MenuInfo(title: "\(r.name) · \(stage.displayName)" + (records.count > 1 ? "（共 \(records.count) 只猫）" : ""),
+                        coatLine: "毛色：\(r.coat.summary)",
+                        companionLine: "陪伴时长：\(Format.duration(clock.total))",
+                        growthLine: growth,
+                        fedLine: fed,
+                        isHidden: save.userHidden,
+                        name: r.name,
+                        stageName: stage.displayName,
+                        coatSummary: r.coat.summary,
+                        companionText: Format.duration(age),
+                        growthProgress: progress,
+                        feedCount: r.feedCount,
+                        cabinetOpen: room?.isCabinetOpen ?? false,
+                        fullness: cat.needs.fullness,
+                        energy: cat.needs.energy,
+                        mood: cat.needs.mood,
+                        bondLevel: cat.needs.level,
+                        bondLine: cat.needs.nextUnlock.map { "下一级：\($0)" } ?? "亲密度已经满级啦",
+                        sexSymbol: r.sex.symbol,
+                        canAdopt: records.count < 2,
+                        canRename: canRename(r),
+                        sizePercent: CatCanvas.sizePercent)
+    }
+
+    // MARK: - 系统事件
+
+    private func observeSystemEvents() {
+        // 注意：睡眠、切换桌面这些通知在 NSWorkspace 自己的通知中心里，不在 NotificationCenter.default
+        let ws = NSWorkspace.shared.notificationCenter
+        ws.addObserver(self, selector: #selector(systemWillSleep), name: NSWorkspace.willSleepNotification, object: nil)
+        ws.addObserver(self, selector: #selector(systemDidWake), name: NSWorkspace.didWakeNotification, object: nil)
+        ws.addObserver(self, selector: #selector(displaysDidSleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
+        ws.addObserver(self, selector: #selector(displaysDidWake), name: NSWorkspace.screensDidWakeNotification, object: nil)
+        ws.addObserver(self, selector: #selector(spaceOrAppChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+        ws.addObserver(self, selector: #selector(spaceOrAppChanged), name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
+                                               name: NSApplication.didChangeScreenParametersNotification, object: nil)
+    }
+
+    @objc private func systemWillSleep(_ note: Notification) {
+        clock.pause()                       // Mac 睡眠：陪伴时长停止计时
+        persist()
+        Log.debug("Mac 要睡了，暂停计时")
+    }
+
+    @objc private func systemDidWake(_ note: Notification) {
+        clock.resume()
+        Log.debug("Mac 醒了，继续计时")
+    }
+
+    @objc private func displaysDidSleep(_ note: Notification) {
+        loop.pausedForDisplaySleep = true   // 屏幕黑了就别画了
+    }
+
+    @objc private func displaysDidWake(_ note: Notification) {
+        loop.pausedForDisplaySleep = false
+    }
+
+    @objc private func spaceOrAppChanged(_ note: Notification) {
+        checkFullscreen()
+        // 切换桌面有动画，等一会儿再检查一次
+        perform(#selector(checkFullscreen), with: nil, afterDelay: 0.7)
+    }
+
+    @objc private func screensChanged(_ note: Notification) {
+        cats.forEach { $0.screensChanged() }
+        checkFullscreen()
+    }
+}

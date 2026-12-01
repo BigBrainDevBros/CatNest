@@ -1,0 +1,230 @@
+import AppKit
+import QuartzCore
+
+/// 猫的状态：饱食度、精力、心情（都是 0...1），加上只涨不降的亲密度。
+///
+/// 设计原则：不惩罚主人。没人理它，心情只会回到"普通"；饱食度有下限；
+/// App 没开或者猫被隐藏的时候，这些数值都不变。
+struct Needs: Codable {
+    var fullness = 0.8
+    var energy = 0.8
+    var mood = 0.6
+    var bond = 0.0
+
+    /// 亲密度升到每一级需要的点数
+    static let levelThresholds: [Double] = [10, 30, 70, 130, 220]
+    /// 每一级解锁的新行为
+    static let unlocks = ["摸它时会蹭你、冒更多爱心", "会走到鼠标旁边坐着陪你", "你离开电脑再回来，它会跑来迎接",
+                          "偶尔叼一个玩具送到你鼠标旁边", "会跳到你正在用的窗口上睡觉"]
+
+    var level: Int { Self.levelThresholds.filter { bond >= $0 }.count }
+    var nextUnlock: String? { level < Self.unlocks.count ? Self.unlocks[level] : nil }
+
+    /// 这一级走了多少（0...1），满级时是 1
+    var levelProgress: Double {
+        let lv = level
+        guard lv < Self.levelThresholds.count else { return 1 }
+        let start = lv == 0 ? 0 : Self.levelThresholds[lv - 1]
+        return (bond - start) / (Self.levelThresholds[lv] - start)
+    }
+
+    var isHungry: Bool { fullness < 0.3 }
+    var isSleepy: Bool { energy < 0.25 }
+    var isHyper: Bool { energy > 0.8 && mood > 0.55 }
+    var isGloomy: Bool { mood < 0.35 }           // 只有饿了很久才会到这里
+
+    enum Pace { case sleeping, active, idle }
+
+    /// 每帧调用：随时间慢慢变化
+    mutating func tick(dt: Double, pace: Pace) {
+        fullness = max(0.1, fullness - dt / (8 * 3600))            // 8 小时从满到空，最低 10%
+        switch pace {
+        case .sleeping: energy = min(1, energy + dt / (8 * 60))    // 睡 8 分钟回满
+        case .active: energy = max(0, energy - dt / (12 * 60))     // 连续跑跳 12 分钟耗尽
+        case .idle: energy = max(0, energy - dt / (90 * 60))
+        }
+        // 心情慢慢回落到"普通"(0.45)，不会因为没人理就变差；只有饿着的时候才会更低一点
+        let floor = isHungry ? 0.3 : 0.45
+        if mood > floor { mood = max(floor, mood - dt / (3 * 3600)) }
+    }
+
+    mutating func cheer(_ amount: Double) { mood = min(1, mood + amount) }
+
+    /// 加亲密度；升级了返回 true
+    mutating func addBond(_ points: Double) -> Bool {
+        let before = level
+        bond += points
+        return level > before
+    }
+}
+
+extension Needs {
+    /// 自己写解码：缺的字段用默认值（以后加新状态，老存档也能读）
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        fullness = try c.decodeIfPresent(Double.self, forKey: .fullness) ?? fullness
+        energy = try c.decodeIfPresent(Double.self, forKey: .energy) ?? energy
+        mood = try c.decodeIfPresent(Double.self, forKey: .mood) ?? mood
+        bond = try c.decodeIfPresent(Double.self, forKey: .bond) ?? bond
+    }
+}
+
+/// 状态和亲密度带来的行为。
+extension CatController {
+
+    // MARK: - 数值变化
+
+    func tickNeeds(dt: CGFloat) {
+        let pace: Needs.Pace
+        switch activity {
+        case .sleeping: pace = .sleeping
+        case .walking, .playing, .airborne, .crouching: pace = .active
+        default: pace = .idle
+        }
+        needs.tick(dt: Double(dt), pace: pace)
+    }
+
+    func gainBond(_ points: Double) {
+        if needs.addBond(points) {
+            Log.debug("亲密度升到 \(needs.level) 级：\(Needs.unlocks[needs.level - 1])")
+            spawnHearts(6)
+        }
+    }
+
+    /// 被喂食：吃饱、开心；不太饿的时候喂不加亲密度（免得狂点刷分）
+    func wasFed() {
+        if needs.fullness < 0.8 { gainBond(3) }
+        needs.fullness = min(1, needs.fullness + 0.6)
+        needs.cheer(0.1)
+        thoughtUntil = 0
+    }
+
+    /// 被摸：开心；亲密度每 15 秒最多加一次
+    func wasPetted(_ now: CFTimeInterval) {
+        needs.cheer(0.06)
+        if now - lastPetBondAt > 15 {
+            lastPetBondAt = now
+            gainBond(1)
+        }
+        if needs.level >= 1 {                    // 1 级：蹭你，多冒两颗爱心
+            spawnHearts(2)
+            facingLeft = NSEvent.mouseLocation.x < pos.x
+        }
+    }
+
+    /// 玩得开心
+    func playedHappily() {
+        needs.cheer(0.08)
+        gainBond(2)
+    }
+
+    // MARK: - 鼠标在哪
+
+    /// 鼠标的横向位置（限制在猫能走到的范围里）；鼠标不在猫这块屏幕上就是 nil
+    func cursorTargetX() -> CGFloat? {
+        let m = NSEvent.mouseLocation
+        guard screenUnder(pos).frame.contains(m) else { return nil }
+        let range = currentTerrain.walkRange(halfWidth: halfWidth)
+        return clamp(m.x, range.lowerBound, range.upperBound)
+    }
+
+    // MARK: - 头顶冒的小图（想吃鱼、乌云）
+
+    func think(_ kind: Particle.Kind, for seconds: Double, _ now: CFTimeInterval, every: Double = 1.4) {
+        thoughtEvery = every
+        thoughtKind = kind
+        thoughtUntil = now + seconds
+        nextThoughtAt = now + 0.3
+    }
+
+    func emitThought(_ now: CFTimeInterval) {
+        guard now < thoughtUntil, now >= nextThoughtAt, let kind = thoughtKind, let box = currentBox else { return }
+        nextThoughtAt = now + thoughtEvery
+        let x = facingLeft ? CGFloat(box.minX) - 2 : CGFloat(box.maxX) - 5
+        particles.append(Particle(kind: kind, x: x, y: CGFloat(box.maxY), vx: 0, vy: 3, age: 0, life: 1.8))
+    }
+
+    // MARK: - 新行为
+
+    /// 饿了：坐下看着你，头上冒小鱼
+    func beg(_ now: CFTimeInterval) {
+        if let x = cursorTargetX() { facingLeft = x < pos.x }
+        Log.debug("饿了，讨食")
+        setActivity(.sitting, now, duration: 5)
+        think(.fish, for: 5, now)
+    }
+
+    /// 闷闷不乐：趴着，头上一朵小乌云
+    func sulk(_ now: CFTimeInterval) {
+        Log.debug("闷闷不乐")
+        setActivity(.loafing, now, duration: 8)
+        think(.gloom, for: 8, now)
+    }
+
+    /// 精力太旺：来回疯跑几趟
+    func startZoomies(_ now: CFTimeInterval) {
+        Log.debug("精力旺盛，疯跑！")
+        zoomiesLeft = Int.random(in: 3...5)
+        zoomNext(now)
+    }
+
+    func zoomNext(_ now: CFTimeInterval) {
+        let range = currentTerrain.walkRange(halfWidth: halfWidth)
+        let mid = (range.lowerBound + range.upperBound) / 2
+        let dir: CGFloat = pos.x < mid ? 1 : -1                   // 往空地多的那边跑
+        walk(to: pos.x + dir * .random(in: 250...500), now)
+    }
+
+    /// 2 级：走到鼠标旁边坐着
+    func visitCursor(_ now: CFTimeInterval) {
+        guard let x = cursorTargetX() else {
+            setActivity(.sitting, now, duration: 4)
+            return
+        }
+        Log.debug("去鼠标旁边陪你")
+        pendingVisit = true
+        walk(to: x + (x > pos.x ? -40 : 40), now)
+    }
+
+    /// 走到鼠标旁边了：坐下看着你
+    func arrivedAtCursor(_ now: CFTimeInterval) {
+        facingLeft = NSEvent.mouseLocation.x < pos.x
+        spawnHearts(1)
+        setActivity(.sitting, now, duration: .random(in: 5...9))
+    }
+
+    /// 3 级：你离开电脑一阵子又回来了，跑过来迎接
+    func greet() {
+        guard needs.level >= 3 else { return }
+        switch activity {
+        case .dragged, .airborne, .eating, .playing, .crouching: return
+        default: break
+        }
+        let now = CACurrentMediaTime()
+        Log.debug("你回来了！跑过去迎接")
+        needs.cheer(0.05)
+        spawnHearts(3)
+        if case .ground = surface, let x = cursorTargetX() {
+            zoomiesLeft = 1                       // 跑着过去
+            pendingVisit = true
+            walk(to: x + (x > pos.x ? -40 : 40), now)
+        } else {
+            happyUntil = now + 1.5
+            if activity == .sleeping { setActivity(.sitting, now, duration: 4) }
+        }
+        requestFrame()
+    }
+
+    /// 4 级：叼一个玩具送到鼠标旁边
+    func startGift(_ toy: Toy, _ now: CFTimeInterval) {
+        Log.debug("想把\(toy.kind.displayName)送给你")
+        startPlay(with: toy, now)
+        play?.gift = true
+    }
+
+    /// 哪些玩具叼得动
+    static func canCarry(_ toy: Toy) -> Bool {
+        [.yarn, .bell, .mouse, .fish, .catnip].contains(toy.kind) && !toy.isActive && toy.isOnFloor
+    }
+}

@@ -1,0 +1,227 @@
+import AppKit
+
+/// 调试日志：用 --debug 启动时才打印
+@MainActor
+enum Log {
+    static var enabled = false
+
+    static func debug(_ message: @autoclosure () -> String) {
+        guard enabled else { return }
+        print("[CatNest] \(message())")
+        fflush(stdout)
+    }
+}
+
+/// 开发小工具：导出精灵图、导出 App 图标。不会启动桌面宠物。
+enum DevTools {
+    /// 把所有姿势、所有成长阶段、几种毛色画成一张大图，方便检查像素画。
+    static func exportSpriteSheet(to path: String) {
+        let coats: [Coat] = [
+            Coat(base: .orange, tabby: true, whiteSpotting: 0.3),
+            Coat(base: .black, tabby: false, whiteSpotting: 0.5),
+            Coat(base: .gray, tabby: true, whiteSpotting: 0),
+            Coat(base: .cream, tabby: false, whiteSpotting: 0.95),
+        ]
+        var frames: [SpriteKey] = [SpriteKey(pose: .stand)]
+        for f in 0..<4 { frames.append(SpriteKey(pose: .walk, frame: f)) }
+        frames += [
+            SpriteKey(pose: .crouch), SpriteKey(pose: .leap),
+            SpriteKey(pose: .sit), SpriteKey(pose: .sit, frame: 1, eyesClosed: true),
+            SpriteKey(pose: .lick, frame: 0), SpriteKey(pose: .lick, frame: 1),
+            SpriteKey(pose: .loaf), SpriteKey(pose: .sleep, frame: 0), SpriteKey(pose: .sleep, frame: 1),
+            SpriteKey(pose: .eat, frame: 0), SpriteKey(pose: .eat, frame: 1),
+            SpriteKey(pose: .dangle, frame: 0), SpriteKey(pose: .dangle, frame: 1),
+            SpriteKey(pose: .swat, frame: 0), SpriteKey(pose: .swat, frame: 1), SpriteKey(pose: .sniff),
+            SpriteKey(pose: .scratch, frame: 0), SpriteKey(pose: .scratch, frame: 1),
+            SpriteKey(pose: .roll, frame: 0), SpriteKey(pose: .roll, frame: 1),
+        ]
+
+        let scale = 4
+        let cellW = CatCanvas.width * scale, cellH = CatCanvas.height * scale
+        var combos: [(LifeStage, Coat)] = []
+        for stage in LifeStage.allCases { for coat in coats { combos.append((stage, coat)) } }
+
+        let ctx = makeContext(width: cellW * frames.count, height: cellH * combos.count)
+        ctx.interpolationQuality = .none
+        for (r, combo) in combos.enumerated() {
+            let artist = CatArtist(coat: combo.1, dims: combo.0.dims)
+            let palette = Palette(coat: combo.1)
+            for (c, key) in frames.enumerated() {
+                let rect = CGRect(x: c * cellW, y: (combos.count - 1 - r) * cellH, width: cellW, height: cellH)
+                let shade: CGFloat = (r + c) % 2 == 0 ? 0.86 : 0.93
+                ctx.setFillColor(CGColor(gray: shade, alpha: 1))
+                ctx.fill(rect)
+                ctx.draw(artist.draw(key).makeImage(palette: palette), in: rect)
+            }
+        }
+        writePNG(ctx.makeImage()!, to: URL(fileURLWithPath: path))
+        print("精灵图已导出到 \(path)")
+    }
+
+    /// 腿的粗细对比图：三种画法 × 三个成长阶段 × 几个姿势
+    static func exportLegComparison(to path: String) {
+        let variants: [(String, Int?, Bool?)] = [("以前：都是 2 格宽", 2, false), ("现在：按成长阶段", nil, nil)]
+        let keys = [SpriteKey(pose: .stand), SpriteKey(pose: .walk, frame: 1), SpriteKey(pose: .walk, frame: 3),
+                    SpriteKey(pose: .sit), SpriteKey(pose: .swat, frame: 1), SpriteKey(pose: .dangle)]
+        let coat = Coat(base: .orange, tabby: true, whiteSpotting: 0.3)
+        let scale = 4, label = 230
+        let cellW = CatCanvas.width * scale, cellH = (CatCanvas.height - 10) * scale
+        let rows = variants.count * LifeStage.allCases.count
+        let w = label + keys.count * cellW, h = rows * cellH
+        let ctx = makeContext(width: w, height: h)
+        ctx.setFillColor(CGColor(gray: 0.95, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+        for (v, variant) in variants.enumerated() {
+            for (si, stage) in LifeStage.allCases.enumerated() {
+                let r = v * LifeStage.allCases.count + si
+                let y = h - (r + 1) * cellH
+                if v % 2 == 1 {
+                    ctx.setFillColor(CGColor(gray: 0.88, alpha: 1))
+                    ctx.fill(CGRect(x: 0, y: y, width: w, height: cellH))
+                }
+                let text = si == 0 ? "\(variant.0)\n\(stage.displayName)" : stage.displayName
+                (text as NSString).draw(at: CGPoint(x: 14, y: y + cellH / 2 - 18),
+                                        withAttributes: [.font: NSFont.boldSystemFont(ofSize: 22), .foregroundColor: NSColor.black])
+                let artist = CatArtist(coat: coat, dims: stage.dims, legWidth: variant.1, bigPaws: variant.2)
+                let palette = Palette(coat: coat)
+                ctx.interpolationQuality = .none
+                for (c, key) in keys.enumerated() {
+                    let img = artist.draw(key).makeImage(palette: palette)
+                    ctx.draw(img, in: CGRect(x: label + c * cellW, y: y, width: img.width * scale, height: img.height * scale))
+                }
+            }
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        writePNG(ctx.makeImage()!, to: URL(fileURLWithPath: path))
+        print("腿的对比图已导出到 \(path)")
+    }
+
+    /// 用假数据把信息面板画成一张 2 倍图，检查样子用
+    static func exportPanelPreview(to path: String) {
+        let view = InfoPanelView(frame: NSRect(origin: .zero, size: InfoPanelView.size))
+        view.info = MenuInfo(title: "", coatLine: "", companionLine: "", growthLine: "再陪 2 小时 46 分钟长成小猫",
+                             fedLine: "上次喂食：3 分钟前", isHidden: false, name: "奶茶", stageName: "奶猫",
+                             coatSummary: "奶油色 · 大面积白斑", companionText: "7 小时 14 分钟",
+                             growthProgress: 0.72, feedCount: 5, cabinetOpen: false,
+                             fullness: 0.62, energy: 0.85, mood: 0.7, bondLevel: 2,
+                             bondLine: "下一级：\(Needs.unlocks[2])", sexSymbol: "♀", canAdopt: true, canRename: true, sizePercent: 100)
+        let coat = Coat(base: .cream, tabby: false, whiteSpotting: 0.7)
+        let grid = CatArtist(coat: coat, dims: LifeStage.kitten.dims).draw(SpriteKey(pose: .sit))
+        view.portrait = grid.makeCroppedImage(palette: Palette(coat: coat))?.image
+        let s = InfoPanelView.size
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(s.width) * 2, pixelsHigh: Int(s.height) * 2,
+                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        rep.size = s
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+        print("面板预览已导出到 \(path)")
+    }
+
+    /// 把所有玩具、柜子、置物架、小特效画成一张图
+    static func exportToySheet(to path: String) {
+        let book = ToyArtBook()
+        var keys: [ToyKey] = []
+        for kind in ToyKind.allCases {
+            keys.append(ToyKey(kind: kind))
+            switch kind {
+            case .yarn: keys += [ToyKey(kind: kind, frame: 1), ToyKey(kind: kind, frame: 2)]
+            case .bell, .mouse, .fish, .scratcher: keys.append(ToyKey(kind: kind, frame: 1))
+            case .wand: keys += [ToyKey(kind: kind, frame: 0, variant: .held), ToyKey(kind: kind, frame: 2, variant: .held)]
+            case .laser: keys.append(ToyKey(kind: kind, variant: .on))
+            case .box: keys += [ToyKey(kind: kind, variant: .boxBack), ToyKey(kind: kind, variant: .boxFront)]
+            case .bubbles: keys.append(ToyKey(kind: kind, frame: 1, variant: .on))
+            default: break
+            }
+        }
+        let scale = 4
+        let cell = 36 * scale
+        let tall = 72 * scale
+        let ctx = makeContext(width: cell * 8, height: tall * 3 + cell)
+        ctx.interpolationQuality = .none
+        ctx.setFillColor(CGColor(gray: 0.9, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: cell * 8, height: tall * 3 + cell))
+        for (i, key) in keys.enumerated() {
+            let img = book.sprite(key).image
+            let x = (i % 8) * cell, y = tall * 3 + cell - (i / 8 + 1) * tall
+            ctx.draw(img, in: CGRect(x: x, y: y, width: img.width * scale, height: img.height * scale))
+        }
+        // 最下面一行：柜子（关 / 开）、置物架、小特效
+        let closed = book.cabinet(open: false, stored: 8), opened = book.cabinet(open: true, stored: 8)
+        ctx.draw(closed, in: CGRect(x: 0, y: 0, width: closed.width * scale, height: closed.height * scale))
+        ctx.draw(opened, in: CGRect(x: cell, y: 0, width: opened.width * scale, height: opened.height * scale))
+        ctx.draw(book.shelf, in: CGRect(x: cell * 2, y: 0, width: book.shelf.width * 2, height: book.shelf.height * 2))
+        let kinds: [Particle.Kind] = [.heart, .zzz, .note, .leaf, .sparkle, .bubble, .bigBubble, .pop, .laserDot]
+        for (i, k) in kinds.enumerated() {
+            let img = book.particle(k)
+            ctx.draw(img, in: CGRect(x: cell * 4 + i * 40, y: 20, width: img.width * scale, height: img.height * scale))
+        }
+        writePNG(ctx.makeImage()!, to: URL(fileURLWithPath: path))
+        print("玩具图已导出到 \(path)")
+    }
+
+    /// 生成 macOS 图标需要的 10 张 PNG（之后用 iconutil 打包成 .icns）
+    static func exportIconset(to dir: String) {
+        let folder = URL(fileURLWithPath: dir, isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        let coat = Coat(base: .orange, tabby: true, whiteSpotting: 0.3)
+        let grid = CatArtist(coat: coat, dims: LifeStage.adult.dims).draw(SpriteKey(pose: .sit))
+        let box = grid.boundingBox!
+        let full = grid.makeImage(palette: Palette(coat: coat))
+        // CGImage 裁剪用的是"左上角原点"坐标
+        let crop = CGRect(x: box.minX, y: CatCanvas.height - 1 - box.maxY, width: box.width, height: box.height)
+        let cat = full.cropping(to: crop)!
+
+        let specs: [(String, Int)] = [
+            ("icon_16x16", 16), ("icon_16x16@2x", 32), ("icon_32x32", 32), ("icon_32x32@2x", 64),
+            ("icon_128x128", 128), ("icon_128x128@2x", 256), ("icon_256x256", 256),
+            ("icon_256x256@2x", 512), ("icon_512x512", 512), ("icon_512x512@2x", 1024),
+        ]
+        for (name, size) in specs {
+            let s = CGFloat(size)
+            let ctx = makeContext(width: size, height: size)
+            // 圆角方形底板 + 渐变
+            let inset = s * 0.1
+            let plate = CGRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
+            ctx.saveGState()
+            ctx.addPath(CGPath(roundedRect: plate, cornerWidth: plate.width * 0.225,
+                               cornerHeight: plate.width * 0.225, transform: nil))
+            ctx.clip()
+            let colors = [CGColor(red: 0.80, green: 0.91, blue: 0.97, alpha: 1),
+                          CGColor(red: 0.56, green: 0.78, blue: 0.91, alpha: 1)] as CFArray
+            let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors, locations: [0, 1])!
+            ctx.drawLinearGradient(gradient, start: CGPoint(x: 0, y: plate.maxY), end: CGPoint(x: 0, y: plate.minY), options: [])
+            // 猫窝（一个扁扁的椭圆）
+            ctx.setFillColor(CGColor(red: 0.66, green: 0.43, blue: 0.27, alpha: 1))
+            ctx.fillEllipse(in: CGRect(x: plate.minX + plate.width * 0.12, y: plate.minY + plate.height * 0.1,
+                                       width: plate.width * 0.76, height: plate.height * 0.22))
+            ctx.setFillColor(CGColor(red: 0.84, green: 0.62, blue: 0.42, alpha: 1))
+            ctx.fillEllipse(in: CGRect(x: plate.minX + plate.width * 0.17, y: plate.minY + plate.height * 0.15,
+                                       width: plate.width * 0.66, height: plate.height * 0.13))
+            // 猫：尽量用整数倍放大，像素才清楚
+            let fit = plate.width * 0.62 / CGFloat(max(box.width, box.height))
+            let k = fit >= 1 ? floor(fit) : fit
+            let w = CGFloat(box.width) * k, h = CGFloat(box.height) * k
+            ctx.interpolationQuality = .none
+            ctx.draw(cat, in: CGRect(x: (s - w) / 2, y: plate.minY + plate.height * 0.2, width: w, height: h))
+            ctx.restoreGState()
+            writePNG(ctx.makeImage()!, to: folder.appendingPathComponent("\(name).png"))
+        }
+        print("图标素材已导出到 \(dir)")
+    }
+
+    private static func makeContext(width: Int, height: Int) -> CGContext {
+        CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    }
+
+    private static func writePNG(_ image: CGImage, to url: URL) {
+        let rep = NSBitmapImageRep(cgImage: image)
+        guard let data = rep.representation(using: .png, properties: [:]) else { return }
+        try? data.write(to: url)
+    }
+}

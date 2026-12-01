@@ -1,0 +1,257 @@
+import AppKit
+import QuartzCore
+
+/// "游戏室"：管着柜子和所有玩具。
+/// 它没有自己的计时器，由猫的主循环每帧调用 step / render（这样整个 App 只有一个主循环）。
+@MainActor
+final class Playroom {
+    weak var loop: GameLoop?
+    var cats: [CatController] { loop?.cats ?? [] }
+    var onRightClick: (@MainActor (CGRect) -> Void)?     // 右键玩具 / 柜子：弹出信息面板
+    let art = ToyArtBook()
+    private(set) var toys: [Toy] = []
+    private(set) var cabinet: Cabinet!
+    var hidden = false
+    private var lastAnchorX: CGFloat?
+    private(set) var ground = Floor(y: 0, minX: 0, maxX: 0)
+    private var ready = false
+
+    /// states 是存档里的玩具记录；nil 表示第一次运行
+    init(states: [ToyState]?) {
+        cabinet = Cabinet(room: self)
+        let saved = states ?? []
+        for kind in ToyKind.allCases {
+            let s = saved.first { $0.kind == kind }
+            toys.append(Toy(kind: kind, room: self, inCabinet: s?.inCabinet ?? true, x: s?.x, slot: s?.slot))
+        }
+        // 整理格子：存档里的格子号有效又不重复就用，否则按默认顺序（第 i 种玩具放第 i 格）找空格
+        var used = Set<Int>()
+        for toy in toys {
+            if let s = toy.slot, (0..<ToyKind.allCases.count).contains(s), !used.contains(s) {
+                used.insert(s)
+            } else {
+                toy.slot = nil
+            }
+        }
+        for (i, toy) in toys.enumerated() where toy.slot == nil {
+            let s = used.contains(i) ? (0..<ToyKind.allCases.count).first { !used.contains($0) }! : i
+            toy.slot = s
+            used.insert(s)
+        }
+        if saved.isEmpty {
+            // 第一次：随机拿两个玩具放在地上，其他都在柜子里
+            for toy in toys.shuffled().prefix(2) {
+                toy.inCabinet = false
+                toy.needsPlacement = true
+            }
+        }
+    }
+
+    // MARK: - 查询
+
+    var floorToys: [Toy] { toys.filter(\.isOnFloor) }
+
+    /// 柜子顶面（猫可以站的平台）
+    var cabinetPlatform: (minX: CGFloat, maxX: CGFloat, y: CGFloat)? {
+        (hidden || !ready) ? nil : cabinet.platform
+    }
+
+    var isCabinetOpen: Bool { cabinet.isOpen }
+
+    /// 需要的帧率：有东西在快速移动就 60，只有特效在飘就 30，柜子开着 20（让鼠标反应快一点），否则不需要
+    var wantsFPS: Double {
+        if hidden { return 0 }
+        if cabinet.isMoving || toys.contains(where: \.isMovingFast) { return 60 }
+        if toys.contains(where: \.isAnimating) { return 30 }
+        return cabinet.isOpen ? 20 : 0
+    }
+
+    func saveStates() -> [ToyState] {
+        // 还没摆好位置的玩具不写 x，下次启动再随机摆
+        toys.map { ToyState(kind: $0.kind, inCabinet: $0.inCabinet,
+                            x: $0.needsPlacement ? nil : Double($0.pos.x), slot: $0.slot) }
+    }
+
+    /// 柜子和玩具放在有 Dock 的那块屏幕上
+    private func homeScreen() -> NSScreen? {
+        if let d = DockLocator.dockFrame(),
+           let s = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: d.midX, y: d.midY)) }) {
+            return s
+        }
+        return NSScreen.screens.first
+    }
+
+    // MARK: - 每帧
+
+    func step(now: CFTimeInterval, dt: CGFloat) {
+        guard let cat = cats.first, let screen = homeScreen() else { return }
+        let t = cat.terrain(screen)
+        let range = t.walkRange(halfWidth: 0)
+        // 柜子放在 Dock 左端；全屏时 Dock 没了，柜子留在原来的横向位置往下掉
+        let anchor = t.dock.map { $0.minX + 4 } ?? lastAnchorX ?? (range.lowerBound + 4)
+        lastAnchorX = anchor
+        cabinet.step(now: now, dt: dt, anchorX: anchor, groundY: t.groundY)
+        ground = Floor(y: t.groundY, minX: cabinet.rightEdge + 3, maxX: range.upperBound)
+        for toy in toys {
+            if toy.needsPlacement && !toy.inCabinet && !toy.heldByUser {
+                toy.needsPlacement = false
+                let lo = ground.minX + 40, hi = max(lo + 1, ground.maxX - 40)
+                toy.pos = CGPoint(x: .random(in: lo...hi), y: ground.y)
+            }
+            toy.step(now: now, dt: dt, ground: ground)
+        }
+        ready = true
+    }
+
+    func render(now: CFTimeInterval) {
+        guard ready else { return }
+        cabinet.render(now: now, hidden: hidden)
+        for toy in toys { toy.render(now: now, hidden: hidden) }
+    }
+
+    // MARK: - 你和玩具的互动
+
+    func beginUserDrag(_ toy: Toy) {
+        toy.heldByUser = true
+        toy.vel = .zero
+        toy.onGround = false
+        toy.panel.level = PetPanel.Layer.held       // 拎着的玩具在猫和置物架前面
+        cats.forEach { $0.toyGrabbedByUser(toy) }
+        requestFrame()
+    }
+
+    /// 松手：按顺序看落在哪 —— 置物架上 → 猫身上 → 打开的柜子里 → 都不是就掉到地上
+    func endUserDrag(_ toy: Toy, at p: CGPoint) {
+        toy.heldByUser = false
+        toy.panel.level = PetPanel.Layer.toys
+        cabinet.hoverSlot = nil
+        if cabinet.isOverShelf(p) {
+            store(toy, slot: cabinet.slotIndex(at: p))          // 放进指定的格子（可以和别的玩具换位置）
+        } else if let cat = cats.first(where: { $0.isUnder(p) }) {
+            cat.receiveToy(toy, CACurrentMediaTime())          // 扔到猫身上：猫马上开始玩
+        } else if cabinet.isOverBody(p) {
+            store(toy, slot: nil)
+        } else {
+            toy.vel = toy.drag.throwVelocity
+            toy.onGround = false
+        }
+        requestFrame()
+    }
+
+    func requestFrame() { loop?.requestFrame() }
+
+    /// 拖动中：经过置物架时高亮目标格子
+    func toyDragged(_ toy: Toy, to p: CGPoint) {
+        cabinet.hoverSlot = cabinet.isOverShelf(p) ? cabinet.slotIndex(at: p) : nil
+    }
+
+    /// 柜子里第 i 格放的是哪个玩具
+    func storedToy(inSlot i: Int) -> Toy? {
+        toys.first { $0.inCabinet && $0.slot == i }
+    }
+
+    /// 从置物架上把玩具拿出来（拿在手上）
+    func takeOut(_ toy: Toy, at p: CGPoint) {
+        toy.inCabinet = false
+        toy.needsPlacement = false
+        toy.beginHeld(at: p)
+        beginUserDrag(toy)
+        toy.moveHeld(to: p)
+    }
+
+    /// 放回柜子。wanted = 想放的格子；那一格有别的玩具就互换位置
+    func store(_ toy: Toy, slot wanted: Int?) {
+        let count = ToyKind.allCases.count
+        func free(_ s: Int) -> Bool { storedToy(inSlot: s) == nil }
+        func firstFree(excluding x: Int) -> Int { (0..<count).first { $0 != x && free($0) } ?? x }
+        // 没指定格子：回原来的格子（还空着的话），否则找第一个空格
+        let target = wanted ?? ((toy.slot.map(free) ?? false) ? toy.slot! : firstFree(excluding: -1))
+        if let other = storedToy(inSlot: target), other !== toy {
+            // 被挤开的玩具挪到这个玩具原来的格子；原来那格被占了就挪到第一个空格
+            if let old = toy.slot, old != target, free(old) {
+                other.slot = old
+            } else {
+                other.slot = firstFree(excluding: target)
+            }
+            Log.debug("\(toy.kind.displayName) 和 \(other.kind.displayName) 换了位置")
+        }
+        toy.slot = target
+        toy.inCabinet = true
+        toy.heldByUser = false
+        toy.deactivate()
+        toy.vel = .zero
+        toy.particles.removeAll()
+        cats.forEach { $0.toyStored(toy) }
+    }
+
+    func toyClicked(_ toy: Toy) {
+        let now = CACurrentMediaTime()
+        toy.clicked(now)
+        if toy.isLively { cats.forEach { $0.toyWantsAttention(toy, now) } }
+        requestFrame()
+    }
+
+    /// --debug-cabinet：用代码模拟鼠标操作：开柜子、拖出、格子换位置、拖回、扔给猫、关柜子
+    func runCabinetDemo() {
+        Task { @MainActor in
+            func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            @MainActor func drag(_ toy: Toy, from a: CGPoint, to b: CGPoint) async {
+                toy.beginHeld(at: a)
+                if toy.inCabinet { takeOut(toy, at: a) } else { beginUserDrag(toy) }
+                for i in 1...24 {
+                    let k = CGFloat(i) / 24
+                    toy.moveHeld(to: CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k))
+                    await wait(0.016)
+                }
+                endUserDrag(toy, at: b)
+            }
+            @MainActor func slots() -> String {
+                (0..<10).map { i in storedToy(inSlot: i).map { "\(i):\($0.kind.displayName)" } ?? "\(i):空" }.joined(separator: " ")
+            }
+            await wait(2.5)
+            toggleCabinet()
+            Log.debug("[演示] 打开柜子。格子：\(slots())")
+            await wait(1)
+
+            // 1. 拿一个出来扔到地上
+            if let toy = toys.first(where: \.inCabinet) {
+                await drag(toy, from: cabinet.slotCenter(toy.slot!), to: CGPoint(x: cabinet.rightEdge + 260, y: ground.y + 150))
+                await wait(1.2)
+                Log.debug("[演示] 拖出\(toy.kind.displayName)：在柜子里=\(toy.inCabinet)，落地 y=\(Int(toy.pos.y))（地面 \(Int(ground.y))）")
+            }
+            // 2. 拖到另一个有玩具的格子上：两个互换
+            let stored = toys.filter(\.inCabinet)
+            if stored.count >= 2 {
+                let a = stored[0], b = stored[stored.count - 1]
+                let (sa, sb) = (a.slot!, b.slot!)
+                await drag(a, from: cabinet.slotCenter(sa), to: cabinet.slotCenter(sb))
+                Log.debug("[演示] 把\(a.kind.displayName)(第\(sa)格)拖到\(b.kind.displayName)(第\(sb)格)上 → \(a.kind.displayName)在第\(a.slot!)格，\(b.kind.displayName)在第\(b.slot!)格")
+            }
+            // 3. 拖到空格子
+            if let empty = (0..<10).first(where: { storedToy(inSlot: $0) == nil }), let c = toys.first(where: \.inCabinet) {
+                let from = c.slot!
+                await drag(c, from: cabinet.slotCenter(from), to: cabinet.slotCenter(empty))
+                Log.debug("[演示] 把\(c.kind.displayName)从第\(from)格挪到空着的第\(empty)格 → 现在在第\(c.slot!)格")
+            }
+            Log.debug("[演示] 格子：\(slots())")
+            await wait(1)
+            // 4. 把纸箱扔到猫身上
+            if let cat = cats.first, let box = toys.first(where: { $0.kind == .box }) {
+                let start = box.inCabinet ? cabinet.slotCenter(box.slot!) : CGPoint(x: box.pos.x, y: box.pos.y + box.gripHeight)
+                let onCat = CGPoint(x: cat.pos.x, y: cat.pos.y + cat.catHeight * 0.5)
+                await drag(box, from: start, to: onCat)
+                await wait(0.3)
+                Log.debug("[演示] 纸箱扔到猫身上 → 猫在箱子里=\(cat.inBox === box)，在玩=\(cat.play?.toy.kind.displayName ?? "无")")
+            }
+            await wait(1.5)
+            toggleCabinet()
+            Log.debug("[演示] 关上柜子；柜子里有 \(toys.filter(\.inCabinet).count) 个玩具")
+        }
+    }
+
+    func toggleCabinet() {
+        cabinet.setOpen(!cabinet.isOpen)
+        if cabinet.isOpen { cats.forEach { $0.cabinetOpened() } }
+        requestFrame()
+    }
+}

@@ -1,0 +1,190 @@
+import AppKit
+import QuartzCore
+
+/// 更多互动：顺毛、揉肚皮、甩晕、扑鼠标、猫和猫之间、进出猫笼。
+extension CatController {
+
+    // MARK: - 每帧检查
+
+    func updateInteractions(_ now: CFTimeInterval, _ dt: CGFloat) {
+        updateStroking(now)
+        updateTease(now, dt)
+    }
+
+    /// 顺毛：在猫身上按住不动。一直冒爱心，心情慢慢变好
+    private func updateStroking(_ now: CFTimeInterval) {
+        guard isPressing, activity != .dragged, now - pressStart > 0.45 else { return }
+        if !stroking {
+            stroking = true
+            strokeTicks = 0
+            Log.debug("顺毛")
+            switch activity {
+            case .sleeping, .walking, .crouching:
+                zoomiesLeft = 0
+                pendingVisit = false
+                pendingFriend = nil
+                pendingLaunch = nil
+                setActivity(.sitting, now, duration: 3)
+            default:
+                break
+            }
+        }
+        happyUntil = now + 0.4                          // 眯着眼
+        activityEnd = max(activityEnd, now + 1.5)
+        if now >= nextStrokeAt {
+            nextStrokeAt = now + 0.5
+            spawnHearts(1)
+            needs.cheer(0.015)
+            strokeTicks += 1
+            if strokeTicks % 8 == 0 { gainBond(1) }     // 每顺 4 秒加 1 点亲密度
+        }
+    }
+
+    /// 逗猫：鼠标在猫附近快速晃动一会儿，猫会扑过来
+    private func updateTease(_ now: CFTimeInterval, _ dt: CGFloat) {
+        let m = NSEvent.mouseLocation
+        defer { lastMouse = m }
+        guard dt > 0, !isPressing, case .ground = surface else {
+            teaseTime = 0
+            return
+        }
+        let speed = hypot(m.x - lastMouse.x, m.y - lastMouse.y) / dt
+        let ground = currentTerrain.groundY
+        let near = abs(m.x - pos.x) < 170 && abs(m.x - pos.x) > 25 && m.y - ground > 0 && m.y - ground < maxJumpHeight
+        teaseTime = (near && speed > 700) ? teaseTime + Double(dt) : max(0, teaseTime - Double(dt) * 2)
+        guard teaseTime > 0.5, now >= nextTeaseAt, !needs.isSleepy else { return }
+        switch activity {
+        case .sitting, .licking, .loafing, .walking: break
+        default: return
+        }
+        nextTeaseAt = now + 6
+        teaseTime = 0
+        zoomiesLeft = 0
+        pendingVisit = false
+        pendingFriend = nil
+        Log.debug("被鼠标逗到了，扑！")
+        let t = currentTerrain
+        crouch(for: JumpPlan(target: CGPoint(x: t.landingX(near: m.x, halfWidth: halfWidth), y: ground), windowID: nil,
+                             apexExtra: max(15, m.y - ground - catHeight * 0.5)), now)
+    }
+
+    // MARK: - 揉肚皮（滚轮）
+
+    func bellyRub(_ now: CFTimeInterval) {
+        switch activity {
+        case .rolling:
+            activityEnd = max(activityEnd, now + 1.2)   // 继续滚轮就继续翻着
+        case .sitting, .licking, .loafing, .sleeping, .walking:
+            guard case .ground = surface else { return }
+            zoomiesLeft = 0
+            pendingVisit = false
+            pendingFriend = nil
+            Log.debug("翻肚皮")
+            setActivity(.rolling, now, duration: 1.5)
+            gainBond(1)
+        default:
+            return
+        }
+        needs.cheer(0.01)
+        if now >= nextStrokeAt {
+            nextStrokeAt = now + 0.4
+            spawnHearts(1)
+        }
+        requestFrame()
+    }
+
+    // MARK: - 拎着甩
+
+    /// 拖动时调用：一秒半里左右换了 5 次方向，就算被甩晕了
+    func trackShake(_ p: CGPoint, _ now: CFTimeInterval) {
+        let dx = p.x - lastDragX
+        guard abs(dx) > 8 else { return }
+        let right = dx > 0
+        if right != lastDragRight { shakeTimes.append(now) }
+        lastDragRight = right
+        lastDragX = p.x
+        shakeTimes.removeAll { now - $0 > 1.5 }
+        if shakeTimes.count >= 5 { dizzy = true }
+    }
+
+    // MARK: - 猫和猫
+
+    /// 离得最近、也在地上闲逛的另一只猫
+    func nearestFriend() -> CatController? {
+        guard let loop else { return nil }
+        return loop.cats.filter { other in
+            guard other !== self, case .ground = other.surface else { return false }
+            switch other.activity {
+            case .sitting, .licking, .loafing, .walking: return true
+            default: return false
+            }
+        }.min { abs($0.pos.x - pos.x) < abs($1.pos.x - pos.x) }
+    }
+
+    func visitCat(_ friend: CatController, _ now: CFTimeInterval) {
+        Log.debug("\(name) 去找 \(friend.name)")
+        pendingFriend = friend
+        let side: CGFloat = pos.x < friend.pos.x ? -1 : 1
+        let target = friend.pos.x + side * (halfWidth + friend.halfWidth) * 0.8
+        walk(to: target, now)
+        // 对方坐下来等（不然它常常转头就去玩别的了）
+        friend.zoomiesLeft = 0
+        friend.pendingVisit = false
+        friend.pendingFriend = nil
+        friend.facingLeft = pos.x < friend.pos.x
+        friend.setActivity(.sitting, now, duration: 1)
+        friend.activityEnd = now + Double(abs(target - pos.x) / stage.walkSpeed) + 1.5
+    }
+
+    /// 走到朋友旁边了：面对面蹭蹭；精力旺的话顺便追着跑一圈
+    func nuzzle(_ friend: CatController, _ now: CFTimeInterval) {
+        guard abs(friend.pos.x - pos.x) < 130, case .ground = friend.surface else {
+            setActivity(.sitting, now, duration: 3)
+            return
+        }
+        switch friend.activity {
+        case .sitting, .licking, .loafing, .walking: break
+        default:
+            setActivity(.sitting, now, duration: 3)
+            return
+        }
+        Log.debug("\(name) 和 \(friend.name) 蹭蹭")
+        for (cat, other) in [(self, friend), (friend, self)] {
+            cat.zoomiesLeft = 0
+            cat.pendingVisit = false
+            cat.pendingFriend = nil
+            cat.facingLeft = other.pos.x < cat.pos.x
+            cat.happyUntil = now + 1.2
+            cat.spawnHearts(2)
+            cat.needs.cheer(0.05)
+            cat.setActivity(.sitting, now, duration: .random(in: 3...5))
+        }
+        if courtship(with: friend, now) { return }
+        if needs.isHyper && Bool.random() {
+            friend.startZoomies(now)
+            startZoomies(now)
+        }
+    }
+
+    // MARK: - 生小猫
+
+    /// 一公一母两只成年猫蹭蹭：都不饿、心情不差、休息够了，蹭满 3 次就生一只小猫。返回 true 表示生了
+    private func courtship(with friend: CatController, _ now: CFTimeInterval) -> Bool {
+        guard let loop, sex != friend.sex, stage == .adult, friend.stage == .adult,
+              loop.cats.count < GameLoop.maxCats else { return false }
+        let clock = loop.clockNow?() ?? 0
+        for cat in [self, friend] {
+            guard clock >= cat.breedReadyAt, !cat.needs.isHungry, cat.needs.mood >= 0.4 else { return false }
+        }
+        let mother = sex == .female ? self : friend
+        let father = sex == .female ? friend : self
+        mother.courtshipCount += 1
+        Log.debug("\(mother.name) 和 \(father.name) 看对眼了（\(mother.courtshipCount)/3）")
+        spawnHearts(3)
+        friend.spawnHearts(3)
+        guard mother.courtshipCount >= 3 else { return false }
+        mother.courtshipCount = 0
+        loop.onBirth?(mother, father)
+        return true
+    }
+}

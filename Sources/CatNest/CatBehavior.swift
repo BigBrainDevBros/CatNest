@@ -1,0 +1,400 @@
+import AppKit
+
+/// 猫此刻在做什么（状态机的"状态"）
+enum Activity: Equatable {
+    case walking(targetX: CGFloat)
+    case sitting
+    case licking        // 舔毛
+    case loafing        // 趴着
+    case sleeping
+    case eating
+    case crouching      // 起跳前蹲一下
+    case airborne       // 在空中（跳跃或下落），受重力影响
+    case dragged        // 被鼠标拎着
+    case playing        // 在玩玩具（具体步骤见 CatPlay.swift）
+    case rolling        // 翻肚皮让你揉（滚轮）
+}
+
+/// 猫脚下踩着什么
+enum Surface: Equatable {
+    case ground                                     // Dock 上方
+    case window(id: CGWindowID, offsetX: CGFloat)   // 某个窗口的顶边；offsetX = 离窗口左边多远
+    case cabinet(offsetX: CGFloat)                  // 小橱柜顶上
+}
+
+/// 一次跳跃的计划
+struct JumpPlan {
+    var target: CGPoint
+    var windowID: CGWindowID?
+    var apexExtra: CGFloat      // 比起点和终点中较高的那个，再往上跳多高
+}
+
+/// 随机选择时的候选项
+private enum Choice {
+    case walk, sit, lick, loaf, sleep
+    case jumpUp(JumpPlan)     // 跳上窗口
+    case jumpDown             // 从窗口 / 柜子上跳下来
+    case play(Toy)            // 去玩一个玩具
+    case climbCabinet         // 爬到柜子上
+    case beg, sulk, zoomies   // 讨食、闷闷不乐、疯跑（看状态）
+    case visitCursor          // 去鼠标旁边坐着（亲密度 2 级）
+    case gift(Toy)            // 叼玩具送给你（亲密度 4 级）
+    case visitCat(CatController)   // 去找另一只猫蹭蹭
+}
+
+/// 行为决策：做完一件事之后，按权重随机挑下一件。
+extension CatController {
+
+    func setActivity(_ a: Activity, _ now: CFTimeInterval, duration: Double = 0) {
+        if a != activity { Log.debug("\(activity) → \(a)") }
+        activity = a
+        activityStart = now
+        activityEnd = now + (debugFast ? duration * 0.2 : duration)
+    }
+
+    /// 从屏幕上方掉下来登场
+    func spawn(_ now: CFTimeInterval) {
+        guard let screen = NSScreen.screens.first else { return }
+        let vf = screen.visibleFrame
+        let x = CGFloat.random(in: (vf.minX + 120)...max(vf.minX + 121, vf.maxX - 120))
+        pos = CGPoint(x: x, y: vf.maxY - catHeight - 10)
+        surface = .ground
+        startFalling(ignoring: nil, now)
+    }
+
+    // MARK: - 挑下一件事
+
+    func chooseNextActivity(_ now: CFTimeInterval) {
+        var options: [(Double, Choice)]
+        switch surface {
+        case .ground:
+            // 困了更想睡，精神好就不太睡
+            let sleepWeight = stage.sleepiness * (needs.isSleepy ? 4 : (needs.energy > 0.7 ? 0.4 : 1))
+            options = [(30, .walk), (18, .sit), (12, .lick), (8, .loaf), (sleepWeight, .sleep)]
+            if now >= nextJumpAllowed || debugFast, let plan = planJumpToFrontWindow() {
+                options.append((debugFast ? 200 : 18, .jumpUp(plan)))
+            }
+            if let room {
+                // 心情越好越爱玩；困的时候不太想玩
+                let playWeight = (0.5 + needs.mood) * (needs.isSleepy ? 0.2 : 1)
+                for toy in room.floorToys where toy.availableForCat && (toy.claimedBy == nil || toy.claimedBy === self) {
+                    options.append((toy.kind.interest * 1.2 * playWeight, .play(toy)))
+                }
+                if room.cabinetPlatform != nil && !room.isCabinetOpen {
+                    options.append((7, .climbCabinet))
+                }
+                if needs.level >= 4, cursorTargetX() != nil, let toy = room.floorToys.filter(Self.canCarry).randomElement() {
+                    options.append((4, .gift(toy)))
+                }
+            }
+            if let friend = nearestFriend() { options.append((debugFast ? 80 : 9, .visitCat(friend))) }
+            if needs.isHungry { options.append((25, .beg)) }
+            if needs.isGloomy { options.append((20, .sulk)) }
+            if needs.isHyper { options.append((8, .zoomies)) }
+            if needs.level >= 2, cursorTargetX() != nil { options.append((8, .visitCursor)) }
+        case .window:
+            options = [(20, .sit), (30, .loaf), (12, .lick), (stage.sleepiness * 2, .sleep), (16, .jumpDown)]
+        case .cabinet:
+            options = [(20, .sit), (30, .loaf), (12, .lick), (stage.sleepiness * 2, .sleep), (18, .jumpDown)]
+        }
+
+        switch pick(options) {
+        case .walk:
+            startWalking(now)
+        case .sit:
+            if Double.random(in: 0..<1) < 0.3 { facingLeft.toggle() }
+            setActivity(.sitting, now, duration: .random(in: 4...10))
+        case .lick:
+            setActivity(.licking, now, duration: .random(in: 3...6))
+        case .loaf:
+            setActivity(.loafing, now, duration: .random(in: 6...16))
+        case .sleep:
+            setActivity(.sleeping, now, duration: sleepDuration())
+        case .jumpUp(let plan):
+            beginJumpUp(plan, now)
+        case .jumpDown:
+            crouch(for: planJumpDown(), now)
+        case .play(let toy):
+            startPlay(with: toy, now)
+        case .climbCabinet:
+            beginClimbCabinet(now)
+        case .beg:
+            beg(now)
+        case .sulk:
+            sulk(now)
+        case .zoomies:
+            startZoomies(now)
+        case .visitCursor:
+            visitCursor(now)
+        case .gift(let toy):
+            startGift(toy, now)
+        case .visitCat(let friend):
+            visitCat(friend, now)
+        }
+    }
+
+    // MARK: - 爬柜子
+
+    /// 柜子在旁边就直接跳上去，远的话先走过去
+    func beginClimbCabinet(_ now: CFTimeInterval) {
+        guard let plat = room?.cabinetPlatform else { return }
+        let mid = (plat.minX + plat.maxX) / 2
+        if abs(mid - pos.x) > 150 {
+            pendingClimb = true
+            walk(to: plat.maxX + 50, now)
+        } else {
+            Log.debug("跳上柜子")
+            crouch(for: JumpPlan(target: CGPoint(x: mid + .random(in: -4...4), y: plat.y), windowID: nil, apexExtra: 25), now)
+        }
+    }
+
+    /// 一件事的时间到了
+    func finishActivity(_ now: CFTimeInterval) {
+        if activity == .eating {
+            spawnHearts(3)
+            setActivity(.licking, now, duration: .random(in: 3...5))   // 吃完舔舔嘴
+            return
+        }
+        chooseNextActivity(now)
+    }
+
+    private func pick(_ options: [(Double, Choice)]) -> Choice {
+        let total = options.reduce(0) { $0 + max(0, $1.0) }
+        var r = Double.random(in: 0..<max(total, 0.0001))
+        for (weight, choice) in options {
+            r -= max(0, weight)
+            if r < 0 { return choice }
+        }
+        return options[options.count - 1].1
+    }
+
+    private func sleepDuration() -> Double {
+        switch stage {
+        case .kitten: return .random(in: 40...120)
+        case .young: return .random(in: 30...90)
+        case .adult: return .random(in: 30...80)
+        }
+    }
+
+    // MARK: - 走路
+
+    func startWalking(_ now: CFTimeInterval) {
+        // 主界面只在 Dock 上方走，全屏时整条屏幕底边都能走
+        let range = currentTerrain.walkRange(halfWidth: halfWidth)
+        guard range.upperBound - range.lowerBound > 20 else {
+            setActivity(.sitting, now, duration: 5)
+            return
+        }
+        var target = pos.x + (Bool.random() ? 1 : -1) * CGFloat.random(in: 60...360)
+        if !range.contains(target) { target = 2 * pos.x - target }   // 要撞墙了就往反方向走
+        walk(to: target, now)
+    }
+
+    func walk(to x: CGFloat, _ now: CFTimeInterval) {
+        let range = currentTerrain.walkRange(halfWidth: halfWidth)
+        let tx = clamp(x, range.lowerBound, range.upperBound)
+        facingLeft = tx < pos.x
+        setActivity(.walking(targetX: tx), now)
+        activityEnd = now + Double(abs(tx - pos.x) / stage.walkSpeed) + 2      // 走路的时限不受加速模式影响
+    }
+
+    func stepWalking(targetX: CGFloat, dt: CGFloat, now: CFTimeInterval) {
+        guard keepOnGround(now) else { return }
+        let dx = targetX - pos.x
+        // 疯跑时 3 倍速；饿着的时候走得慢一点
+        let stepLength = stage.walkSpeed * dt * (zoomiesLeft > 0 ? 3 : (needs.isHungry ? 0.85 : 1))
+        if abs(dx) <= stepLength {
+            pos.x = targetX
+            arrived(now)
+        } else {
+            facingLeft = dx < 0
+            pos.x += dx > 0 ? stepLength : -stepLength
+            if now >= activityEnd { arrived(now) }       // 走太久了（被墙挡住之类），算了
+        }
+    }
+
+    private func arrived(_ now: CFTimeInterval) {
+        if zoomiesLeft > 0 {
+            zoomiesLeft -= 1
+            if zoomiesLeft > 0 {
+                zoomNext(now)
+                return
+            }
+        }
+        if pendingVisit {
+            pendingVisit = false
+            arrivedAtCursor(now)
+            return
+        }
+        if let friend = pendingFriend {
+            pendingFriend = nil
+            nuzzle(friend, now)
+            return
+        }
+        if pendingClimb {
+            pendingClimb = false
+            beginClimbCabinet(now)
+            return
+        }
+        if let wid = pendingJumpWindow {
+            pendingJumpWindow = nil
+            if let plan = planJump(toWindowID: wid), abs(plan.target.x - pos.x) <= Physics.maxJumpDistance * 1.3 {
+                crouch(for: plan, now)
+                return
+            }
+        }
+        if Bool.random() {
+            setActivity(.sitting, now, duration: .random(in: 3...7))
+        } else {
+            chooseNextActivity(now)
+        }
+    }
+
+    // MARK: - 跳
+
+    private func beginJumpUp(_ plan: JumpPlan, _ now: CFTimeInterval) {
+        nextJumpAllowed = now + .random(in: 20...45)
+        let dx = plan.target.x - pos.x
+        if abs(dx) > Physics.maxJumpDistance, let wid = plan.windowID {
+            pendingJumpWindow = wid
+            let standoff = Physics.maxJumpDistance * 0.5
+            Log.debug("窗口太远，先走过去")
+            walk(to: plan.target.x - (dx > 0 ? standoff : -standoff), now)
+        } else {
+            crouch(for: plan, now)
+        }
+    }
+
+    func crouch(for plan: JumpPlan, _ now: CFTimeInterval) {
+        pendingLaunch = plan
+        if abs(plan.target.x - pos.x) > 2 { facingLeft = plan.target.x < pos.x }
+        setActivity(.crouching, now, duration: 0.35)
+    }
+
+    /// 最前面的普通窗口能不能跳上去？能的话给出落点
+    func planJumpToFrontWindow() -> JumpPlan? {
+        let list = WindowScanner.visibleWindows()
+        guard let i = list.firstIndex(where: { $0.isNormal }), list[i].canBePerch else { return nil }
+        return planJump(to: list[i], index: i, in: list)
+    }
+
+    func planJump(toWindowID id: CGWindowID) -> JumpPlan? {
+        let list = WindowScanner.visibleWindows()
+        guard let i = list.firstIndex(where: { $0.id == id }), list[i].canBePerch else { return nil }
+        return planJump(to: list[i], index: i, in: list)
+    }
+
+    private func planJump(to w: WindowInfo, index: Int, in list: [WindowInfo]) -> JumpPlan? {
+        let vf = screenUnder(pos).visibleFrame
+        let top = w.frame.maxY
+        guard top > vf.minY + 60, top + catHeight <= vf.maxY else { return nil }   // 太矮不值得跳 / 太高会钻进菜单栏
+        let lo = max(w.frame.minX, vf.minX) + halfWidth + 4
+        let hi = min(w.frame.maxX, vf.maxX) - halfWidth - 4
+        guard hi > lo else { return nil }
+        // 随机试几个落点，挑没被别的窗口挡住、离猫最近的
+        var bestX: CGFloat?
+        for _ in 0..<8 {
+            let x = CGFloat.random(in: lo...hi)
+            if WindowScanner.isCovered(CGPoint(x: x, y: top - 3), before: index, in: list) { continue }
+            if bestX == nil || abs(x - pos.x) < abs(bestX! - pos.x) { bestX = x }
+        }
+        guard let x = bestX else { return nil }
+        return JumpPlan(target: CGPoint(x: x, y: top), windowID: w.id, apexExtra: .random(in: 30...60))
+    }
+
+    func planJumpDown() -> JumpPlan {
+        let t = currentTerrain
+        let range = t.walkRange(halfWidth: halfWidth)
+        var dir: CGFloat = facingLeft ? -1 : 1
+        if Bool.random() { dir = -dir }
+        if case .cabinet = surface { dir = 1 }          // 柜子在最左边，往右跳
+        var tx = pos.x + dir * CGFloat.random(in: 80...200)
+        if !range.contains(tx) { tx = pos.x - dir * CGFloat.random(in: 80...200) }
+        tx = clamp(tx, range.lowerBound, range.upperBound)
+        return JumpPlan(target: CGPoint(x: tx, y: t.groundY), windowID: nil, apexExtra: .random(in: 20...40))
+    }
+
+    // MARK: - 落地、吃饭、被摸
+
+    func didLand(_ now: CFTimeInterval) {
+        vel = .zero
+        ignoreWindowID = nil
+        if pendingFeed {
+            pendingFeed = false
+            startEating(now)
+            return
+        }
+        if dizzy {                              // 被甩晕了：坐着冒星星
+            dizzy = false
+            Log.debug("被甩晕了")
+            happyUntil = now + 3.5
+            setActivity(.sitting, now, duration: 3.5)
+            think(.sparkle, for: 3.5, now, every: 0.35)
+            return
+        }
+        if play != nil {                        // 玩到一半（扑、跳、从窗口下来）落地了：接着玩
+            playLanded(now)
+            return
+        }
+        if debugSleepOnLand {
+            debugSleepOnLand = false
+            setActivity(.sleeping, now, duration: 600)
+            return
+        }
+        switch surface {
+        case .window where needs.level >= 5 && Bool.random():
+            setActivity(.sleeping, now, duration: .random(in: 30...80)) // 亲密度 5 级：在你用的窗口上睡觉
+        case .window, .cabinet:
+            setActivity(.loafing, now, duration: .random(in: 6...14))   // 跳上窗口 / 柜子：趴着
+        case .ground:
+            setActivity(.sitting, now, duration: .random(in: 1.5...4))
+        }
+    }
+
+    func startEating(_ now: CFTimeInterval) {
+        zoomiesLeft = 0
+        pendingVisit = false
+        cleanupPlay()
+        pendingLaunch = nil
+        pendingJumpWindow = nil
+        setActivity(.eating, now, duration: 4.5)
+    }
+
+    func petted(_ now: CFTimeInterval) {
+        spawnHearts(3)
+        wasPetted(now)
+        zoomiesLeft = 0
+        pendingVisit = false
+        happyUntil = now + 1.2              // 眯眼笑一下
+        switch activity {
+        case .sleeping, .walking, .crouching:
+            cleanupPlay()
+            pendingClimb = false
+            pendingLaunch = nil
+            pendingJumpWindow = nil
+            setActivity(.sitting, now, duration: .random(in: 3...6))
+        case .airborne, .dragged:
+            break
+        default:
+            activityEnd = max(activityEnd, now + 2)
+        }
+    }
+
+    func beginDrag(_ now: CFTimeInterval) {
+        zoomiesLeft = 0
+        pendingVisit = false
+        cleanupPlay()                           // 叼着的玩具掉下来，从箱子里被拎出来
+        pendingClimb = false
+        pendingLaunch = nil
+        pendingJumpWindow = nil
+        vel = .zero
+        setActivity(.dragged, now)
+    }
+
+    /// 松手：带一点甩出去的惯性往下掉
+    func release(throwVelocity v: CGVector, _ now: CFTimeInterval) {
+        vel = v
+        if abs(vel.dx) > 20 { facingLeft = vel.dx < 0 }
+        startFalling(ignoring: nil, now, keepVelocity: true)
+    }
+}

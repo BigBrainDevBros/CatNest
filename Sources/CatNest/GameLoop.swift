@@ -1,0 +1,109 @@
+import AppKit
+import QuartzCore
+
+/// 总循环：整个 App 只有这一个计时器，每一帧依次更新玩具、每只猫，然后把它们画出来。
+/// （以前是猫自己带着计时器，有了多只猫之后就得把循环拿出来。）
+@MainActor
+final class GameLoop: NSObject {
+    let room: Playroom
+    private(set) var cats: [CatController] = []
+
+    var hiddenByUser = false { didSet { refresh() } }
+    var pausedForDisplaySleep = false { didSet { refresh() } }
+    var isRunning: Bool { started && !hiddenByUser && !pausedForDisplaySleep }
+    private var started = false
+
+    /// 陪伴时钟现在的读数（秒），用来判断猫爸猫妈"休息够了没有"
+    var clockNow: (@MainActor () -> Double)?
+    /// 生小猫了：(妈妈, 爸爸)
+    var onBirth: (@MainActor (CatController, CatController) -> Void)?
+    static let maxCats = 6
+
+    private var timer: Timer?
+    private var timerFPS: Double = 0
+    private var lastTick: CFTimeInterval = 0
+    private var napToken: NSObjectProtocol?
+
+    init(room: Playroom) {
+        self.room = room
+        super.init()
+        room.loop = self
+    }
+
+    func add(_ cat: CatController) {
+        cats.append(cat)
+        cat.loop = self
+        cat.room = room
+        if started {
+            cat.start()
+            requestFrame()
+        }
+    }
+
+    func start() {
+        started = true
+        lastTick = CACurrentMediaTime()
+        cats.forEach { $0.start() }
+        refresh()
+    }
+
+    /// 状态变了：立刻跑一帧，并重新决定帧率
+    func requestFrame() {
+        if isRunning { tick() }
+    }
+
+    @objc private func tick() {
+        let now = CACurrentMediaTime()
+        let dt = CGFloat(min(max(now - lastTick, 0), 0.25))   // 卡顿后别一下子瞬移
+        lastTick = now
+        if isRunning && !NSScreen.screens.isEmpty {
+            room.step(now: now, dt: dt)                 // 先动玩具，再动猫（猫要看玩具在哪）
+            cats.forEach { $0.step(now: now, dt: dt) }
+            room.render(now: now)
+            cats.forEach { $0.render(now: now) }
+        }
+        refreshTimer(now)
+    }
+
+    /// 显示 / 隐藏变了：把所有窗口摆对，再决定帧率
+    private func refresh() {
+        guard started else { return }
+        let now = CACurrentMediaTime()
+        lastTick = now
+        room.hidden = hiddenByUser
+        room.render(now: now)
+        cats.forEach { $0.render(now: now) }
+        refreshTimer(now)
+    }
+
+    /// 帧率取所有猫和玩具里要求最高的；隐藏时 0（完全不占 CPU）
+    func refreshTimer(_ now: CFTimeInterval = CACurrentMediaTime()) {
+        var fps = 0.0
+        if isRunning {
+            fps = max(4, room.wantsFPS)             // 至少 4 帧：状态值要一直走
+            for cat in cats { fps = max(fps, cat.desiredFPS(now)) }
+        }
+        updateNapPrevention(active: fps >= 20)
+        guard fps != timerFPS else { return }
+        timer?.invalidate()
+        timer = nil
+        timerFPS = fps
+        Log.debug(String(format: "帧率 → %.0f fps", fps))
+        guard fps > 0 else { return }
+        let t = Timer(timeInterval: 1 / fps, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
+        t.tolerance = 0.1 / fps                    // 允许系统稍微合并唤醒，省电
+        RunLoop.main.add(t, forMode: .common)      // .common：菜单打开时动画也不停
+        timer = t
+    }
+
+    /// 动画时告诉 macOS 别让我们"App Nap"（被节流），睡觉/隐藏时就放开
+    private func updateNapPrevention(active: Bool) {
+        if active, napToken == nil {
+            napToken = ProcessInfo.processInfo.beginActivity(
+                options: .userInitiatedAllowingIdleSystemSleep, reason: "CatNest 动画")
+        } else if !active, let token = napToken {
+            ProcessInfo.processInfo.endActivity(token)
+            napToken = nil
+        }
+    }
+}
