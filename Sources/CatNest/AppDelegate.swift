@@ -7,6 +7,7 @@ struct LaunchOptions {
     var debugSleep = false          // --debug-sleep：落地就睡觉（测 CPU 用）
     var debugFast = false           // --debug-fast：行为加速，方便测试
     var debugPlay: ToyKind?         // --debug-play <玩具>：落地后马上去玩这个玩具
+    var debugTreat = false          // --debug-treat：自动演示喂猫条
     var debugCabinet = false        // --debug-cabinet：自动演示开柜子、拖玩具
     var debugPanel = false          // --debug-panel：启动 3 秒后自动弹出信息面板
     var debugNeeds: [Double]?       // --debug-needs 饱食,精力,心情,亲密度：临时指定状态（测试用）
@@ -60,7 +61,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         Log.debug("读取存档：\(records.map { "\($0.name)\($0.sex.symbol)" }.joined(separator: "、"))，陪伴 \(Format.duration(clock.total))，大小 \(CatCanvas.sizePercent)%")
 
-        room = Playroom(states: save.toys, food: save.bowlFood ?? 1, water: save.water ?? 1)          // 柜子和玩具
+        room = Playroom(states: save.toys, food: save.bowlFood ?? 1, water: save.water ?? 1,
+                        treats: save.treats, treatDay: save.treatDay)          // 柜子和玩具
         loop = GameLoop(room: room)
         loop.clockNow = { [unowned self] in self.clock.total }
         loop.onBirth = { [unowned self] mother, father in self.birth(mother, father) }
@@ -98,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         loop.start()
         if options.debugCabinet { room.runCabinetDemo() }
+        if options.debugTreat { room.treats.runDemo() }
         if options.debugPanel { perform(#selector(debugShowPanel), with: nil, afterDelay: 3) }
         if options.debugRename { perform(#selector(debugRename), with: nil, afterDelay: 3) }
         if options.debugBreed { perform(#selector(debugBreed), with: nil, afterDelay: 2.5) }
@@ -292,6 +295,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         save.toys = room?.saveStates()
         save.bowlFood = room?.bowl.level
         save.water = room?.fountain.level
+        save.treats = room?.treats.savedCount
+        save.treatDay = room?.treats.day
         save.cats = records
         if let first = records.first {              // 外层这几项留着，万一换回旧版本还能读
             save.name = first.name

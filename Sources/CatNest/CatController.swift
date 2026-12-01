@@ -62,6 +62,9 @@ final class CatController: NSObject, PixelMouseHandler {
     var pendingClimb = false            // 走到柜子附近后要跳上去
     weak var pendingStation: Station?   // 正走向的碗 / 饮水机
     weak var usingStation: Station?     // 正在吃 / 喝的碗 / 饮水机
+    weak var pendingTreat: TreatStick?  // 正跑过去要吃的猫条
+    var actQueue: [Act] = []            // 排着队要做的小动作（吃完猫条的庆祝、睡醒后的哈欠）
+    var nextActFxAt: CFTimeInterval = 0 // 下一次冒爱心 / 音符的时间
     var onAte: (@MainActor () -> Void)? // 吃了一顿（AppDelegate 用来记"喂过几次"）
     var nextJumpAllowed: CFTimeInterval = 0
     var ignoreWindowID: CGWindowID?     // 从这个窗口跳下/掉下时，别又落回它身上
@@ -172,6 +175,7 @@ final class CatController: NSObject, PixelMouseHandler {
         updateBlink(now)
         tickNeeds(dt: dt)
         updateInteractions(now, dt)
+        updateTreatChase(now)
         if let kind = debugPlayKind, activity != .airborne, case .ground = surface {
             debugPlayKind = nil
             debugPlay(kind, now)
@@ -199,6 +203,7 @@ final class CatController: NSObject, PixelMouseHandler {
         default:                                    // 坐、舔毛、趴、睡、吃、翻肚皮
             guard stayOnSurface(now) else { break }
             if activity == .sleeping { emitZzz(now) }
+            actTick(now)
             emitThought(now)
             if now >= activityEnd { finishActivity(now) }
         }
@@ -218,6 +223,7 @@ final class CatController: NSObject, PixelMouseHandler {
             default: fps = 24                   // 原地拍、闻、磨爪子、打滚
             }
         case .sleeping: fps = 4
+        case .acting, .treating: fps = 30
         default: fps = 20
         }
         if now < followBoostUntil { fps = 60 }
@@ -266,6 +272,10 @@ final class CatController: NSObject, PixelMouseHandler {
             playSpriteKey(&key, now)
         case .rolling:
             key.pose = .roll; key.frame = Int(t * 5) % 2; key.eyesClosed = true
+        case .treating:
+            key.pose = .treat; key.frame = Int(t * 5) % 2; key.eyesClosed = true
+        case .acting(let act):
+            actSpriteKey(&key, act, now)
         }
         return key
     }
@@ -292,7 +302,20 @@ final class CatController: NSObject, PixelMouseHandler {
             items.append(DrawItem(image: art.sprite(ToyKey(kind: .box, variant: .boxBack)).image, x: boxX, y: 0))
             catY = 1                                // 猫坐在箱子底上，抬高一格
         }
-        items.append(DrawItem(image: sprite.image, x: 0, y: catY))
+        // 小动作会让整只猫挪几格（原地蹦、扭屁股）；别蹦出画布
+        var off = actOffset(now)
+        off.y = min(off.y, CGFloat(max(0, CatCanvas.height - 2 - sprite.box.maxY)))
+        catY += off.y
+        items.append(DrawItem(image: sprite.image, x: off.x, y: catY))
+        var treatStep = -1
+        if activity == .treating, let a = sprite.anchor, let art = room?.art {
+            // 嘴边的猫条：越吃越短
+            let p = (now - activityStart) / max(0.05, activityEnd - activityStart)
+            treatStep = min(2, Int(p * 3))
+            let img = art.mouthStick(step: treatStep, facingLeft: facingLeft)
+            items.append(DrawItem(image: img, x: facingLeft ? a.x - CGFloat(img.width) + 1.5 : a.x - 1.5,
+                                  y: a.y - CGFloat(img.height) + 1.5 + catY))
+        }
         if let toy = carrying, let a = sprite.anchor, let art = room?.art {
             let icon = art.cropped(ToyKey(kind: toy.kind, facingLeft: facingLeft))
             items.append(DrawItem(image: icon.image, x: (a.x - CGFloat(icon.box.width) / 2).rounded(),
@@ -307,7 +330,7 @@ final class CatController: NSObject, PixelMouseHandler {
         }
 
         // 画面没变就不重画（睡觉时省电）
-        let signature = "\(key)|\(catY)|\(carrying?.kind.rawValue ?? "")|\(particles.count)"
+        let signature = "\(key)|\(off.x)|\(treatStep)|\(catY)|\(carrying?.kind.rawValue ?? "")|\(particles.count)"
         if signature != lastSignature || !particles.isEmpty {
             view.items = items
             view.needsDisplay = true

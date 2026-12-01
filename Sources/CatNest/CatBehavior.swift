@@ -13,6 +13,8 @@ enum Activity: Equatable {
     case dragged        // 被鼠标拎着
     case playing        // 在玩玩具（具体步骤见 CatPlay.swift）
     case rolling        // 翻肚皮让你揉（滚轮）
+    case treating       // 在舔猫条
+    case acting(Act)    // 在做一个小动作（伸懒腰、打哈欠……见 CatActs.swift）
 }
 
 /// 猫脚下踩着什么
@@ -42,6 +44,7 @@ private enum Choice {
     case visitCat(CatController)   // 去找另一只猫蹭蹭
     case use(Station)              // 去碗边吃饭 / 去饮水机喝水
     case begWater                  // 渴了但没水
+    case act(Act)                  // 做一个小动作
 }
 
 /// 行为决策：做完一件事之后，按权重随机挑下一件。
@@ -101,10 +104,15 @@ extension CatController {
             if needs.isGloomy { options.append((20, .sulk)) }
             if needs.isHyper { options.append((8, .zoomies)) }
             if needs.level >= 2, cursorTargetX() != nil { options.append((8, .visitCursor)) }
+            for (w, act) in idleActs(onGround: true) { options.append((w, .act(act))) }
         case .window:
             options = [(20, .sit), (30, .loaf), (12, .lick), (stage.sleepiness * 2, .sleep), (16, .jumpDown)]
+            for (w, act) in idleActs(onGround: false) { options.append((w, .act(act))) }
+            if room?.treats.freeStick != nil { options.append((300, .jumpDown)) }     // 地上有猫条：赶紧下去
         case .cabinet:
             options = [(20, .sit), (30, .loaf), (12, .lick), (stage.sleepiness * 2, .sleep), (18, .jumpDown)]
+            for (w, act) in idleActs(onGround: false) { options.append((w, .act(act))) }
+            if room?.treats.freeStick != nil { options.append((300, .jumpDown)) }
         }
 
         switch pick(options) {
@@ -143,6 +151,8 @@ extension CatController {
             goUse(station, now)
         case .begWater:
             beg(now, for: .water)
+        case .act(let act):
+            startAct(act, now)
         }
     }
 
@@ -167,6 +177,23 @@ extension CatController {
             if let s = usingStation { finishUsing(s) }
             spawnHearts(2)
             setActivity(.licking, now, duration: .random(in: 3...5))   // 吃完舔舔嘴
+            return
+        }
+        if activity == .treating {
+            finishTreat(now)
+            return
+        }
+        if activity == .acting(.wiggle), case .ground = surface {      // 扭完屁股：扑出去
+            pounceForward(now)
+            return
+        }
+        if !actQueue.isEmpty {                                         // 还有排着队的小动作
+            startAct(actQueue.removeFirst(), now)
+            return
+        }
+        if activity == .sleeping, Double.random(in: 0..<1) < 0.75 {    // 睡醒了：伸个懒腰，再打个哈欠
+            actQueue = [.yawn]
+            startAct(.stretch, now)
             return
         }
         chooseNextActivity(now)
@@ -206,6 +233,7 @@ extension CatController {
 
     func walk(to x: CGFloat, _ now: CFTimeInterval) {
         pendingStation = nil
+        pendingTreat = nil
         let range = currentTerrain.walkRange(halfWidth: halfWidth)
         let tx = clamp(x, range.lowerBound, range.upperBound)
         facingLeft = tx < pos.x
@@ -236,6 +264,11 @@ extension CatController {
                 zoomNext(now)
                 return
             }
+        }
+        if let stick = pendingTreat {
+            pendingTreat = nil
+            arriveAtTreat(stick, now)
+            return
         }
         if let station = pendingStation {
             pendingStation = nil
@@ -390,6 +423,7 @@ extension CatController {
     func beginDrag(_ now: CFTimeInterval) {
         zoomiesLeft = 0
         pendingVisit = false
+        actQueue.removeAll()
         cleanupPlay()                           // 叼着的玩具掉下来，从箱子里被拎出来
         pendingClimb = false
         pendingLaunch = nil

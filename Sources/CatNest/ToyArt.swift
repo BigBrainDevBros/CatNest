@@ -429,6 +429,17 @@ final class ToyArtBook {
         return c
     }
 
+    private var mouthSticks: [Int: CGImage] = [:]
+
+    /// 猫嘴边的猫条（step 0...2，越大越短）
+    func mouthStick(step: Int, facingLeft: Bool) -> CGImage {
+        let k = step * 2 + (facingLeft ? 1 : 0)
+        if let img = mouthSticks[k] { return img }
+        let img = TreatArt.mouthStick(step: step, facingLeft: facingLeft).makeImage(palette: palette)
+        mouthSticks[k] = img
+        return img
+    }
+
     func particle(_ kind: Particle.Kind) -> CGImage {
         if let img = particleCache[kind] { return img }
         let img = ToyArtist.particleGrid(kind).makeImage(palette: palette)

@@ -250,7 +250,7 @@ extension CatController {
     func greet() {
         guard needs.level >= 3 else { return }
         switch activity {
-        case .dragged, .airborne, .eating, .playing, .crouching: return
+        case .dragged, .airborne, .eating, .treating, .playing, .crouching: return
         default: break
         }
         let now = CACurrentMediaTime()

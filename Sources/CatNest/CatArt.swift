@@ -20,6 +20,11 @@ enum Pose: Hashable, CaseIterable {
     case sniff      // 低头闻
     case scratch    // 站起来磨爪子
     case roll       // 肚皮朝天打滚 / 抱着玩具蹬
+    case stretch    // 伸懒腰：前爪往前趴，屁股撅起来
+    case yawn       // 打哈欠
+    case earScratch // 后腿挠耳朵
+    case beg        // 站起来，两只前爪一起作揖
+    case treat      // 坐着舔猫条
 }
 
 /// 一帧画面的"钥匙"：姿势 + 第几帧 + 是否闭眼 + 朝向。同一把钥匙永远画出同一张图，所以可以缓存。
@@ -92,6 +97,16 @@ struct CatArtist {
             drawSit(&g, tailFrame: key.frame, eyes: eyes, lickFrame: nil)
         case .lick:
             drawSit(&g, tailFrame: 0, eyes: .closed, lickFrame: key.frame % 4)
+        case .stretch:
+            drawStretch(&g, frame: key.frame % 2)
+        case .yawn:
+            drawSit(&g, tailFrame: 0, eyes: .closed, lickFrame: nil, extra: .yawn(open: key.frame % 2 == 1))
+        case .earScratch:
+            drawSit(&g, tailFrame: 0, eyes: .closed, lickFrame: nil, extra: .earScratch(key.frame % 2))
+        case .treat:
+            drawSit(&g, tailFrame: key.frame, eyes: .closed, lickFrame: nil, extra: .treat(key.frame % 2))
+        case .beg:
+            drawScratch(&g, frame: key.frame % 2, beg: true, eyes: eyes)
         case .loaf:
             drawLoaf(&g, tailFrame: key.frame, eyes: eyes)
         case .sleep:
@@ -221,7 +236,7 @@ struct CatArtist {
 
     // MARK: - 站起来磨爪子（爪子搭在前面的猫抓柱上）
 
-    private func drawScratch(_ g: inout PixelGrid, frame: Int) {
+    private func drawScratch(_ g: inout PixelGrid, frame: Int, beg: Bool = false, eyes: EyeState = .closed) {
         let d = dims
         let torsoH = d.legH + d.bodyH + d.legH / 2 + 1
         let haunchW = d.bodyW / 2 + 1
@@ -248,10 +263,17 @@ struct CatArtist {
 
         let hx0 = (chestX0 + chestX1) / 2 - d.headW / 2 - 2
         let hy0 = foot + torsoH - 2
-        drawHead(&g, x0: hx0, y0: hy0, eyes: .closed)
+        drawHead(&g, x0: hx0, y0: hy0, eyes: eyes)
 
-        // 两只前爪往前上方伸，一高一低交替
         let armBottom = foot + torsoH / 2
+        if beg {
+            // 作揖：两只前爪并在胸前，一起上下点
+            let top = hy0 - 1 + frame
+            drawLeg(&g, x: chestX1, bottom: armBottom, top: top, far: true, outline: .full, paw: false)
+            drawLeg(&g, x: chestX1 + legWidth + 1, bottom: armBottom, top: top, far: false, outline: .full, paw: false)
+            return
+        }
+        // 两只前爪往前上方伸，一高一低交替
         drawLeg(&g, x: chestX1, bottom: armBottom, top: hy0 + (frame == 0 ? 1 : 3), far: true, outline: .full, paw: false)
         drawLeg(&g, x: chestX1 + legWidth + 1, bottom: armBottom, top: hy0 + (frame == 0 ? 3 : 1), far: false, outline: .full, paw: false)
     }
@@ -293,7 +315,14 @@ struct CatArtist {
 
     // MARK: - 坐着（舔毛也是坐姿）
 
-    private func drawSit(_ g: inout PixelGrid, tailFrame: Int, eyes: EyeState, lickFrame: Int?) {
+    private enum SitExtra {
+        case none
+        case yawn(open: Bool)
+        case earScratch(Int)
+        case treat(Int)
+    }
+
+    private func drawSit(_ g: inout PixelGrid, tailFrame: Int, eyes: EyeState, lickFrame: Int?, extra: SitExtra = .none) {
         let d = dims
         let torsoH = d.legH + d.bodyH
         let haunchW = d.bodyW / 2 + 2
@@ -324,7 +353,14 @@ struct CatArtist {
 
         // 头
         let licking = lickFrame != nil
-        let bob = (lickFrame ?? 1) % 2 == 0 ? -1 : 0      // 舔的时候头一点一点
+        var bob = (lickFrame ?? 1) % 2 == 0 ? -1 : 0      // 舔的时候头一点一点
+        var mouth = Mouth.closed
+        switch extra {
+        case .yawn(let open): if open { bob = 1; mouth = .open }     // 打哈欠：仰头张大嘴
+        case .earScratch(let f): bob = f == 0 ? 0 : -1
+        case .treat(let f): bob = f == 0 ? -1 : 0; mouth = f == 0 ? .tongue : .closed
+        case .none: break
+        }
         let hx0 = (chestX0 + chestX1) / 2 + 1 - d.headW / 2
         let hy0 = foot + torsoH - 2 + bob
         let c = hx0 + d.headW / 2
@@ -345,8 +381,62 @@ struct CatArtist {
             if bob == -1 { g[c, hy0] = .tongue }
         } else {
             drawLeg(&g, x: chestX1 - legWidth + 1, bottom: foot, top: foot + torsoH / 2, far: false, outline: .full)
-            drawHead(&g, x0: hx0, y0: hy0, eyes: eyes)
+            drawHead(&g, x0: hx0, y0: hy0, eyes: eyes, mouth: mouth)
         }
+        if case .earScratch(let f) = extra {
+            // 后腿从屁股那里抬起来，够到脸旁边，一上一下地挠
+            var leg = Part()
+            let x0 = sx0 + haunchW / 2, y0 = foot + haunchH - 1
+            let x1 = hx0 - 1, y1 = hy0 + d.headH / 2 - 1 + f
+            leg.line(x0, y0, x1, y1, fur(.leg))
+            if legWidth > 1 { leg.line(x0, y0 - 1, x1, y1 - 1, fur(.leg)) }
+            leg.add(x1, y1, fur(.paw))
+            leg.add(x1, y1 + 1, fur(.paw))
+            g.stamp(leg, outline: .full)
+        }
+    }
+
+    // MARK: - 伸懒腰（前低后高）
+
+    private func drawStretch(_ g: inout PixelGrid, frame: Int) {
+        let d = dims
+        let span = d.bodyW + d.headW - 3 + 2
+        let bx0 = cx - span / 2 + 1
+        let bx1 = bx0 + d.bodyW - 1
+        let by0 = foot + d.legH
+        let dropMax = d.legH + frame                    // 胸口比屁股低多少；第二帧压得更低
+
+        drawTail(&g, from: (bx0, by0 + d.bodyH - 2), path: Self.tailUp, sway: frame)
+
+        // 后腿站直
+        let backFar = legWidth == 1 ? bx0 + 1 : bx0
+        drawLeg(&g, x: backFar, bottom: foot, top: by0, far: true)
+        drawLeg(&g, x: backFar + (legWidth == 1 ? (bigPaws ? 3 : 2) : 2), bottom: foot, top: by0, far: false)
+
+        // 身体：一列一列画，越往前越低，就成了一条斜线
+        var body = Part()
+        for x in bx0...bx1 {
+            let lx = x - bx0
+            let drop = lx * dropMax / max(1, d.bodyW - 1)
+            let y0 = max(foot, by0 - drop), y1 = by0 + d.bodyH - 1 - drop
+            guard y1 >= y0 else { continue }
+            for y in y0...y1 {
+                if (lx == 0 || lx == d.bodyW - 1) && (y == y0 || y == y1) { continue }      // 圆角
+                body.add(x, y, y == y0 ? fur(lx >= d.bodyW - 4 ? .chest : .belly) : fur(.back, stripe: lx % 3 == 1))
+            }
+        }
+        g.stamp(body, outline: .silhouette)
+
+        // 前腿贴着地面往前伸直
+        let hx0 = bx1 - 2
+        var arms = Part()
+        let armEnd = hx0 + d.headW + 1
+        for x in (bx1 - 1)...armEnd {
+            for dy in 0..<legWidth { arms.add(x, foot + dy, x >= armEnd - 1 ? fur(.paw) : fur(.leg)) }
+        }
+        g.stamp(arms, outline: .full)
+
+        drawHead(&g, x0: hx0, y0: foot + legWidth, eyes: .closed)
     }
 
     // MARK: - 趴着（"揣手手"）
@@ -469,7 +559,9 @@ struct CatArtist {
     }
 
     /// 头：正脸，两只耳朵，眼睛，粉鼻子，腮红
-    private func drawHead(_ g: inout PixelGrid, x0: Int, y0: Int, eyes: EyeState) {
+    private enum Mouth { case closed, open, tongue }
+
+    private func drawHead(_ g: inout PixelGrid, x0: Int, y0: Int, eyes: EyeState, mouth: Mouth = .closed) {
         let w = dims.headW, h = dims.headH
         let c = x0 + w / 2                 // 脸的中线
         let gap = w / 2 - 2                // 眼睛离中线的距离
@@ -509,6 +601,15 @@ struct CatArtist {
             for ex in [c - gap - 1, c - gap, c + gap, c + gap + 1] { g[ex, eyeY] = .lid }
         }
         g[c, noseY] = .nose
+        switch mouth {
+        case .closed: break
+        case .tongue:                                   // 吐一点舌头
+            g[c, max(y0, noseY - 1)] = .tongue
+        case .open:                                     // 张大嘴：鼻子下面一块粉红
+            for y in max(y0, noseY - 2)..<max(y0 + 1, noseY) {
+                for x in (c - 1)...(c + 1) { g[x, y] = .tongue }
+            }
+        }
         g[c - gap - 1, noseY] = .blush
         g[c + gap + 1, noseY] = .blush
         g.anchor = (c, y0)          // 记下嘴的位置（叼玩具用）

@@ -1,0 +1,262 @@
+import AppKit
+import QuartzCore
+
+/// 小动作：不走也不跳，就在原地做的那些事。
+enum Act: Equatable {
+    case stretch        // 伸懒腰
+    case yawn           // 打哈欠
+    case earScratch     // 后腿挠耳朵
+    case spin           // 追着自己的尾巴转圈
+    case knead          // 踩奶：两只前爪一下一下地踩
+    case hop            // 开心得原地蹦
+    case wiggle         // 撅屁股扭两下，然后往前一扑
+    case beg            // 站起来作揖（看到猫条）
+    case purr           // 趴着打呼噜，冒音符
+    case zoom           // 不是动作本身：排在队伍最后，表示"接着去疯跑"
+
+    var displayName: String {
+        switch self {
+        case .stretch: return "伸懒腰"
+        case .yawn: return "打哈欠"
+        case .earScratch: return "挠耳朵"
+        case .spin: return "追尾巴转圈"
+        case .knead: return "踩奶"
+        case .hop: return "原地蹦"
+        case .wiggle: return "撅屁股准备扑"
+        case .beg: return "站起来作揖"
+        case .purr: return "打呼噜"
+        case .zoom: return "疯跑"
+        }
+    }
+
+    /// 做一次要多久（秒）
+    var duration: Double {
+        switch self {
+        case .stretch: return 2.6
+        case .yawn: return 2.0
+        case .earScratch: return 2.4
+        case .spin: return 2.2
+        case .knead: return 3.6
+        case .hop: return 1.0
+        case .wiggle: return 1.1
+        case .beg: return 2.0
+        case .purr: return 4.5
+        case .zoom: return 0
+        }
+    }
+}
+
+extension CatController {
+
+    // MARK: - 小动作
+
+    func startAct(_ act: Act, _ now: CFTimeInterval) {
+        if act == .zoom {
+            if case .ground = surface { startZoomies(now) } else { chooseNextActivity(now) }
+            return
+        }
+        Log.debug("\(name) \(act.displayName)")
+        setActivity(.acting(act), now, duration: act.duration)
+        if act == .hop || act == .purr || act == .knead { happyUntil = max(happyUntil, activityEnd) }
+    }
+
+    /// 没事做的时候可以挑的小动作，带权重。onGround = 在地上（有些动作在窗口顶上不合适）
+    func idleActs(onGround: Bool) -> [(Double, Act)] {
+        var list: [(Double, Act)] = [(5, .stretch), (needs.isSleepy ? 12 : 5, .yawn), (6, .earScratch)]
+        if needs.mood > 0.55 { list.append((4, .knead)) }
+        if needs.mood > 0.7 { list.append((3, .purr)) }
+        if onGround {
+            if !needs.isSleepy { list += [(4, .spin), (5, .wiggle)] }
+            if needs.mood > 0.65 && !needs.isSleepy { list.append((3, .hop)) }
+        }
+        return list
+    }
+
+    /// 撅完屁股：往前扑一小段
+    func pounceForward(_ now: CFTimeInterval) {
+        let t = currentTerrain
+        let range = t.walkRange(halfWidth: halfWidth)
+        var tx = pos.x + (facingLeft ? -1 : 1) * .random(in: 50...90)
+        if !range.contains(tx) { tx = pos.x - (facingLeft ? -1 : 1) * 60 }
+        tx = clamp(tx, range.lowerBound, range.upperBound)
+        launch(JumpPlan(target: CGPoint(x: tx, y: t.groundY), windowID: nil, apexExtra: 16), now)
+    }
+
+    /// 每帧：做动作时冒的小东西
+    func actTick(_ now: CFTimeInterval) {
+        guard now >= nextActFxAt, let box = currentBox else { return }
+        switch activity {
+        case .treating:
+            nextActFxAt = now + 0.45
+            spawnHearts(1)
+        case .acting(.purr):
+            nextActFxAt = now + 0.9
+            particles.append(Particle(kind: .note, x: CGFloat(box.maxX) - 3, y: CGFloat(box.maxY) - 1,
+                                      vx: .random(in: -1...1), vy: 4, age: 0, life: 1.5))
+        case .acting(.hop):
+            nextActFxAt = now + 0.3
+            particles.append(Particle(kind: .sparkle, x: CGFloat(box.minX) + .random(in: 0...CGFloat(box.width)),
+                                      y: CGFloat(box.maxY) - 2, vx: 0, vy: 5, age: 0, life: 0.8))
+        default:
+            break
+        }
+    }
+
+    /// 做动作时用哪张图
+    func actSpriteKey(_ key: inout SpriteKey, _ act: Act, _ now: CFTimeInterval) {
+        let t = now - activityStart
+        let p = t / max(0.05, activityEnd - activityStart)      // 进度 0...1
+        switch act {
+        case .stretch:
+            key.pose = .stretch; key.frame = (p > 0.2 && p < 0.85) ? 1 : 0; key.eyesClosed = true
+        case .yawn:
+            key.pose = .yawn; key.frame = (p > 0.25 && p < 0.8) ? 1 : 0; key.eyesClosed = true
+        case .earScratch:
+            key.pose = .earScratch; key.frame = Int(t * 10) % 2; key.eyesClosed = true
+        case .spin:
+            key.pose = .walk; key.frame = Int(t * 14) % 4
+            if Int(t * 5) % 2 == 1 { key.facingLeft.toggle() }
+        case .knead:
+            if Int(t * 3) % 2 == 0 { key.pose = .swat; key.frame = 0 } else { key.pose = .stand; key.frame = 0 }
+            key.eyesClosed = true
+        case .hop:
+            key.pose = actOffset(now).y > 2 ? .leap : .stand; key.frame = 0; key.eyesClosed = true
+        case .wiggle:
+            key.pose = .crouch; key.frame = 0
+        case .beg:
+            key.pose = .beg; key.frame = Int(t * 4) % 2
+        case .purr:
+            key.pose = .loaf; key.frame = Int(now / 0.9) % 2; key.eyesClosed = true
+        case .zoom:
+            break
+        }
+    }
+
+    /// 做动作时整只猫挪几格（原地蹦往上、扭屁股左右）
+    func actOffset(_ now: CFTimeInterval) -> (x: CGFloat, y: CGFloat) {
+        guard case .acting(let act) = activity else { return (0, 0) }
+        let t = now - activityStart
+        let p = min(1, t / max(0.05, activityEnd - activityStart))
+        switch act {
+        case .hop: return (0, (abs(sin(p * 2 * .pi)) * 5).rounded())      // 连蹦两下
+        case .wiggle: return (Int(t * 12) % 2 == 0 ? 0 : 1, 0)
+        default: return (0, 0)
+        }
+    }
+
+    // MARK: - 猫条
+
+    /// 现在能不能直接喂（猫条被扔到它身上）
+    var canTakeTreat: Bool {
+        switch activity {
+        case .dragged, .airborne, .crouching, .treating: return false
+        default: return true
+        }
+    }
+
+    /// 现在有没有空跑去吃地上的猫条
+    var canFetchTreat: Bool {
+        guard isShowing, pendingTreat == nil, case .ground = surface else { return false }
+        switch activity {
+        case .sitting, .licking, .loafing, .sleeping, .walking, .acting, .rolling: return true
+        default: return false
+        }
+    }
+
+    /// 放下手头所有的打算
+    private func dropPlans() {
+        zoomiesLeft = 0
+        pendingVisit = false
+        pendingFriend = nil
+        pendingClimb = false
+        pendingLaunch = nil
+        pendingJumpWindow = nil
+        pendingStation?.user = nil
+        pendingStation = nil
+        actQueue.removeAll()
+        thoughtUntil = 0
+    }
+
+    /// 地上有猫条：跑过去
+    func fetchTreat(_ stick: TreatStick, _ now: CFTimeInterval) {
+        Log.debug("\(name) 发现猫条，跑过去")
+        dropPlans()
+        let side: CGFloat = pos.x < stick.pos.x ? -1 : 1
+        walk(to: stick.pos.x + side * halfWidth * 0.7, now)
+        pendingTreat = stick              // 要在 walk 之后设置：walk 一开始会把它清掉
+        stick.claimedBy = self
+        zoomiesLeft = 1                   // 用跑的
+    }
+
+    /// 跑到猫条旁边了
+    func arriveAtTreat(_ stick: TreatStick, _ now: CFTimeInterval) {
+        guard stick.state == .resting, abs(stick.pos.x - pos.x) < halfWidth + 40 else {
+            setActivity(.sitting, now, duration: 1)     // 被你拿走了
+            return
+        }
+        facingLeft = stick.pos.x < pos.x
+        stick.remove()
+        startTreat(now)
+    }
+
+    /// 开吃
+    func startTreat(_ now: CFTimeInterval) {
+        Log.debug("\(name) 吃猫条")
+        dropPlans()
+        pendingTreat = nil
+        cleanupPlay()
+        happyUntil = now + 6
+        nextActFxAt = now
+        spawnHearts(3)
+        setActivity(.treating, now, duration: 5)
+        requestFrame()
+    }
+
+    /// 吃完了：饱一些、心情拉满、更亲你，然后开心地闹一阵
+    func finishTreat(_ now: CFTimeInterval) {
+        needs.fullness = min(1, needs.fullness + 0.35)
+        needs.mood = 1
+        gainBond(3)
+        spawnHearts(8)
+        happyUntil = now + 2
+        Log.debug("\(name) 吃完猫条，超级满足（饱食 \(Int(needs.fullness * 100))%）")
+        if case .ground = surface {
+            let middle: [Act] = [.spin, .knead, .wiggle, .beg].shuffled()
+            actQueue = [.hop, middle[0], .hop, middle[1], .purr, .zoom]
+        } else {
+            actQueue = [.knead, .purr]          // 在窗口 / 柜子顶上：不蹦不跑，免得掉下去
+        }
+        setActivity(.licking, now, duration: 1.5)       // 先舔舔嘴
+    }
+
+    /// 每帧：你手里拿着猫条的时候，地上闲着的猫会跟着跑，到了跟前就站起来作揖
+    func updateTreatChase(_ now: CFTimeInterval) {
+        guard let stick = room?.treats.heldStick, isShowing, pendingTreat == nil, pendingStation == nil,
+              case .ground = surface, screenUnder(pos).frame.contains(stick.pos) else { return }
+        switch activity {
+        case .sitting, .licking, .loafing, .walking, .acting: break
+        default: return
+        }
+        let range = currentTerrain.walkRange(halfWidth: halfWidth)
+        let tx = clamp(stick.pos.x, range.lowerBound, range.upperBound)
+        if abs(tx - pos.x) > halfWidth * 0.6 + 8 {
+            if case .walking = activity {
+                activity = .walking(targetX: tx)        // 已经在走：只改目的地，不打断走路动画
+                activityEnd = now + 5
+            } else {
+                dropPlans()
+                walk(to: tx, now)
+            }
+            zoomiesLeft = 1
+        } else {
+            facingLeft = stick.pos.x < pos.x
+            if activity == .acting(.beg) {
+                activityEnd = max(activityEnd, now + 0.4)
+            } else {
+                zoomiesLeft = 0
+                actQueue.removeAll()
+                setActivity(.acting(.beg), now, duration: 1.5)
+            }
+        }
+    }
+}

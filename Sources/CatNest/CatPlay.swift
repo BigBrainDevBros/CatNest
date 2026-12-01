@@ -565,7 +565,7 @@ extension CatController {
     func toyWantsAttention(_ toy: Toy, _ now: CFTimeInterval) {
         guard toy.availableForCat, toy.claimedBy == nil || toy.claimedBy === self else { return }
         switch activity {
-        case .dragged, .airborne, .eating, .crouching:
+        case .dragged, .airborne, .eating, .treating, .crouching:
             return
         case .playing:
             if let s = play, s.toy === toy {

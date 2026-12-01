@@ -114,7 +114,7 @@ extension CatController {
         guard let loop else { return nil }
         return loop.cats.filter { other in
             // 正要去吃饭 / 喝水的猫不打扰
-            guard other !== self, other.pendingStation == nil, case .ground = other.surface else { return false }
+            guard other !== self, other.pendingStation == nil, other.pendingTreat == nil, case .ground = other.surface else { return false }
             switch other.activity {
             case .sitting, .licking, .loafing, .walking: return true
             default: return false

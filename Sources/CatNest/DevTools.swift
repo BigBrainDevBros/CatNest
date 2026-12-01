@@ -34,6 +34,11 @@ enum DevTools {
             SpriteKey(pose: .swat, frame: 0), SpriteKey(pose: .swat, frame: 1), SpriteKey(pose: .sniff),
             SpriteKey(pose: .scratch, frame: 0), SpriteKey(pose: .scratch, frame: 1),
             SpriteKey(pose: .roll, frame: 0), SpriteKey(pose: .roll, frame: 1),
+            SpriteKey(pose: .stretch, frame: 0), SpriteKey(pose: .stretch, frame: 1),
+            SpriteKey(pose: .yawn, frame: 0), SpriteKey(pose: .yawn, frame: 1),
+            SpriteKey(pose: .earScratch, frame: 0), SpriteKey(pose: .earScratch, frame: 1),
+            SpriteKey(pose: .beg, frame: 0), SpriteKey(pose: .beg, frame: 1),
+            SpriteKey(pose: .treat, frame: 0), SpriteKey(pose: .treat, frame: 1),
         ]
 
         let scale = 4
@@ -124,10 +129,20 @@ enum DevTools {
     @MainActor static func exportStations(to path: String) {
         let palette = ToyArtBook().palette
         let scale = 6
-        let ctx = makeContext(width: 16 * scale * 9, height: 22 * scale)
+        let ctx = makeContext(width: 16 * scale * 16, height: 22 * scale)
         ctx.interpolationQuality = .none
         ctx.setFillColor(CGColor(gray: 0.9, alpha: 1))
-        ctx.fill(CGRect(x: 0, y: 0, width: 16 * scale * 9, height: 22 * scale))
+        ctx.fill(CGRect(x: 0, y: 0, width: 16 * scale * 16, height: 22 * scale))
+        // 猫条架子（满的、剩一根）、躺着 / 竖着的猫条、嘴边越吃越短的三截
+        let treatGrids = [TreatArt.shelf(count: 3), TreatArt.shelf(count: 1), TreatArt.stick(lying: true), TreatArt.stick(lying: false),
+                          TreatArt.mouthStick(step: 0, facingLeft: false), TreatArt.mouthStick(step: 1, facingLeft: false),
+                          TreatArt.mouthStick(step: 2, facingLeft: true)]
+        var tx = 16 * scale * 9
+        for grid in treatGrids {
+            let img = grid.makeImage(palette: palette)
+            ctx.draw(img, in: CGRect(x: tx, y: 0, width: img.width * scale, height: img.height * scale))
+            tx += (img.width + 1) * scale
+        }
         let shots: [(Station.Kind, Int)] = [(.food, 0), (.food, 1), (.food, 2), (.food, 3), (.water, 0), (.water, 3), (.water, 6), (.water, 9), (.water, 11)]
         for (i, shot) in shots.enumerated() {
             let img = Station.draw(shot.0, step: shot.1).makeImage(palette: palette)

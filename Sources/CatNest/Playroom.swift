@@ -13,6 +13,7 @@ final class Playroom {
     private(set) var cabinet: Cabinet!
     private(set) var bowl: Station!             // 喂食碗
     private(set) var fountain: Station!         // 自动饮水机
+    private(set) var treats: TreatShelf!        // 猫条架子
     private var lastRightX: CGFloat?
     var hidden = false
     private var lastAnchorX: CGFloat?
@@ -20,10 +21,11 @@ final class Playroom {
     private var ready = false
 
     /// states 是存档里的玩具记录；nil 表示第一次运行
-    init(states: [ToyState]?, food: Double, water: Double) {
+    init(states: [ToyState]?, food: Double, water: Double, treats savedTreats: Int? = nil, treatDay: String? = nil) {
         cabinet = Cabinet(room: self)
         bowl = Station(kind: .food, room: self, level: food)
         fountain = Station(kind: .water, room: self, level: water)
+        treats = TreatShelf(room: self, saved: savedTreats, day: treatDay)
         let saved = states ?? []
         for kind in ToyKind.allCases {
             let s = saved.first { $0.kind == kind }
@@ -66,9 +68,9 @@ final class Playroom {
     /// 需要的帧率：有东西在快速移动就 60，只有特效在飘就 30，柜子开着 20（让鼠标反应快一点），否则不需要
     var wantsFPS: Double {
         if hidden { return 0 }
-        if cabinet.isMoving || bowl.isMoving || fountain.isMoving || toys.contains(where: \.isMovingFast) { return 60 }
+        if cabinet.isMoving || bowl.isMoving || fountain.isMoving || treats.isMoving || toys.contains(where: \.isMovingFast) { return 60 }
         if toys.contains(where: \.isAnimating) || bowl.isAnimating || fountain.isAnimating { return 30 }
-        return cabinet.isOpen ? 20 : 0
+        return (cabinet.isOpen || treats.wantsIdleFrames) ? 20 : 0
     }
 
     func saveStates() -> [ToyState] {
@@ -96,14 +98,17 @@ final class Playroom {
         let anchor = t.dock.map { $0.minX + 4 } ?? lastAnchorX ?? (range.lowerBound + 4)
         lastAnchorX = anchor
         cabinet.step(now: now, dt: dt, anchorX: anchor, groundY: t.groundY)
-        // 饮水机和喂食碗放在 Dock 右端：饮水机靠边，碗在它左边
-        let rightX = t.dock.map { $0.maxX - 6 } ?? lastRightX ?? (range.upperBound - 6)
-        lastRightX = rightX
+        // 饮水机和喂食碗放在 Dock 右端：饮水机靠边（稍微探出 Dock 一点），碗在它左边
         let ps = CatCanvas.pixelSize
+        let rightX = t.dock.map { min($0.maxX + 5 * ps, t.maxX - 4) } ?? lastRightX ?? (range.upperBound - 6)
+        lastRightX = rightX
         fountain.step(now: now, dt: dt, x: rightX - fountain.halfWidth, groundY: t.groundY)
         bowl.step(now: now, dt: dt, x: rightX - fountain.halfWidth * 2 - 3 * ps - bowl.halfWidth, groundY: t.groundY)
         // 玩具的活动范围：柜子右边到碗左边
         ground = Floor(y: t.groundY, minX: cabinet.rightEdge + 3, maxX: bowl.pos.x - bowl.halfWidth - 6)
+        // 猫条架子挂在碗和饮水机的正上方
+        let shelfX = (bowl.pos.x - bowl.halfWidth + fountain.pos.x + fountain.halfWidth) / 2
+        treats.step(now: now, dt: dt, x: shelfX, groundY: max(bowl.pos.y, fountain.pos.y), ground: ground)
         for toy in toys {
             if toy.needsPlacement && !toy.inCabinet && !toy.heldByUser {
                 toy.needsPlacement = false
@@ -120,6 +125,7 @@ final class Playroom {
         cabinet.render(now: now, hidden: hidden)
         bowl.render(now: now, hidden: hidden)
         fountain.render(now: now, hidden: hidden)
+        treats.render(now: now, hidden: hidden)
         for toy in toys { toy.render(now: now, hidden: hidden) }
     }
 
