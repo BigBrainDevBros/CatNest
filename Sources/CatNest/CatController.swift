@@ -3,7 +3,7 @@ import QuartzCore
 
 /// 飘在空中的小东西（爱心、Zzz、音符、泡泡……）。坐标单位是像素格，相对所在窗口的左下角。
 struct Particle {
-    enum Kind { case heart, zzz, note, leaf, sparkle, bubble, bigBubble, pop, laserDot, fish, gloom }
+    enum Kind { case heart, zzz, note, leaf, sparkle, bubble, bigBubble, pop, laserDot, fish, gloom, drop }
     var kind: Kind
     var x: CGFloat
     var y: CGFloat
@@ -60,7 +60,9 @@ final class CatController: NSObject, PixelMouseHandler {
     var pendingLaunch: JumpPlan?        // 蹲完之后要跳去哪
     var pendingJumpWindow: CGWindowID?  // 走到窗口附近后要跳上去
     var pendingClimb = false            // 走到柜子附近后要跳上去
-    var pendingFeed = false             // 在空中时喂食，落地后再吃
+    weak var pendingStation: Station?   // 正走向的碗 / 饮水机
+    weak var usingStation: Station?     // 正在吃 / 喝的碗 / 饮水机
+    var onAte: (@MainActor () -> Void)? // 吃了一顿（AppDelegate 用来记"喂过几次"）
     var nextJumpAllowed: CFTimeInterval = 0
     var ignoreWindowID: CGWindowID?     // 从这个窗口跳下/掉下时，别又落回它身上
 
@@ -144,18 +146,6 @@ final class CatController: NSObject, PixelMouseHandler {
         let now = CACurrentMediaTime()
         nextJumpAllowed = now + 8
         spawn(now)
-    }
-
-    func feed() {
-        let now = CACurrentMediaTime()
-        switch activity {
-        case .airborne, .dragged:
-            pendingFeed = true
-        default:
-            startEating(now)
-        }
-        wasFed()
-        requestFrame()
     }
 
     /// 长大了：冒一串爱心
@@ -265,7 +255,7 @@ final class CatController: NSObject, PixelMouseHandler {
         case .sleeping:
             key.pose = .sleep; key.frame = Int(now / 1.4) % 2; key.eyesClosed = true
         case .eating:
-            key.pose = .eat; key.frame = Int(t * 4) % 2; key.eyesClosed = true
+            key.pose = .sniff; key.frame = Int(t * 4) % 2; key.eyesClosed = true     // 低头吃 / 喝
         case .crouching:
             key.pose = .crouch
         case .airborne:

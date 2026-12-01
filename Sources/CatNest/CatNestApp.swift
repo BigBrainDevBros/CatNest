@@ -26,6 +26,10 @@ enum CatNestApp {
             DevTools.exportLegComparison(to: path)
             return
         }
+        if let path = value(after: "--station-sheet") {
+            DevTools.exportStations(to: path)
+            return
+        }
         if let path = value(after: "--toy-sheet") {
             DevTools.exportToySheet(to: path)
             return

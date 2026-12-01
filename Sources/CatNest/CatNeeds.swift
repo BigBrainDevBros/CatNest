@@ -10,6 +10,7 @@ struct Needs: Codable {
     var energy = 0.8
     var mood = 0.6
     var bond = 0.0
+    var hydration = 0.8             // 水分
 
     /// 亲密度升到每一级需要的点数
     static let levelThresholds: [Double] = [10, 30, 70, 130, 220]
@@ -29,6 +30,7 @@ struct Needs: Codable {
     }
 
     var isHungry: Bool { fullness < 0.3 }
+    var isThirsty: Bool { hydration < 0.3 }
     var isSleepy: Bool { energy < 0.25 }
     var isHyper: Bool { energy > 0.8 && mood > 0.55 }
     var isGloomy: Bool { mood < 0.35 }           // 只有饿了很久才会到这里
@@ -38,13 +40,14 @@ struct Needs: Codable {
     /// 每帧调用：随时间慢慢变化
     mutating func tick(dt: Double, pace: Pace) {
         fullness = max(0.1, fullness - dt / (8 * 3600))            // 8 小时从满到空，最低 10%
+        hydration = max(0.1, hydration - dt / (6 * 3600))          // 6 小时从满到空，最低 10%
         switch pace {
         case .sleeping: energy = min(1, energy + dt / (8 * 60))    // 睡 8 分钟回满
         case .active: energy = max(0, energy - dt / (12 * 60))     // 连续跑跳 12 分钟耗尽
         case .idle: energy = max(0, energy - dt / (90 * 60))
         }
-        // 心情慢慢回落到"普通"(0.45)，不会因为没人理就变差；只有饿着的时候才会更低一点
-        let floor = isHungry ? 0.3 : 0.45
+        // 心情慢慢回落到"普通"(0.45)，不会因为没人理就变差；只有饿着 / 渴着的时候才会更低一点
+        let floor = (isHungry || isThirsty) ? 0.3 : 0.45
         if mood > floor { mood = max(floor, mood - dt / (3 * 3600)) }
     }
 
@@ -67,6 +70,7 @@ extension Needs {
         energy = try c.decodeIfPresent(Double.self, forKey: .energy) ?? energy
         mood = try c.decodeIfPresent(Double.self, forKey: .mood) ?? mood
         bond = try c.decodeIfPresent(Double.self, forKey: .bond) ?? bond
+        hydration = try c.decodeIfPresent(Double.self, forKey: .hydration) ?? hydration
     }
 }
 
@@ -90,14 +94,6 @@ extension CatController {
             Log.debug("亲密度升到 \(needs.level) 级：\(Needs.unlocks[needs.level - 1])")
             spawnHearts(6)
         }
-    }
-
-    /// 被喂食：吃饱、开心；不太饿的时候喂不加亲密度（免得狂点刷分）
-    func wasFed() {
-        if needs.fullness < 0.8 { gainBond(3) }
-        needs.fullness = min(1, needs.fullness + 0.6)
-        needs.cheer(0.1)
-        thoughtUntil = 0
     }
 
     /// 被摸：开心；亲密度每 15 秒最多加一次
@@ -147,12 +143,68 @@ extension CatController {
 
     // MARK: - 新行为
 
-    /// 饿了：坐下看着你，头上冒小鱼
-    func beg(_ now: CFTimeInterval) {
+    /// 饿了 / 渴了，可是碗里没东西：坐下看着你，头上冒小鱼或水滴
+    func beg(_ now: CFTimeInterval, for kind: Station.Kind = .food) {
         if let x = cursorTargetX() { facingLeft = x < pos.x }
-        Log.debug("饿了，讨食")
+        Log.debug(kind == .food ? "饿了，碗是空的，讨食" : "渴了，没水了，讨水")
         setActivity(.sitting, now, duration: 5)
-        think(.fish, for: 5, now)
+        think(kind == .food ? .fish : .drop, for: 5, now)
+    }
+
+    // MARK: - 吃饭喝水
+
+    /// 这只猫现在想不想用这个碗 / 饮水机
+    func wants(_ s: Station) -> Bool {
+        (s.kind == .food ? needs.fullness : needs.hydration) < 0.6 && !s.isEmpty && s.isFree(for: self)
+    }
+
+    /// 走到碗 / 饮水机旁边
+    func goUse(_ s: Station, _ now: CFTimeInterval) {
+        Log.debug("\(name) 去\(s.kind == .food ? "吃饭" : "喝水")")
+        zoomiesLeft = 0
+        pendingVisit = false
+        pendingFriend = nil
+        walk(to: s.pos.x - (halfWidth * 0.6 + s.halfWidth), now)
+        pendingStation = s            // 要在 walk 之后设置：walk 一开始会把它清掉
+        s.user = self
+    }
+
+    /// 走到了：低头开吃 / 开喝
+    func startUsing(_ s: Station, _ now: CFTimeInterval) {
+        guard !s.isEmpty, abs(s.pos.x - pos.x) < halfWidth + s.halfWidth + 40 else {
+            s.user = nil
+            setActivity(.sitting, now, duration: 2)
+            return
+        }
+        facingLeft = s.pos.x < pos.x
+        setActivity(.eating, now, duration: 3.5)
+        usingStation = s              // 要在 setActivity 之后设置
+    }
+
+    /// 吃完 / 喝完：碗里少一份，猫的状态涨上去
+    func finishUsing(_ s: Station) {
+        s.consume()
+        s.user = nil
+        usingStation = nil
+        if s.kind == .food {
+            needs.fullness = min(1, needs.fullness + 0.5)
+            needs.cheer(0.08)
+            onAte?()
+        } else {
+            needs.hydration = min(1, needs.hydration + 0.6)
+            needs.cheer(0.04)
+        }
+        thoughtUntil = 0
+        Log.debug("\(name) \(s.kind == .food ? "吃完了，碗里" : "喝完了，饮水机")还剩 \(Int((s.level * 100).rounded()))%")
+    }
+
+    /// 碗 / 饮水机刚被加满：正闲着又饿 / 渴的猫马上过去
+    func noticeRefill(_ s: Station, _ now: CFTimeInterval) {
+        guard case .ground = surface, pendingStation == nil, wants(s) else { return }   // 已经在去吃 / 喝的路上就不打断
+        switch activity {
+        case .sitting, .licking, .loafing, .walking: goUse(s, now)
+        default: break
+        }
     }
 
     /// 闷闷不乐：趴着，头上一朵小乌云

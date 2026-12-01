@@ -106,7 +106,7 @@ enum DevTools {
                              coatSummary: "奶油色 · 大面积白斑", companionText: "7 小时 14 分钟",
                              growthProgress: 0.72, feedCount: 5, cabinetOpen: false,
                              fullness: 0.62, energy: 0.85, mood: 0.7, bondLevel: 2,
-                             bondLine: "下一级：\(Needs.unlocks[2])", sexSymbol: "♀", canAdopt: true, canRename: true, sizePercent: 100)
+                             bondLine: "下一级：\(Needs.unlocks[2])", sexSymbol: "♀", canAdopt: true, canRename: true, hydration: 0.4, foodLevel: 0.75, waterLevel: 0.5, sizePercent: 100)
         let coat = Coat(base: .cream, tabby: false, whiteSpotting: 0.7)
         let grid = CatArtist(coat: coat, dims: LifeStage.kitten.dims).draw(SpriteKey(pose: .sit))
         view.portrait = grid.makeCroppedImage(palette: Palette(coat: coat))?.image
@@ -118,6 +118,22 @@ enum DevTools {
         view.cacheDisplay(in: view.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
         print("面板预览已导出到 \(path)")
+    }
+
+    /// 喂食碗和饮水机在不同剩余量时的样子
+    @MainActor static func exportStations(to path: String) {
+        let palette = ToyArtBook().palette
+        let scale = 6
+        let ctx = makeContext(width: 16 * scale * 9, height: 22 * scale)
+        ctx.interpolationQuality = .none
+        ctx.setFillColor(CGColor(gray: 0.9, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: 16 * scale * 9, height: 22 * scale))
+        let shots: [(Station.Kind, Int)] = [(.food, 0), (.food, 1), (.food, 2), (.food, 3), (.water, 0), (.water, 3), (.water, 6), (.water, 9), (.water, 11)]
+        for (i, shot) in shots.enumerated() {
+            let img = Station.draw(shot.0, step: shot.1).makeImage(palette: palette)
+            ctx.draw(img, in: CGRect(x: i * 16 * scale, y: 0, width: img.width * scale, height: img.height * scale))
+        }
+        writePNG(ctx.makeImage()!, to: URL(fileURLWithPath: path))
     }
 
     /// 把所有玩具、柜子、置物架、小特效画成一张图

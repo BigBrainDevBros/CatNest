@@ -24,6 +24,9 @@ struct MenuInfo {
     var sexSymbol = ""
     var canAdopt = false
     var canRename = false
+    var hydration = 0.0
+    var foodLevel = 0.0             // 碗里还剩多少
+    var waterLevel = 0.0            // 饮水机里还剩多少
     var sizePercent = 100
 }
 
@@ -65,7 +68,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
         menu.addItem(.separator())
 
-        let feed = NSMenuItem(title: "喂食", action: #selector(feedClicked), keyEquivalent: "")
+        let feed = NSMenuItem(title: "加满猫粮和水", action: #selector(feedClicked), keyEquivalent: "")
         feed.image = NSImage(systemSymbolName: "fork.knife", accessibilityDescription: nil)
         feed.target = self
         menu.addItem(feed)

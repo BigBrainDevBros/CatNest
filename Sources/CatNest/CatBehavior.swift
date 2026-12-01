@@ -40,6 +40,8 @@ private enum Choice {
     case visitCursor          // 去鼠标旁边坐着（亲密度 2 级）
     case gift(Toy)            // 叼玩具送给你（亲密度 4 级）
     case visitCat(CatController)   // 去找另一只猫蹭蹭
+    case use(Station)              // 去碗边吃饭 / 去饮水机喝水
+    case begWater                  // 渴了但没水
 }
 
 /// 行为决策：做完一件事之后，按权重随机挑下一件。
@@ -48,6 +50,7 @@ extension CatController {
     func setActivity(_ a: Activity, _ now: CFTimeInterval, duration: Double = 0) {
         if a != activity { Log.debug("\(activity) → \(a)") }
         activity = a
+        if a != .eating { usingStation = nil }        // 被打断了就不算吃完
         activityStart = now
         activityEnd = now + (debugFast ? duration * 0.2 : duration)
     }
@@ -88,7 +91,13 @@ extension CatController {
                 }
             }
             if let friend = nearestFriend() { options.append((debugFast ? 80 : 9, .visitCat(friend))) }
-            if needs.isHungry { options.append((25, .beg)) }
+            // 饿了 / 渴了：碗里有就自己去，越饿越优先；碗空了就坐着看你
+            if let room {
+                if wants(room.bowl) { options.append((needs.isHungry ? 70 : 8, .use(room.bowl))) }
+                if wants(room.fountain) { options.append((needs.isThirsty ? 70 : 8, .use(room.fountain))) }
+                if needs.isHungry && room.bowl.isEmpty { options.append((25, .beg)) }
+                if needs.isThirsty && room.fountain.isEmpty { options.append((25, .begWater)) }
+            }
             if needs.isGloomy { options.append((20, .sulk)) }
             if needs.isHyper { options.append((8, .zoomies)) }
             if needs.level >= 2, cursorTargetX() != nil { options.append((8, .visitCursor)) }
@@ -130,6 +139,10 @@ extension CatController {
             startGift(toy, now)
         case .visitCat(let friend):
             visitCat(friend, now)
+        case .use(let station):
+            goUse(station, now)
+        case .begWater:
+            beg(now, for: .water)
         }
     }
 
@@ -151,7 +164,8 @@ extension CatController {
     /// 一件事的时间到了
     func finishActivity(_ now: CFTimeInterval) {
         if activity == .eating {
-            spawnHearts(3)
+            if let s = usingStation { finishUsing(s) }
+            spawnHearts(2)
             setActivity(.licking, now, duration: .random(in: 3...5))   // 吃完舔舔嘴
             return
         }
@@ -191,11 +205,13 @@ extension CatController {
     }
 
     func walk(to x: CGFloat, _ now: CFTimeInterval) {
+        pendingStation = nil
         let range = currentTerrain.walkRange(halfWidth: halfWidth)
         let tx = clamp(x, range.lowerBound, range.upperBound)
         facingLeft = tx < pos.x
         setActivity(.walking(targetX: tx), now)
-        activityEnd = now + Double(abs(tx - pos.x) / stage.walkSpeed) + 2      // 走路的时限不受加速模式影响
+        // 走路的时限不受加速模式影响；乘 1.3 是因为饿着的时候走得慢，不然远路会走不到
+        activityEnd = now + Double(abs(tx - pos.x) / stage.walkSpeed) * 1.3 + 2
     }
 
     func stepWalking(targetX: CGFloat, dt: CGFloat, now: CFTimeInterval) {
@@ -220,6 +236,11 @@ extension CatController {
                 zoomNext(now)
                 return
             }
+        }
+        if let station = pendingStation {
+            pendingStation = nil
+            startUsing(station, now)
+            return
         }
         if pendingVisit {
             pendingVisit = false
@@ -319,11 +340,6 @@ extension CatController {
     func didLand(_ now: CFTimeInterval) {
         vel = .zero
         ignoreWindowID = nil
-        if pendingFeed {
-            pendingFeed = false
-            startEating(now)
-            return
-        }
         if dizzy {                              // 被甩晕了：坐着冒星星
             dizzy = false
             Log.debug("被甩晕了")
@@ -349,15 +365,6 @@ extension CatController {
         case .ground:
             setActivity(.sitting, now, duration: .random(in: 1.5...4))
         }
-    }
-
-    func startEating(_ now: CFTimeInterval) {
-        zoomiesLeft = 0
-        pendingVisit = false
-        cleanupPlay()
-        pendingLaunch = nil
-        pendingJumpWindow = nil
-        setActivity(.eating, now, duration: 4.5)
     }
 
     func petted(_ now: CFTimeInterval) {

@@ -36,9 +36,11 @@ struct SaveData: Codable {
     var needs: Needs?               // （旧版单猫时期的状态，现在每只猫的状态在 cats 里）
     var cats: [CatRecord]?          // 所有的猫。第一只就是最早领养的那只
     var scale: Double?              // 像素格大小（pt），3 = 100%
+    var bowlFood: Double?           // 喂食碗里还剩多少（0...1）
+    var water: Double?              // 饮水机里还剩多少（0...1）
 
     enum CodingKeys: String, CodingKey {
-        case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale
+        case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -60,7 +62,7 @@ struct SaveData: Codable {
     /// 第一次打开：领养一只随机的新猫
     static func newCat() -> SaveData {
         SaveData(version: 1, name: names.randomElement()!, coat: .random(),
-                 companionSeconds: 0, adoptedAt: Date(), feedCount: 0, lastFedAt: nil, userHidden: false, toys: nil, needs: nil, cats: nil, scale: nil)
+                 companionSeconds: 0, adoptedAt: Date(), feedCount: 0, lastFedAt: nil, userHidden: false, toys: nil, needs: nil, cats: nil, scale: nil, bowlFood: nil, water: nil)
     }
 }
 
@@ -81,6 +83,8 @@ extension SaveData {
         needs = try c.decodeIfPresent(Needs.self, forKey: .needs)
         cats = try c.decodeIfPresent([CatRecord].self, forKey: .cats)
         scale = try c.decodeIfPresent(Double.self, forKey: .scale)
+        bowlFood = try c.decodeIfPresent(Double.self, forKey: .bowlFood)
+        water = try c.decodeIfPresent(Double.self, forKey: .water)
     }
 }
 

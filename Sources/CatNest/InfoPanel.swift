@@ -8,6 +8,7 @@ final class InfoPanelController: NSObject {
     var infoProvider: (@MainActor () -> MenuInfo)?
     var portraitProvider: (@MainActor () -> CGImage?)?
     var onFeed: (@MainActor () -> Void)?
+    var onWater: (@MainActor () -> Void)?
     var onToggleCabinet: (@MainActor () -> Void)?
     var onAdopt: (@MainActor () -> Void)?
     var onRename: (@MainActor () -> Void)?
@@ -93,6 +94,9 @@ final class InfoPanelController: NSObject {
 
     private func handle(_ button: InfoPanelView.Button) {
         switch button {
+        case .water:
+            onWater?()
+            refresh()
         case .feed:
             onFeed?()
             refresh()
@@ -125,7 +129,7 @@ final class InfoPanelController: NSObject {
 /// 面板本身：全部用代码画（像素风的木框、纸张、按钮），按钮的点击也自己判断。
 /// isFlipped = true：坐标原点在左上角、y 向下，排版文字更直观。
 final class InfoPanelView: NSView {
-    enum Button: CaseIterable { case feed, cabinet, adopt, hide, quit, rename, scaleDown, scaleUp, close }
+    enum Button: CaseIterable { case feed, water, cabinet, adopt, hide, quit, rename, scaleDown, scaleUp, close }
 
     static let size = NSSize(width: 288, height: 441)
     var info: MenuInfo? { didSet { needsDisplay = true } }
@@ -170,11 +174,12 @@ final class InfoPanelView: NSView {
         let top: CGFloat = 271
         switch button {
         case .feed: return NSRect(x: pad, y: top, width: w, height: h)
-        case .cabinet: return NSRect(x: pad + w + 8, y: top, width: w, height: h)
+        case .water: return NSRect(x: pad + w + 8, y: top, width: w, height: h)
+        case .cabinet: return NSRect(x: pad, y: top + h + 8, width: w, height: h)
+        case .adopt: return NSRect(x: pad + w + 8, y: top + h + 8, width: w, height: h)
+        case .hide: return NSRect(x: pad, y: top + (h + 8) * 2, width: w, height: h)
+        case .quit: return NSRect(x: pad + w + 8, y: top + (h + 8) * 2, width: w, height: h)
         case .rename: return renameRect
-        case .adopt: return NSRect(x: pad, y: top + h + 8, width: w, height: h)
-        case .hide: return NSRect(x: pad + w + 8, y: top + h + 8, width: w, height: h)
-        case .quit: return NSRect(x: pad, y: top + (h + 8) * 2, width: w * 2 + 8, height: h)
         case .scaleDown: return NSRect(x: bounds.width - pad - 126, y: top + (h + 8) * 3, width: 30, height: 26)
         case .scaleUp: return NSRect(x: bounds.width - pad - 30, y: top + (h + 8) * 3, width: 30, height: 26)
         case .close: return NSRect(x: bounds.width - 33, y: 12, width: 21, height: 21)
@@ -187,7 +192,8 @@ final class InfoPanelView: NSView {
 
     private func title(for button: Button) -> String {
         switch button {
-        case .feed: return "🍖 喂食"
+        case .feed: return "🍖 加猫粮 \(Int(((info?.foodLevel ?? 0) * 100).rounded()))%"
+        case .water: return "💧 加水 \(Int(((info?.waterLevel ?? 0) * 100).rounded()))%"
         case .cabinet: return (info?.cabinetOpen ?? false) ? "🧸 关上玩具柜" : "🧸 打开玩具柜"
         case .adopt: return (info?.canAdopt ?? false) ? "🐾 领养新猫" : "🐾 已有两只啦"
         case .rename: return "改名"
@@ -263,14 +269,14 @@ final class InfoPanelView: NSView {
         // 喂食记录
         let row2: CGFloat = 172
         draw(info.fedLine, at: NSPoint(x: pad, y: row2), font: Self.font(13, .medium), color: C.text)
-        drawRight("共喂过 \(info.feedCount) 次", rightX: b.width - pad, y: row2, font: Self.font(12, .medium), color: C.sub)
+        drawRight("共吃过 \(info.feedCount) 顿", rightX: b.width - pad, y: row2, font: Self.font(12, .medium), color: C.sub)
 
-        // 三个状态条：饱食、精力、心情
-        let stats: [(String, Double, NSColor)] = [("饱食", info.fullness, C.accent), ("精力", info.energy, NSColor(rgb: 0x6FB1E8)),
-                                                   ("心情", info.mood, NSColor(rgb: 0xF58DA6))]
-        let colW = (b.width - pad * 2 - 20) / 3
+        // 四个状态条：饱食、水分、精力、心情
+        let stats: [(String, Double, NSColor)] = [("饱食", info.fullness, C.accent), ("水分", info.hydration, NSColor(rgb: 0x5BAEEA)),
+                                                   ("精力", info.energy, NSColor(rgb: 0x7CC576)), ("心情", info.mood, NSColor(rgb: 0xF58DA6))]
+        let colW = (b.width - pad * 2 - 24) / 4
         for (i, stat) in stats.enumerated() {
-            let x = pad + CGFloat(i) * (colW + 10)
+            let x = pad + CGFloat(i) * (colW + 8)
             draw(stat.0, at: NSPoint(x: x, y: 200), font: Self.font(11, .medium), color: C.sub)
             drawRight("\(Int((stat.1 * 100).rounded()))%", rightX: x + colW, y: 200, font: Self.font(11, .bold), color: C.text)
             let sb = NSRect(x: x, y: 217, width: colW.rounded(), height: 12)
@@ -283,7 +289,7 @@ final class InfoPanelView: NSView {
         draw(info.bondLine, at: NSPoint(x: pad, y: 240), font: Self.font(11, .medium), color: C.sub)
 
         // 按钮
-        for button in [Button.feed, .cabinet, .adopt, .hide, .quit, .scaleDown, .scaleUp] { drawButton(button) }
+        for button in [Button.feed, .water, .cabinet, .adopt, .hide, .quit, .scaleDown, .scaleUp] { drawButton(button) }
         // 大小：− 100% +（换一档后 App 会自动重启一下）
         let down = rect(for: .scaleDown), up = rect(for: .scaleUp)
         draw("所有东西的大小", at: NSPoint(x: pad, y: down.minY + 5), font: Self.font(12, .medium), color: C.sub)

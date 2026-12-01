@@ -60,7 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         Log.debug("读取存档：\(records.map { "\($0.name)\($0.sex.symbol)" }.joined(separator: "、"))，陪伴 \(Format.duration(clock.total))，大小 \(CatCanvas.sizePercent)%")
 
-        room = Playroom(states: save.toys)          // 柜子和玩具
+        room = Playroom(states: save.toys, food: save.bowlFood ?? 1, water: save.water ?? 1)          // 柜子和玩具
         loop = GameLoop(room: room)
         loop.clockNow = { [unowned self] in self.clock.total }
         loop.onBirth = { [unowned self] mother, father in self.birth(mother, father) }
@@ -75,7 +75,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusBar = StatusBarController()
         statusBar.infoProvider = { [unowned self] in self.menuInfo(for: self.cats[0]) }
-        statusBar.onFeed = { [unowned self] in self.cats.forEach { self.feed($0) } }      // 菜单栏的"喂食"喂所有猫
+        statusBar.onFeed = { [unowned self] in                // 菜单栏：猫粮和水一起加满
+            self.room.refill(self.room.bowl)
+            self.room.refill(self.room.fountain)
+        }
         statusBar.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
         statusBar.refresh()
 
@@ -83,7 +86,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         infoPanel = InfoPanelController()
         infoPanel.infoProvider = { [unowned self] in self.menuInfo(for: self.panelCat) }
         infoPanel.portraitProvider = { [unowned self] in self.panelCat.portrait() }
-        infoPanel.onFeed = { [unowned self] in self.feed(self.panelCat) }
+        infoPanel.onFeed = { [unowned self] in self.room.refill(self.room.bowl) }
+        infoPanel.onWater = { [unowned self] in self.room.refill(self.room.fountain) }
         infoPanel.onToggleCabinet = { [unowned self] in self.room.toggleCabinet() }
         infoPanel.onAdopt = { [unowned self] in self.adopt() }
         infoPanel.onRename = { [unowned self] in self.rename(self.panelCat) }
@@ -113,12 +117,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func makeCat(_ r: CatRecord) -> CatController {
         let cat = CatController(id: r.id, name: r.name, sex: r.sex, coat: r.coat, stage: stage(for: r))
         cat.needs = r.needs
-        if let v = options.debugNeeds, v.count == 4 {
-            cat.needs = Needs(fullness: v[0], energy: v[1], mood: v[2], bond: v[3])
+        if let v = options.debugNeeds, v.count >= 4 {       // 第 5 个数是水分，可以不写
+            cat.needs = Needs(fullness: v[0], energy: v[1], mood: v[2], bond: v[3], hydration: v.count > 4 ? v[4] : 0.8)
         }
         cat.breedReadyAt = r.breedReadyAt
         cat.debugSleepOnLand = options.debugSleep
         cat.debugFast = options.debugFast
+        cat.onAte = { [unowned self, unowned cat] in        // 猫自己去碗里吃了一顿：记一笔
+            self.updateRecord(of: cat) {
+                $0.feedCount += 1
+                $0.lastFedAt = Date()
+            }
+        }
         cat.onRightClick = { [unowned self, unowned cat] in self.showPanel(for: cat, near: cat.spriteFrame) }
         return cat
     }
@@ -204,16 +214,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         persist()
     }
 
-    private func feed(_ cat: CatController) {
-        if save.userHidden { setUserHidden(false) }
-        cat.feed()
-        updateRecord(of: cat) {
-            $0.feedCount += 1
-            $0.lastFedAt = Date()
-        }
-        persist()
-    }
-
     // MARK: - 大小
 
     /// 换一档大小。所有窗口的尺寸都是创建时定的，所以存好之后让 App 自己重启一次
@@ -290,6 +290,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         save.companionSeconds = clock.total
         save.toys = room?.saveStates()
+        save.bowlFood = room?.bowl.level
+        save.water = room?.fountain.level
         save.cats = records
         if let first = records.first {              // 外层这几项留着，万一换回旧版本还能读
             save.name = first.name
@@ -335,7 +337,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if options.previewStage != nil { growth += "（预览模式）" }
         if let parents = r.parents, parents.count == 2 { growth += " · \(parents[0])和\(parents[1])的孩子" }
-        let fed = r.lastFedAt.map { "上次喂食：\(Format.ago($0))" } ?? "还没喂过"
+        let fed = r.lastFedAt.map { "上次吃饭：\(Format.ago($0))" } ?? "还没吃过饭"
         // 成长进度：这一阶段的起点到下一阶段之间，已经走了多少
         let startHours: Double = stage == .kitten ? 0 : (stage == .young ? 10 : 40)
         let progress = stage.nextStageHours.map { (age / 3600 - startHours) / ($0 - startHours) } ?? 1
@@ -360,6 +362,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         sexSymbol: r.sex.symbol,
                         canAdopt: records.count < 2,
                         canRename: canRename(r),
+                        hydration: cat.needs.hydration,
+                        foodLevel: room?.bowl.level ?? 0,
+                        waterLevel: room?.fountain.level ?? 0,
                         sizePercent: CatCanvas.sizePercent)
     }
 

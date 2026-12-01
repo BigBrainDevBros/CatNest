@@ -318,6 +318,7 @@ enum ToyArtist {
                                                    main: .bubble, highlight: .bubbleShine, outline: false)
         case .pop: return PixelGrid.fromRows(["#...#", ".#.#.", ".....", ".#.#.", "#...#"], main: .bubble, highlight: .bubble, outline: false)
         case .fish: return PixelGrid.fromRows(["o..###.", "oo#####", "o..###."], main: .fishBlue, highlight: .fishOrange)
+        case .drop: return PixelGrid.fromRows([".#.", "###", "#o#", ".#."], main: .plastic, highlight: .bubbleShine)
         case .gloom: return PixelGrid.fromRows([".###.", "#####", "o.o.o"], main: .mouseDark, highlight: .plastic)
         case .laserDot: return PixelGrid.fromRows([".ooo.", "o###o", "o###o", "o###o", ".ooo."], main: .laserRed, highlight: .laserGlow, outline: false)
         }
