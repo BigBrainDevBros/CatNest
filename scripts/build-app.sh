@@ -57,6 +57,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <!-- LSUIElement = true：不在 Dock 显示图标，只在菜单栏出现 -->
     <key>LSUIElement</key>                <true/>
     <key>NSHighResolutionCapable</key>    <true/>
+    <key>CFBundleAllowMixedLocalizations</key> <true/>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>zh-Hans</string>
+        <string>zh-Hant</string>
+    </array>
     <key>NSHumanReadableCopyright</key>   <string>CatNest v$VERSION</string>
 </dict>
 </plist>

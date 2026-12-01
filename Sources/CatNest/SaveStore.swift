@@ -40,9 +40,10 @@ struct SaveData: Codable {
     var water: Double?              // 饮水机里还剩多少（0...1）
     var treats: Int?                // 今天还剩几根猫条
     var treatDay: String?           // 上次补猫条是哪一天（"2026-12-01"）
+    var language: String?           // 手动语言设置（"auto" / "en" / "zh-Hans" / "zh-Hant"）
 
     enum CodingKeys: String, CodingKey {
-        case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay
+        case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -61,10 +62,25 @@ struct SaveData: Codable {
         "皮蛋", "卤蛋", "茶叶蛋", "咸鱼", "辣条", "薯条", "薯片", "爆米花", "跳跳糖", "棒棒糖",
     ]
 
+    static let englishNames = [
+        "Mochi", "Biscuit", "Sesame", "Bean", "Latte", "Pudding", "Cola", "Noodle",
+        "Peanut", "Chestnut", "Coal", "Onigiri", "Muffin", "Dumpling", "Bagel", "Waffle",
+        "Cookie", "Puff", "Mousse", "Cheese", "Cocoa", "Matcha", "Honey", "Toffee",
+        "Mint", "Vanilla", "Cinnamon", "Peach", "Tangerine", "Yuzu", "Apricot", "Plum",
+        "Mango", "Coconut", "Cherry", "Berry", "Blueberry", "Pumpkin", "Potato", "Taro",
+        "Walnut", "Oat", "Corn", "Clover", "Snowball", "Cloud", "Luna", "Star",
+        "Sunny", "Spark", "Rainbow", "Aurora", "Ink", "Ash", "Ginger", "Spots",
+        "Pebble", "Miso", "Tofu", "Olive", "Pepper", "Maple", "Popcorn", "Lollipop"
+    ]
+
+    static var localizedNames: [String] {
+        L10n.isEnglish ? englishNames : names
+    }
+
     /// 第一次打开：领养一只随机的新猫
     static func newCat() -> SaveData {
-        SaveData(version: 1, name: names.randomElement()!, coat: .random(),
-                 companionSeconds: 0, adoptedAt: Date(), feedCount: 0, lastFedAt: nil, userHidden: false, toys: nil, needs: nil, cats: nil, scale: nil, bowlFood: nil, water: nil, treats: nil, treatDay: nil)
+        SaveData(version: 1, name: localizedNames.randomElement() ?? "Mochi", coat: .random(),
+                 companionSeconds: 0, adoptedAt: Date(), feedCount: 0, lastFedAt: nil, userHidden: false, toys: nil, needs: nil, cats: nil, scale: nil, bowlFood: nil, water: nil, treats: nil, treatDay: nil, language: nil)
     }
 }
 
@@ -74,7 +90,7 @@ extension SaveData {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
-        name = try c.decodeIfPresent(String.self, forKey: .name) ?? SaveData.names.randomElement()!
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? SaveData.localizedNames.randomElement() ?? "Mochi"
         coat = try c.decodeIfPresent(Coat.self, forKey: .coat) ?? .random()
         companionSeconds = try c.decodeIfPresent(Double.self, forKey: .companionSeconds) ?? 0
         adoptedAt = try c.decodeIfPresent(Date.self, forKey: .adoptedAt) ?? Date()
@@ -89,6 +105,7 @@ extension SaveData {
         water = try c.decodeIfPresent(Double.self, forKey: .water)
         treats = try c.decodeIfPresent(Int.self, forKey: .treats)
         treatDay = try c.decodeIfPresent(String.self, forKey: .treatDay)
+        language = try c.decodeIfPresent(String.self, forKey: .language)
     }
 }
 

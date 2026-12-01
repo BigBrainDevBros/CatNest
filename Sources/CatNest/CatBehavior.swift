@@ -339,7 +339,7 @@ extension CatController {
     }
 
     private func planJump(to w: WindowInfo, index: Int, in list: [WindowInfo]) -> JumpPlan? {
-        let vf = screenUnder(pos).visibleFrame
+        guard let vf = screenUnder(pos)?.visibleFrame else { return nil }
         let top = w.frame.maxY
         guard top > vf.minY + 60, top + catHeight <= vf.maxY else { return nil }   // 太矮不值得跳 / 太高会钻进菜单栏
         let lo = max(w.frame.minX, vf.minX) + halfWidth + 4

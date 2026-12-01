@@ -48,6 +48,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             save = SaveData.newCat()
         }
+        if let rawLang = save.language, let lang = AppLanguage(rawValue: rawLang) {
+            L10n.override = lang
+        }
         clock.start(from: save.companionSeconds)
 
         // 大小：必须在创建任何窗口之前定下来
@@ -82,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.room.refill(self.room.fountain)
         }
         statusBar.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
+        statusBar.onChangeLanguage = { [unowned self] lang in self.setLanguage(lang) }
         statusBar.refresh()
 
         // 右键猫 / 玩具 / 柜子：弹出信息面板
@@ -151,7 +155,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func freshName() -> String {
         let used = Set(records.map(\.name))
-        return SaveData.names.filter { !used.contains($0) }.randomElement() ?? "小猫\(records.count + 1)"
+        let pool = SaveData.localizedNames
+        return pool.filter { !used.contains($0) }.randomElement()
+            ?? L10n.tr("Cat \(records.count + 1)", "小猫\(records.count + 1)", "小貓\(records.count + 1)")
     }
 
     /// 领养第二只猫（性别和第一只相反，这样以后能生小猫）
@@ -162,6 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         records.append(r)
         loop.add(makeCat(r))
         Log.debug("领养了新猫：\(r.name)\(r.sex.symbol)（\(r.coat.summary)）")
+        statusBar.refresh()
         persist()
     }
 
@@ -182,6 +189,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         kitten.pos = CGPoint(x: mother.pos.x + 20, y: mother.pos.y + 30)   // 出现在妈妈旁边
         kitten.celebrate()
         Log.debug("🎉 \(mother.name) 和 \(father.name) 生了小猫 \(r.name)\(r.sex.symbol)（\(r.coat.summary)）")
+        statusBar.refresh()
         persist()
     }
 
@@ -195,16 +203,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let r = record(of: cat), canRename(r) else { return }
         NSApp.activate(ignoringOtherApps: true)         // 要打字，得先把我们的 App 切到前台
         let alert = NSAlert()
-        alert.messageText = "给 \(r.name) 改名"
-        alert.informativeText = "每只猫在成年之前只能改一次名，最多 8 个字。改了就不能再改了哦。"
+        alert.messageText = L10n.tr("Rename \(r.name)", "给 \(r.name) 改名", "給 \(r.name) 改名")
+        alert.informativeText = L10n.tr(
+            "Each cat can be renamed once before becoming an adult (up to 12 characters). This cannot be undone.",
+            "每只猫在成年之前只能改一次名，最多 8 个字。改了就不能再改了哦。",
+            "每隻貓在成年之前只能改一次名，最多 8 個字。改了就不能再改了哦。"
+        )
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
         field.stringValue = r.name
         alert.accessoryView = field
-        alert.addButton(withTitle: "改名")
-        alert.addButton(withTitle: "取消")
+        alert.addButton(withTitle: L10n.tr("Rename", "改名", "改名"))
+        alert.addButton(withTitle: L10n.tr("Cancel", "取消", "取消"))
         alert.window.initialFirstResponder = field
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let name = String(field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).prefix(8))
+        let maxLen = L10n.isEnglish ? 12 : 8
+        let name = String(field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxLen))
         guard !name.isEmpty, name != r.name else { return }     // 没填或者没变：不算改过
         Log.debug("\(r.name) 改名叫 \(name)")
         cat.name = name
@@ -214,6 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         cat.celebrate()
         statusBar.refresh()
+        infoPanel.refreshIfVisible()
         persist()
     }
 
@@ -229,10 +243,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         persist()
         Log.debug("大小改成 \(Int((steps[j] / 3 * 100).rounded()))%，重启")
         let again = Process()
-        again.executableURL = Bundle.main.executableURL
+        guard let execURL = Bundle.main.executableURL else { return }
+        again.executableURL = execURL
         again.arguments = Array(CommandLine.arguments.dropFirst())
-        try? again.run()
-        NSApp.terminate(nil)
+        do {
+            try again.run()
+            NSApp.terminate(nil)
+        } catch {
+            Log.debug("Failed to relaunch CatNest: \(error)")
+        }
     }
 
     // MARK: - 定时任务
@@ -332,23 +351,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         persist()
     }
 
+    private func setLanguage(_ language: AppLanguage) {
+        L10n.override = language
+        save.language = language.rawValue
+        statusBar.refresh()
+        infoPanel.refreshIfVisible()
+        persist()
+    }
+
     private func menuInfo(for cat: CatController) -> MenuInfo {
         let r = record(of: cat) ?? records[0]
         let age = age(of: r)
         let stage = stage(for: r)
-        var growth = "已经是大猫啦"
+        var growth = L10n.tr("Already an adult", "已经是大猫啦", "已經是大貓啦")
         if let next = stage.next, let hours = stage.nextStageHours {
-            growth = "再陪 \(Format.duration(max(0, hours * 3600 - age))) 长成\(next.displayName)"
+            let rem = Format.duration(max(0, hours * 3600 - age))
+            growth = L10n.tr("\(rem) until \(next.displayName)", "再陪 \(rem) 长成\(next.displayName)", "再陪 \(rem) 長成\(next.displayName)")
         }
-        if options.previewStage != nil { growth += "（预览模式）" }
-        if let parents = r.parents, parents.count == 2 { growth += " · \(parents[0])和\(parents[1])的孩子" }
-        let fed = r.lastFedAt.map { "上次吃饭：\(Format.ago($0))" } ?? "还没吃过饭"
+        if options.previewStage != nil { growth += L10n.tr(" (Preview)", "（预览模式）", "（預覽模式）") }
+        if let parents = r.parents, parents.count == 2 {
+            growth += L10n.tr(" · Child of \(parents[0]) & \(parents[1])", " · \(parents[0])和\(parents[1])的孩子", " · \(parents[0])和\(parents[1])的孩子")
+        }
+        let fed = r.lastFedAt.map {
+            let ago = Format.ago($0)
+            return L10n.tr("Last meal: \(ago)", "上次吃饭：\(ago)", "上次吃飯：\(ago)")
+        } ?? L10n.tr("No meals yet", "还没吃过饭", "還沒吃過飯")
         // 成长进度：这一阶段的起点到下一阶段之间，已经走了多少
         let startHours: Double = stage == .kitten ? 0 : (stage == .young ? 10 : 40)
         let progress = stage.nextStageHours.map { (age / 3600 - startHours) / ($0 - startHours) } ?? 1
-        return MenuInfo(title: "\(r.name) · \(stage.displayName)" + (records.count > 1 ? "（共 \(records.count) 只猫）" : ""),
-                        coatLine: "毛色：\(r.coat.summary)",
-                        companionLine: "陪伴时长：\(Format.duration(clock.total))",
+        let countSuffix = records.count > 1
+            ? L10n.tr(" (\(records.count) cats)", "（共 \(records.count) 只猫）", "（共 \(records.count) 隻貓）")
+            : ""
+        return MenuInfo(title: "\(r.name) · \(stage.displayName)" + countSuffix,
+                        coatLine: L10n.tr("Coat: \(r.coat.summary)", "毛色：\(r.coat.summary)", "毛色：\(r.coat.summary)"),
+                        companionLine: L10n.tr("Companion: \(Format.duration(clock.total))", "陪伴时长：\(Format.duration(clock.total))", "陪伴時長：\(Format.duration(clock.total))"),
                         growthLine: growth,
                         fedLine: fed,
                         isHidden: save.userHidden,
@@ -363,7 +399,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         energy: cat.needs.energy,
                         mood: cat.needs.mood,
                         bondLevel: cat.needs.level,
-                        bondLine: cat.needs.nextUnlock.map { "下一级：\($0)" } ?? "亲密度已经满级啦",
+                        bondLine: cat.needs.nextUnlock.map {
+                            L10n.tr("Next: \($0)", "下一级：\($0)", "下一級：\($0)")
+                        } ?? L10n.tr("Max bond level reached", "亲密度已经满级啦", "親密度已經滿級啦"),
                         sexSymbol: r.sex.symbol,
                         canAdopt: records.count < 2,
                         canRename: canRename(r),
@@ -414,6 +452,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func screensChanged(_ note: Notification) {
+        guard !NSScreen.screens.isEmpty else { return }
         cats.forEach { $0.screensChanged() }
         checkFullscreen()
     }

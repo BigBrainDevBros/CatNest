@@ -42,11 +42,11 @@ enum FurColor: String, Codable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .black: return "黑色"
-        case .gray: return "蓝灰色"
-        case .orange: return "橘色"
-        case .cream: return "奶油色"
-        case .chocolate: return "巧克力色"
+        case .black: return L10n.tr("Black", "黑色", "黑色")
+        case .gray: return L10n.tr("Blue Gray", "蓝灰色", "藍灰色")
+        case .orange: return L10n.tr("Orange", "橘色", "橘色")
+        case .cream: return L10n.tr("Cream", "奶油色", "奶油色")
+        case .chocolate: return L10n.tr("Chocolate", "巧克力色", "巧克力色")
         }
     }
 
@@ -100,16 +100,16 @@ struct Coat: Codable, Equatable {
 
     /// 给人看的描述，比如"橘色虎斑 · 少量白斑"
     var summary: String {
-        var s = base.displayName + (tabby ? "虎斑" : "")
+        var s = base.displayName + (tabby ? L10n.tr(" Tabby", "虎斑", "虎斑") : "")
         let w = whiteSpotting
         if w >= 0.85 {
-            s += " · 几乎全白"
+            s += L10n.tr(" · Almost White", " · 几乎全白", " · 幾乎全白")
         } else if w >= 0.55 {
-            s += " · 大面积白斑"
+            s += L10n.tr(" · Heavy White", " · 大面积白斑", " · 大面積白斑")
         } else if w >= 0.3 {
-            s += " · 中等白斑"
+            s += L10n.tr(" · Medium White", " · 中等白斑", " · 中等白斑")
         } else if w >= 0.1 {
-            s += " · 少量白斑"
+            s += L10n.tr(" · Light White", " · 少量白斑", " · 少量白斑")
         }
         return s
     }

@@ -232,7 +232,7 @@ extension CatController {
     /// 每帧：你手里拿着猫条的时候，地上闲着的猫会跟着跑，到了跟前就站起来作揖
     func updateTreatChase(_ now: CFTimeInterval) {
         guard let stick = room?.treats.heldStick, isShowing, pendingTreat == nil, pendingStation == nil,
-              case .ground = surface, screenUnder(pos).frame.contains(stick.pos) else { return }
+              case .ground = surface, screenUnder(pos)?.frame.contains(stick.pos) == true else { return }
         switch activity {
         case .sitting, .licking, .loafing, .walking, .acting: break
         default: return

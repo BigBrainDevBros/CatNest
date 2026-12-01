@@ -64,6 +64,15 @@ final class InfoPanelController: NSObject {
         monitors.removeAll()
     }
 
+    func refreshIfVisible() {
+        if isVisible { refresh() }
+    }
+
+    deinit {
+        timer?.invalidate()
+        monitors.forEach(NSEvent.removeMonitor)
+    }
+
     private func refresh() {
         view.info = infoProvider?()
         view.portrait = portraitProvider?()
@@ -192,15 +201,23 @@ final class InfoPanelView: NSView {
 
     private func title(for button: Button) -> String {
         switch button {
-        case .feed: return "🍖 加猫粮 \(Int(((info?.foodLevel ?? 0) * 100).rounded()))%"
-        case .water: return "💧 加水 \(Int(((info?.waterLevel ?? 0) * 100).rounded()))%"
-        case .cabinet: return (info?.cabinetOpen ?? false) ? "🧸 关上玩具柜" : "🧸 打开玩具柜"
-        case .adopt: return (info?.canAdopt ?? false) ? "🐾 领养新猫" : "🐾 已有两只啦"
-        case .rename: return "改名"
+        case .feed:
+            let pct = Int(((info?.foodLevel ?? 0) * 100).rounded())
+            return L10n.tr("🍖 Food \(pct)%", "🍖 加猫粮 \(pct)%", "🍖 加貓糧 \(pct)%")
+        case .water:
+            let pct = Int(((info?.waterLevel ?? 0) * 100).rounded())
+            return L10n.tr("💧 Water \(pct)%", "💧 加水 \(pct)%", "💧 加水 \(pct)%")
+        case .cabinet: return (info?.cabinetOpen ?? false)
+            ? L10n.tr("🧸 Close Toy Box", "🧸 关上玩具柜", "🧸 關上玩具櫃")
+            : L10n.tr("🧸 Open Toy Box", "🧸 打开玩具柜", "🧸 打開玩具櫃")
+        case .adopt: return (info?.canAdopt ?? false)
+            ? L10n.tr("🐾 Adopt Cat", "🐾 领养新猫", "🐾 領養新貓")
+            : L10n.tr("🐾 Max 2 Cats", "🐾 已有两只啦", "🐾 已有兩隻啦")
+        case .rename: return L10n.tr("Rename", "改名", "改名")
         case .scaleDown: return "−"
         case .scaleUp: return "+"
-        case .hide: return "🙈 隐藏猫咪"
-        case .quit: return "👋 退出"
+        case .hide: return L10n.tr("🙈 Hide Cat", "🙈 隐藏猫咪", "🙈 隱藏貓咪")
+        case .quit: return L10n.tr("👋 Quit", "👋 退出", "👋 退出")
         case .close: return ""
         }
     }
@@ -233,16 +250,22 @@ final class InfoPanelView: NSView {
 
         // 名字、成长阶段小标签、毛色
         let left = portraitBox.maxX + 12
+        let renameTitle = NSAttributedString(string: title(for: .rename), attributes: [.font: Self.font(13, .bold)])
+        let renameWidth = max(46, renameTitle.size().width + 16)
+        let closeLeft = bounds.width - 33
+        let maxNameWidth = info.canRename ? max(40, closeLeft - renameWidth - 10 - left) : max(40, closeLeft - 6 - left)
         let nameText = NSAttributedString(string: info.name + " " + info.sexSymbol,
                                           attributes: [.font: Self.font(20, .bold), .foregroundColor: C.text])
-        nameText.draw(at: NSPoint(x: left, y: pad + 2))
+        let drawnNameWidth = min(nameText.size().width, maxNameWidth)
+        nameText.draw(with: NSRect(x: left, y: pad + 2, width: maxNameWidth, height: 26),
+                      options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
         // 成年前还没改过名：名字右边有个"改名"小按钮
-        renameRect = info.canRename ? NSRect(x: min(left + nameText.size().width + 8, bounds.width - 33 - 50), y: pad + 3, width: 46, height: 24) : .zero
+        renameRect = info.canRename ? NSRect(x: min(left + drawnNameWidth + 8, closeLeft - renameWidth - 4), y: pad + 3, width: renameWidth, height: 24) : .zero
         if info.canRename { drawButton(.rename) }
         let chipText = NSAttributedString(string: info.stageName, attributes: [.font: Self.font(12, .bold), .foregroundColor: NSColor.white])
         let chip = NSRect(x: left, y: pad + 32, width: chipText.size().width + 16, height: 20)
         fillCut(chip, C.accentDark)
-        fillCut(chip.insetBy(dx: 0, dy: 0).insetBy(dx: u, dy: u), C.accent)
+        fillCut(chip.insetBy(dx: u, dy: u), C.accent)
         chipText.draw(at: NSPoint(x: chip.minX + 8, y: chip.minY + (chip.height - chipText.size().height) / 2))
         draw(info.coatSummary, at: NSPoint(x: left, y: pad + 57), font: Self.font(12, .medium), color: C.sub)
         // 亲密度：5 颗像素爱心，几级就亮几颗
@@ -252,7 +275,7 @@ final class InfoPanelView: NSView {
 
         // 陪伴时长 + 成长进度条
         let row1: CGFloat = 104
-        draw("陪伴时长", at: NSPoint(x: pad, y: row1), font: Self.font(13, .medium), color: C.sub)
+        draw(L10n.tr("Companion Time", "陪伴时长", "陪伴時長"), at: NSPoint(x: pad, y: row1), font: Self.font(13, .medium), color: C.sub)
         drawRight(info.companionText, rightX: b.width - pad, y: row1 - 1, font: Self.font(14, .bold), color: C.text)
         let bar = NSRect(x: pad, y: row1 + 22, width: b.width - pad * 2, height: 15)
         fillCut(bar, C.outline)
@@ -269,11 +292,16 @@ final class InfoPanelView: NSView {
         // 喂食记录
         let row2: CGFloat = 172
         draw(info.fedLine, at: NSPoint(x: pad, y: row2), font: Self.font(13, .medium), color: C.text)
-        drawRight("共吃过 \(info.feedCount) 顿", rightX: b.width - pad, y: row2, font: Self.font(12, .medium), color: C.sub)
+        drawRight(L10n.tr("Ate \(info.feedCount)x", "共吃过 \(info.feedCount) 顿", "共吃過 \(info.feedCount) 頓"),
+                  rightX: b.width - pad, y: row2, font: Self.font(12, .medium), color: C.sub)
 
         // 四个状态条：饱食、水分、精力、心情
-        let stats: [(String, Double, NSColor)] = [("饱食", info.fullness, C.accent), ("水分", info.hydration, NSColor(rgb: 0x5BAEEA)),
-                                                   ("精力", info.energy, NSColor(rgb: 0x7CC576)), ("心情", info.mood, NSColor(rgb: 0xF58DA6))]
+        let stats: [(String, Double, NSColor)] = [
+            (L10n.tr("Full", "饱食", "飽食"), info.fullness, C.accent),
+            (L10n.tr("Water", "水分", "水分"), info.hydration, NSColor(rgb: 0x5BAEEA)),
+            (L10n.tr("Energy", "精力", "精力"), info.energy, NSColor(rgb: 0x7CC576)),
+            (L10n.tr("Mood", "心情", "心情"), info.mood, NSColor(rgb: 0xF58DA6))
+        ]
         let colW = (b.width - pad * 2 - 24) / 4
         for (i, stat) in stats.enumerated() {
             let x = pad + CGFloat(i) * (colW + 8)
@@ -292,7 +320,7 @@ final class InfoPanelView: NSView {
         for button in [Button.feed, .water, .cabinet, .adopt, .hide, .quit, .scaleDown, .scaleUp] { drawButton(button) }
         // 大小：− 100% +（换一档后 App 会自动重启一下）
         let down = rect(for: .scaleDown), up = rect(for: .scaleUp)
-        draw("所有东西的大小", at: NSPoint(x: pad, y: down.minY + 5), font: Self.font(12, .medium), color: C.sub)
+        draw(L10n.tr("Overall Size", "所有东西的大小", "所有東西的大小"), at: NSPoint(x: pad, y: down.minY + 5), font: Self.font(12, .medium), color: C.sub)
         let pct = NSAttributedString(string: "\(info.sizePercent)%", attributes: [.font: Self.font(13, .bold), .foregroundColor: C.text])
         pct.draw(at: NSPoint(x: (down.maxX + up.minX) / 2 - pct.size().width / 2, y: down.midY - pct.size().height / 2))
         drawCloseButton()
