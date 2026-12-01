@@ -169,7 +169,7 @@ macOS 没有公开的 API 能拿到 Dock 有多宽，所以 `Terrain.swift` 用�
 会生成：
 
 - `build/CatNest.app`：双击就能运行（同时支持 Apple Silicon 和 Intel 的 Mac）
-- `build/CatNest-0.1.0.zip`：**把这个发给朋友**
+- `build/CatNest-0.1.1.zip`：**把这个发给朋友**
 
 朋友那边：解压，把 CatNest.app 拖进"应用程序"文件夹，然后打开。
 

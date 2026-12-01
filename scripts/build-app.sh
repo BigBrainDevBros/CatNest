@@ -6,25 +6,32 @@ set -euo pipefail
 cd "$(dirname "$0")/.."            # 切到项目根目录
 
 APP_NAME="CatNest"
-VERSION="0.1.0"
+VERSION="0.1.1"
 BUNDLE_ID="com.catnest.app"         # 以后注册了 Apple 开发者账号，改成你自己的反向域名
 MIN_MACOS="13.0"
 OUT="build"
 APP="$OUT/$APP_NAME.app"
 
+# 注意：新版 Swift 工具会把不同芯片的编译结果放进同一个文件夹（后编译的会覆盖先编译的），
+# 所以每编译完一种，马上把结果拷到 build/ 里，再合并。
+mkdir -p "$OUT"
+build_arch() {      # 用法：build_arch arm64   → 生成 build/CatNest-arm64
+    local triple="$1-apple-macosx$MIN_MACOS"
+    swift build -c release --triple "$triple"
+    cp "$(swift build -c release --triple "$triple" --show-bin-path)/$APP_NAME" "$OUT/$APP_NAME-$1"
+    [ "$(lipo -archs "$OUT/$APP_NAME-$1")" = "$1" ] || { echo "编译出来的不是 $1 版本"; exit 1; }
+}
+
 echo "▶ 1/5 编译 Apple Silicon (arm64) 版本"
-swift build -c release --triple "arm64-apple-macosx$MIN_MACOS"
-ARM_BIN="$(swift build -c release --triple "arm64-apple-macosx$MIN_MACOS" --show-bin-path)/$APP_NAME"
+build_arch arm64
 
 echo "▶ 2/5 编译 Intel (x86_64) 版本，然后合并成通用二进制"
-mkdir -p "$OUT"
-if swift build -c release --triple "x86_64-apple-macosx$MIN_MACOS"; then
-    X86_BIN="$(swift build -c release --triple "x86_64-apple-macosx$MIN_MACOS" --show-bin-path)/$APP_NAME"
-    lipo -create "$ARM_BIN" "$X86_BIN" -output "$OUT/$APP_NAME-universal"
+if build_arch x86_64; then
+    lipo -create "$OUT/$APP_NAME-arm64" "$OUT/$APP_NAME-x86_64" -output "$OUT/$APP_NAME-universal"
     BIN="$OUT/$APP_NAME-universal"
 else
     echo "  (Intel 版本编译失败，只打包 Apple Silicon 版本)"
-    BIN="$ARM_BIN"
+    BIN="$OUT/$APP_NAME-arm64"
 fi
 
 echo "▶ 3/5 组装 $APP"

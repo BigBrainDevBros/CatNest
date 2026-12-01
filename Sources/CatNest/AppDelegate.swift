@@ -69,7 +69,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if i == 0 { cat.debugPlayKind = options.debugPlay }
             loop.add(cat)
         }
-        loop.hiddenByUser = save.userHidden
+        // "隐藏猫咪"只在这一次运行里有效：每次打开 App 都把猫显示出来。
+        // 不然上次隐藏过、这次打开就什么都看不到，像是没打开一样。
+        save.userHidden = false
 
         statusBar = StatusBarController()
         statusBar.infoProvider = { [unowned self] in self.menuInfo(for: self.cats[0]) }
