@@ -103,5 +103,10 @@ extension CatController {
         return Terrain(floorY: f.minY, minX: vf.minX, maxX: vf.maxX, dock: dock)
     }
 
-    var currentTerrain: Terrain { terrain(screenUnder(pos)) }
+    var currentTerrain: Terrain {
+        guard let screen = screenUnder(pos) else {
+            return Terrain(floorY: 0, minX: 0, maxX: 800, dock: nil)
+        }
+        return terrain(screen)
+    }
 }

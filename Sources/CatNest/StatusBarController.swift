@@ -40,12 +40,17 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let companionItem = NSMenuItem()
     private let growthItem = NSMenuItem()
     private let fedItem = NSMenuItem()
+    private let feedItem = NSMenuItem()
     private let toggleItem = NSMenuItem()
+    private let languageItem = NSMenuItem()
+    private let languageMenu = NSMenu()
+    private let quitItem = NSMenuItem()
 
     // 闭包回调：菜单本身不知道怎么喂猫，交给 AppDelegate 处理
     var infoProvider: (@MainActor () -> MenuInfo)?
     var onFeed: (@MainActor () -> Void)?
     var onToggleHidden: (@MainActor () -> Void)?
+    var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
 
     override init() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -68,19 +73,24 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
         menu.addItem(.separator())
 
-        let feed = NSMenuItem(title: "加满猫粮和水", action: #selector(feedClicked), keyEquivalent: "")
-        feed.image = NSImage(systemSymbolName: "fork.knife", accessibilityDescription: nil)
-        feed.target = self
-        menu.addItem(feed)
+        feedItem.action = #selector(feedClicked)
+        feedItem.image = NSImage(systemSymbolName: "fork.knife", accessibilityDescription: nil)
+        feedItem.target = self
+        menu.addItem(feedItem)
 
         toggleItem.action = #selector(toggleClicked)
         toggleItem.target = self
         menu.addItem(toggleItem)
 
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "退出 CatNest", action: #selector(quitClicked), keyEquivalent: "q")
-        quit.target = self
-        menu.addItem(quit)
+        languageItem.submenu = languageMenu
+        menu.addItem(languageItem)
+
+        menu.addItem(.separator())
+        quitItem.action = #selector(quitClicked)
+        quitItem.keyEquivalent = "q"
+        quitItem.target = self
+        menu.addItem(quitItem)
 
         menu.delegate = self
         statusItem.menu = menu
@@ -100,31 +110,56 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         companionItem.title = info.companionLine
         growthItem.title = info.growthLine
         fedItem.title = info.fedLine
-        toggleItem.title = info.isHidden ? "显示猫咪" : "隐藏猫咪"
+        feedItem.title = L10n.tr("Refill Food & Water", "加满猫粮和水", "加滿貓糧和水")
+        toggleItem.title = info.isHidden
+            ? L10n.tr("Show Cat", "显示猫咪", "顯示貓咪")
+            : L10n.tr("Hide Cat", "隐藏猫咪", "隱藏貓咪")
         toggleItem.image = NSImage(systemSymbolName: info.isHidden ? "eye" : "eye.slash",
                                    accessibilityDescription: nil)
+        languageItem.title = L10n.tr("Language", "语言", "語言")
+        rebuildLanguageMenu()
+        quitItem.title = L10n.tr("Quit CatNest", "退出 CatNest", "退出 CatNest")
+    }
+
+    private func rebuildLanguageMenu() {
+        languageMenu.removeAllItems()
+        for lang in AppLanguage.allCases {
+            let item = NSMenuItem(title: lang.menuTitle, action: #selector(languageSelected(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = lang.rawValue
+            item.state = (L10n.override == lang) ? .on : .off
+            languageMenu.addItem(item)
+        }
     }
 
     @objc private func feedClicked() { onFeed?() }
     @objc private func toggleClicked() { onToggleHidden?() }
+    @objc private func languageSelected(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let lang = AppLanguage(rawValue: raw) else { return }
+        onChangeLanguage?(lang)
+    }
     @objc private func quitClicked() { NSApp.terminate(nil) }
 }
 
-/// 把秒数变成"3 小时 12 分钟"这样的文字
+/// 把秒数变成"3 小时 12 分钟"或"3h 12m"这样的文字
 enum Format {
     static func duration(_ seconds: TimeInterval) -> String {
-        let total = Int(seconds)
+        let total = max(0, Int(seconds))
         let h = total / 3600, m = (total % 3600) / 60
-        if h > 0 { return "\(h) 小时 \(m) 分钟" }
-        if m > 0 { return "\(m) 分钟" }
-        return "不到 1 分钟"
+        if h > 0 {
+            return L10n.tr("\(h)h \(m)m", "\(h) 小时 \(m) 分钟", "\(h) 小時 \(m) 分鐘")
+        }
+        if m > 0 {
+            return L10n.tr("\(m)m", "\(m) 分钟", "\(m) 分鐘")
+        }
+        return L10n.tr("< 1m", "不到 1 分钟", "不到 1 分鐘")
     }
 
     static func ago(_ date: Date) -> String {
-        let s = Int(Date().timeIntervalSince(date))
-        if s < 60 { return "刚刚" }
-        if s < 3600 { return "\(s / 60) 分钟前" }
-        if s < 86400 { return "\(s / 3600) 小时前" }
-        return "\(s / 86400) 天前"
+        let s = max(0, Int(Date().timeIntervalSince(date)))
+        if s < 60 { return L10n.tr("Just now", "刚刚", "剛剛") }
+        if s < 3600 { return L10n.tr("\(s / 60)m ago", "\(s / 60) 分钟前", "\(s / 60) 分鐘前") }
+        if s < 86400 { return L10n.tr("\(s / 3600)h ago", "\(s / 3600) 小时前", "\(s / 3600) 小時前") }
+        return L10n.tr("\(s / 86400)d ago", "\(s / 86400) 天前", "\(s / 86400) 天前")
     }
 }

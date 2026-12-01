@@ -39,9 +39,9 @@ enum LifeStage: Int, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .kitten: return "奶猫"
-        case .young: return "小猫"
-        case .adult: return "成年猫"
+        case .kitten: return L10n.tr("Kitten", "奶猫", "奶貓")
+        case .young: return L10n.tr("Young", "小猫", "小貓")
+        case .adult: return L10n.tr("Adult", "成年猫", "成年貓")
         }
     }
 

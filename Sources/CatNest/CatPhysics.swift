@@ -15,15 +15,16 @@ extension CatController {
     // MARK: - 屏幕
 
     /// 猫所在（或正下方）的屏幕
-    func screenUnder(_ p: CGPoint) -> NSScreen {
+    func screenUnder(_ p: CGPoint) -> NSScreen? {
         let screens = NSScreen.screens
+        guard !screens.isEmpty else { return nil }
         if let s = screens.first(where: { $0.frame.contains(p) }) { return s }
         let column = screens.filter { p.x >= $0.frame.minX && p.x < $0.frame.maxX }
         if let below = column.filter({ $0.frame.maxY <= p.y }).max(by: { $0.frame.maxY < $1.frame.maxY }) {
             return below
         }
         if let any = column.first { return any }
-        return screens.min { distance(p, $0.frame) < distance(p, $1.frame) } ?? screens[0]
+        return screens.min { distance(p, $0.frame) < distance(p, $1.frame) } ?? screens.first
     }
 
     private func distance(_ p: CGPoint, _ r: CGRect) -> CGFloat {
@@ -231,7 +232,7 @@ extension CatController {
     /// 飞出所有屏幕的左右边界 → 弹回来
     private func keepInsideScreens(previousX: CGFloat) {
         if NSScreen.screens.contains(where: { pos.x >= $0.frame.minX && pos.x < $0.frame.maxX }) { return }
-        let f = screenUnder(CGPoint(x: previousX, y: pos.y)).frame
+        guard let f = screenUnder(CGPoint(x: previousX, y: pos.y))?.frame else { return }
         pos.x = clamp(pos.x, f.minX + halfWidth, f.maxX - halfWidth)
         vel.dx = -vel.dx * 0.4
     }

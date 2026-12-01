@@ -6,16 +6,16 @@ enum ToyKind: String, Codable, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .yarn: return "毛线球"
-        case .bell: return "铃铛球"
-        case .mouse: return "发条老鼠"
-        case .wand: return "逗猫棒"
-        case .laser: return "激光笔"
-        case .box: return "纸箱"
-        case .scratcher: return "猫抓柱"
-        case .fish: return "小鱼玩偶"
-        case .catnip: return "猫薄荷包"
-        case .bubbles: return "泡泡机"
+        case .yarn: return L10n.tr("Yarn Ball", "毛线球", "毛線球")
+        case .bell: return L10n.tr("Bell Ball", "铃铛球", "鈴鐺球")
+        case .mouse: return L10n.tr("Wind-up Mouse", "发条老鼠", "發條老鼠")
+        case .wand: return L10n.tr("Feather Wand", "逗猫棒", "逗貓棒")
+        case .laser: return L10n.tr("Laser Pointer", "激光笔", "雷射筆")
+        case .box: return L10n.tr("Cardboard Box", "纸箱", "紙箱")
+        case .scratcher: return L10n.tr("Scratching Post", "猫抓柱", "貓抓柱")
+        case .fish: return L10n.tr("Fish Plush", "小鱼玩偶", "小魚玩偶")
+        case .catnip: return L10n.tr("Catnip Pouch", "猫薄荷包", "貓薄荷包")
+        case .bubbles: return L10n.tr("Bubble Machine", "泡泡机", "泡泡機")
         }
     }
 

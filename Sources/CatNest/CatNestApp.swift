@@ -42,7 +42,7 @@ enum CatNestApp {
         var options = LaunchOptions()
         if let v = value(after: "--preview-stage") {
             guard let stage = LifeStage(argument: v) else {
-                print("--preview-stage 只能是 kitten / young / adult")
+                print(L10n.tr("--preview-stage must be kitten / young / adult", "--preview-stage 只能是 kitten / young / adult"))
                 exit(1)
             }
             options.previewStage = stage
@@ -59,7 +59,8 @@ enum CatNestApp {
         }
         if let v = value(after: "--debug-play") {
             guard let kind = ToyKind(rawValue: v) else {
-                print("--debug-play 可选：" + ToyKind.allCases.map(\.rawValue).joined(separator: " / "))
+                let choices = ToyKind.allCases.map(\.rawValue).joined(separator: " / ")
+                print(L10n.tr("--debug-play options: \(choices)", "--debug-play 可选：\(choices)"))
                 exit(1)
             }
             options.debugPlay = kind

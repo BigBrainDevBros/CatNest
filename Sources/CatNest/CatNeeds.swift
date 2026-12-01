@@ -15,8 +15,15 @@ struct Needs: Codable {
     /// 亲密度升到每一级需要的点数
     static let levelThresholds: [Double] = [10, 30, 70, 130, 220]
     /// 每一级解锁的新行为
-    static let unlocks = ["摸它时会蹭你、冒更多爱心", "会走到鼠标旁边坐着陪你", "你离开电脑再回来，它会跑来迎接",
-                          "偶尔叼一个玩具送到你鼠标旁边", "会跳到你正在用的窗口上睡觉"]
+    static var unlocks: [String] {
+        [
+            L10n.tr("Nuzzles you with extra hearts when petted", "摸它时会蹭你、冒更多爱心", "摸牠時會蹭你、冒更多愛心"),
+            L10n.tr("Walks over to sit beside your cursor", "会走到鼠标旁边坐着陪你", "會走到滑鼠旁邊坐著陪你"),
+            L10n.tr("Runs to greet you when you return", "你离开电脑再回来，它会跑来迎接", "你離開電腦再回來，牠會跑來迎接"),
+            L10n.tr("Occasionally brings a toy to your cursor", "偶尔叼一个玩具送到你鼠标旁边", "偶爾叼一個玩具送到你滑鼠旁邊"),
+            L10n.tr("Hops onto your active window to nap", "会跳到你正在用的窗口上睡觉", "會跳到你正在用的視窗上睡覺")
+        ]
+    }
 
     var level: Int { Self.levelThresholds.filter { bond >= $0 }.count }
     var nextUnlock: String? { level < Self.unlocks.count ? Self.unlocks[level] : nil }
@@ -120,7 +127,7 @@ extension CatController {
     /// 鼠标的横向位置（限制在猫能走到的范围里）；鼠标不在猫这块屏幕上就是 nil
     func cursorTargetX() -> CGFloat? {
         let m = NSEvent.mouseLocation
-        guard screenUnder(pos).frame.contains(m) else { return nil }
+        guard let screen = screenUnder(pos), screen.frame.contains(m) else { return nil }
         let range = currentTerrain.walkRange(halfWidth: halfWidth)
         return clamp(m.x, range.lowerBound, range.upperBound)
     }
