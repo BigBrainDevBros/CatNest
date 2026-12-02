@@ -1,0 +1,71 @@
+<div align="center">
+
+# CatNest
+
+**Pixel Desktop Cat Companion Built With Native Swift And AppKit For macOS**
+
+![Platform](https://img.shields.io/badge/Platform-macOS%2013%2B-blue?style=flat-square)
+![Swift](https://img.shields.io/badge/Swift-5.9%2B-orange?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v0.5.2-blue?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
+
+[中文文档](readme.zh-cn.md) · [Changelog](changelog.md) · [Security Policy](security.md) · [MIT License](license)
+
+</div>
+
+---
+
+## Key Features
+
+- **Dock And Window Playground**: Walks, naps, grooms, and leaps onto active window edges above the macOS Dock without requiring Accessibility or Screen Recording permissions.
+- **Zero External Dependencies**: Written purely in Swift and AppKit using system frameworks, with localized English, Simplified Chinese, and Traditional Chinese interfaces.
+- **Interactive Toys And Care**: Includes a food bowl, water fountain, daily cat treats, ten unlockable physics-driven toys, a toy cabinet, and persistent local saves (`~/Library/Application Support/CatNest/`).
+- **Growth, Personalities, And Multi-Cat Households**: Supports kittens growing through life stages, inherited coat genetics and personalities, a cat diary, and a nine-step first-run tutorial.
+
+---
+
+## Installation
+
+### Via GitHub Releases
+
+Download verified release builds from [GitHub Releases](https://github.com/BigBrainDevBros/CatNest/releases) and verify the SHA-256 checksum before extracting:
+
+```bash
+shasum -a 256 CatNest-0.5.2.zip
+```
+
+Because this is an unnotarized open-source build signed ad-hoc, macOS Gatekeeper quarantines downloaded bundles by default:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/CatNest.app
+```
+
+Alternatively, open **System Settings > Privacy & Security** and click **Open Anyway**.
+
+### Quick Shell Installer
+
+Review [`install.sh`](install.sh) before running the automated release installer:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/BigBrainDevBros/CatNest/main/install.sh | bash
+```
+
+---
+
+## Building From Source
+
+Requires macOS 13 or later with Xcode or Xcode Command Line Tools (`xcode-select --install`).
+
+```bash
+git clone https://github.com/BigBrainDevBros/CatNest.git
+cd CatNest
+swift run
+```
+
+Package a universal `.app` bundle using the build script:
+
+```bash
+./scripts/build-app.sh
+```
+
+See [readme.zh-cn.md](readme.zh-cn.md) for the full gameplay manual, debug flags, and source file map.
