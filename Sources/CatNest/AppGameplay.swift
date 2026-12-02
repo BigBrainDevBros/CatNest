@@ -67,6 +67,38 @@ extension AppDelegate {
         return true
     }
 
+    /// 花小鱼干买 n 根猫条，每根 TreatShelf.price 条。够就扣钱返回 true，不够就弹提示
+    @discardableResult
+    func buyTreats(_ n: Int) -> Bool {
+        guard n > 0 else { return false }
+        let price = n * TreatShelf.price
+        let have = save.fish ?? 0
+        guard have >= price else {
+            Log.debug("小鱼干不够买猫条：要 \(price)，现在有 \(have)")
+            tutorial.showNote(
+                title: L10n.tr("Not enough fish treats", "小鱼干不够", "小魚乾不夠"),
+                body: L10n.tr("A cat treat costs \(TreatShelf.price) fish treats and you have \(have).\nThe shelf refills itself with 3 every day at midnight.",
+                              "一根猫条要 \(TreatShelf.price) 条小鱼干，现在有 \(have) 条。\n每天半夜架子也会自动补满 3 根。",
+                              "一根貓條要 \(TreatShelf.price) 條小魚乾，現在有 \(have) 條。\n每天半夜架子也會自動補滿 3 根。"),
+                target: .treats, button: L10n.tr("OK", "知道了", "知道了"))
+            return false
+        }
+        addFish(-price)
+        Log.debug("用 \(price) 条小鱼干买了 \(n) 根猫条，还剩 \(save.fish ?? 0)")
+        writeDiary(L10n.tr("Bought \(n) cat treat\(n == 1 ? "" : "s") with fish treats", "用小鱼干买了 \(n) 根猫条", "用小魚乾買了 \(n) 根貓條"),
+                   key: "buyTreats", every: 600)
+        persist()
+        return true
+    }
+
+    /// 菜单里的"用小鱼干补满猫条"
+    func refillTreats() {
+        let n = room.treats.missing
+        guard n > 0, buyTreats(n) else { return }
+        room.treats.restock(n)
+        persist()
+    }
+
     // MARK: - 日记
 
     /// 记一条日记。key + every：同一类事在 every 秒内只记一次（不然"被摸了"会刷屏）

@@ -81,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         room = Playroom(states: save.toys, food: save.bowlFood ?? 1, water: save.water ?? 1,
                         treats: save.treats, treatDay: save.treatDay,
                         unlocked: save.unlockedToys.map { Set($0.compactMap(ToyKind.init(rawValue:))) })
+        room.treats.onBuyRequest = { [unowned self] in self.buyTreats(1) }
         room.onUnlockRequest = { [unowned self] toy in self.unlock(toy) }          // 柜子和玩具
         loop = GameLoop(room: room)
         loop.clockNow = { [unowned self] in self.clock.total }
@@ -102,6 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         statusBar.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
         statusBar.onTutorial = { [unowned self] in self.startTutorial() }
+        statusBar.onRefillTreats = { [unowned self] in self.refillTreats() }
         statusBar.onChangeLanguage = { [unowned self] lang in self.setLanguage(lang) }
         statusBar.refresh()
 
@@ -480,7 +482,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         nextToyPrice: room?.nextToyPrice,
                         traitLine: traitLine(for: r),
                         diaryLines: diaryLines(),
-                        departedLine: departedLine())
+                        departedLine: departedLine(),
+                        treatsMissing: room?.treats.missing ?? 0,
+                        treatsCost: (room?.treats.missing ?? 0) * TreatShelf.price)
     }
 
     // MARK: - 系统事件

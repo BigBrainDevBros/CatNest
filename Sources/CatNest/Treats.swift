@@ -193,6 +193,7 @@ final class TreatStick: PixelMouseHandler {
 @MainActor
 final class TreatShelf: PixelMouseHandler {
     static let perDay = 3
+    static let price = 30               // 用小鱼干买一根要多少条
 
     unowned let room: Playroom
     let ps = CatCanvas.pixelSize
@@ -215,6 +216,8 @@ final class TreatShelf: PixelMouseHandler {
     private var nextDayCheck: CFTimeInterval = 0
     private var nextCallAt: CFTimeInterval = 0
     private var wiggleUntil: CFTimeInterval = 0
+    /// 架子空了还点它：问主人要不要花小鱼干买一根。买成了返回 true
+    var onBuyRequest: (@MainActor () -> Bool)?
 
     init(room: Playroom, saved: Int?, day savedDay: String?) {
         self.room = room
@@ -312,12 +315,26 @@ final class TreatShelf: PixelMouseHandler {
         return stick
     }
 
-    /// 单击架子：一根猫条从架子上蹦下来，掉到碗左边的地上
+    /// 架子上还差几根才满
+    var missing: Int { max(0, Self.perDay - count) }
+
+    /// 用小鱼干补上 n 根（最多补到 3 根），架子晃一下
+    func restock(_ n: Int) {
+        guard n > 0 else { return }
+        count = min(Self.perDay, count + n)
+        wiggleUntil = CACurrentMediaTime() + 0.5
+        Log.debug("用小鱼干补了 \(n) 根猫条，架子上现在 \(count) 根")
+        room.requestFrame()
+    }
+
+    /// 单击架子：一根猫条从架子上蹦下来，掉到碗左边的地上。
+    /// 架子空了的话，花小鱼干买一根（小鱼干够才行）
     func toss() {
+        if count == 0, onBuyRequest?() == true { count = 1 }
         let slot = CGFloat(TreatArt.slotsX[max(0, min(count, TreatArt.slotsX.count) - 1)] - TreatArt.shelfSize.w / 2 + 1) * ps
         guard let stick = take(at: CGPoint(x: pos.x + slot, y: pos.y + 6 * ps), state: .falling) else {
             wiggleUntil = CACurrentMediaTime() + 0.3            // 空了：晃一下
-            Log.debug("猫条今天发完了")
+            Log.debug("猫条今天发完了，小鱼干也没买成")
             room.requestFrame()
             return
         }
