@@ -156,6 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             cat.needs = Needs(fullness: v[0], energy: v[1], mood: v[2], bond: v[3], hydration: v.count > 4 ? v[4] : 0.8)
         }
         cat.breedReadyAt = r.breedReadyAt
+        cat.kidCount = r.kids ?? 0
         cat.debugSleepOnLand = options.debugSleep
         cat.debugFast = options.debugFast
         cat.onAte = { [unowned self, unowned cat] in        // 猫自己去碗里吃了一顿：记一笔
@@ -208,7 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 生小猫了
     private func birth(_ mother: CatController, _ father: CatController) {
         guard records.count < GameLoop.maxCats else { return }
-        let rest: Double = options.debugFast ? 20 : 2 * 3600        // 爸爸妈妈休息 2 小时才能再生
+        let rest: Double = options.debugFast ? 20 : 12 * 3600       // 爸爸妈妈要休息 12 个陪伴小时才能再生
         mother.breedReadyAt = clock.total + rest
         father.breedReadyAt = clock.total + rest
         mother.needs.cheer(0.2)
@@ -218,7 +219,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         r.parents = [mother.name, father.name]
         r.traits = Trait.inherit(record(of: mother)?.traits ?? [], record(of: father)?.traits ?? [])
         fillPersonality(&r)
-        for parent in [mother, father] { updateRecord(of: parent) { $0.kids = ($0.kids ?? 0) + 1 } }
+        for parent in [mother, father] {
+            parent.kidCount += 1
+            updateRecord(of: parent) { $0.kids = ($0.kids ?? 0) + 1 }
+        }
         addFish(10)
         writeDiary(L10n.tr("\(mother.name) and \(father.name) had a kitten: \(r.name)", "\(mother.name)和\(father.name)生了一只小猫：\(r.name)", "\(mother.name)和\(father.name)生了一隻小貓：\(r.name)"))
         records.append(r)
