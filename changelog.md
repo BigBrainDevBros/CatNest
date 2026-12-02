@@ -15,6 +15,9 @@ All notable changes, features, and fixes for this project are documented in this
 - **Desktop Reactions And Planet Meow Departure**: Added reactions to fast typing, user idle periods, and hourly stretches, plus an animated UFO departure sequence triggered when the owner is active at the computer (`Sources/CatNest/Departure.swift`, `Sources/CatNest/AppGameplay.swift`).
 - **Repository Documentation And Security Policy**: Added bilingual `readme.md` and `readme.zh-cn.md`, `security.md`, and lowercase `license` aligned with workspace standards.
 
+- **Buy Cat Treats With Fish**: Clicking the empty treat shelf spends 30 fish treats on one cat treat, and a new menu bar item restocks the shelf to three; a note explains when fish treats run short (`Sources/CatNest/Treats.swift`, `Sources/CatNest/AppGameplay.swift`, `Sources/CatNest/StatusBarController.swift`).
+
 ### Changed
 
 - **Breeding Pacing And Litter Limits**: Adjusted kitten breeding cooldowns and capped each cat at two kittens over its lifetime while updating build packaging metadata to `0.5.2` (`Sources/CatNest/CatInteract.swift`, `scripts/build-app.sh`).
+- **Version 0.5.3**: Build packaging metadata updated to `0.5.3` (`scripts/build-app.sh`).

@@ -19,7 +19,7 @@
 
 - **Dock And Window Playground**: Walks, naps, grooms, and leaps onto active window edges above the macOS Dock without requiring Accessibility or Screen Recording permissions.
 - **Zero External Dependencies**: Written purely in Swift and AppKit using system frameworks, with localized English, Simplified Chinese, and Traditional Chinese interfaces.
-- **Interactive Toys And Care**: Includes a food bowl, water fountain, daily cat treats, ten unlockable physics-driven toys, a toy cabinet, and persistent local saves (`~/Library/Application Support/CatNest/`).
+- **Interactive Toys And Care**: Includes a food bowl, water fountain, daily cat treats (buy extras with fish treats, 30 each), ten unlockable physics-driven toys, a toy cabinet, and persistent local saves (`~/Library/Application Support/CatNest/`).
 - **Growth, Personalities, And Multi-Cat Households**: Supports kittens growing through life stages, inherited coat genetics and personalities, a cat diary, and a nine-step first-run tutorial.
 
 ---
