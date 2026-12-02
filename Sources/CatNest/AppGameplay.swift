@@ -209,6 +209,12 @@ extension AppDelegate {
         return min(0.04, 0.005 + (hours - 120) / 2500)
     }
 
+    /// 主人是不是就在电脑前：最近 10 秒内有过鼠标或键盘操作（只读"多久没动"，不需要权限）
+    private var ownerIsHere: Bool {
+        guard let anyInput = CGEventType(rawValue: ~0) else { return true }
+        return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput) < 10
+    }
+
     private func departureTick() {
         guard room.departure == nil, !tutorial.isVisible else { return }
 
@@ -222,6 +228,19 @@ extension AppDelegate {
             case .dragged, .airborne, .crouching: return
             default: break
             }
+            // 只在主人就在电脑前的时候才走：最近 10 秒动过鼠标或键盘，而且这只猫正显示在屏幕上。
+            // 你不在的时候它会一直等着，等你回来再跟你告别（--debug-depart 测试时不用等）
+            if !options.debugDepart {
+                guard cat.isShowing, ownerIsHere else {
+                    if !departureWaitLogged {
+                        departureWaitLogged = true
+                        Log.debug("\(cat.name) 想去喵星，但主人不在，先等着")
+                    }
+                    return
+                }
+            }
+            options.debugDepart = false
+            departureWaitLogged = false
             pendingDeparture = nil
             startDeparture(of: cat)
             return
@@ -229,7 +248,6 @@ extension AppDelegate {
 
         if options.debugDepart {                    // 测试：启动 6 秒后，挑一只有孩子的（没有就最后一只）
             guard Date().timeIntervalSince(launchedAt) > 6, records.count >= 2 else { return }
-            options.debugDepart = false
             let r = records.first { ($0.kids ?? 0) > 0 } ?? records[records.count - 1]
             pendingDeparture = r.id
             return

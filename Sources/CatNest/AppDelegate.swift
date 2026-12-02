@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var idleVisited = false                     // 这次发呆期间已经有猫来陪过了
     var lastHour = -1
     var pendingDeparture: UUID?                 // 决定要去喵星、还在等合适时机的猫
+    var departureWaitLogged = false             // "主人不在，先等着"只记一次日志
     var launchedAt = Date()
 
     var cats: [CatController] { loop.cats }
