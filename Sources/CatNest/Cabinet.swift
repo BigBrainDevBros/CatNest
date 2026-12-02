@@ -110,6 +110,9 @@ final class Cabinet: PixelMouseHandler {
         isMoving = abs(dx) > 0.5 || velY != 0
     }
 
+    /// 有玩具解锁了：重画置物架
+    func refresh() { signature = "" }
+
     func setOpen(_ open: Bool) {
         isOpen = open
         signature = ""
@@ -129,7 +132,7 @@ final class Cabinet: PixelMouseHandler {
         if !panel.isVisible { panel.orderFrontRegardless() }
 
         let stored = room.toys.filter(\.inCabinet)
-        let sig = "\(isOpen)|\(hoverSlot ?? -1)|" + stored.map { "\($0.kind.rawValue)@\($0.slot ?? -1)" }.joined(separator: ",")
+        let sig = "\(isOpen)|\(hoverSlot ?? -1)|" + stored.map { "\($0.kind.rawValue)@\($0.slot ?? -1)\($0.locked ? "L" : "")" }.joined(separator: ",")
         if sig != signature {
             signature = sig
             view.items = [DrawItem(image: room.art.cabinet(open: isOpen, stored: stored.count), x: 0, y: 0)]
@@ -170,7 +173,12 @@ final class Cabinet: PixelMouseHandler {
             let scale: CGFloat = longest <= 10 ? 1 : (longest <= 20 ? 0.5 : 1.0 / 3)
             let w = CGFloat(icon.box.width) * scale, h = CGFloat(icon.box.height) * scale
             let x = (CGFloat(o.x) + (slot - w) / 2) * 2 * ps, y = (CGFloat(o.y) + (slot - h) / 2) * 2 * ps
-            items.append(DrawItem(image: icon.image, x: x.rounded() / (2 * ps), y: y.rounded() / (2 * ps), scale: scale))
+            // 没解锁的：淡淡的影子，右下角一条小鱼干表示"要用小鱼干换"
+            items.append(DrawItem(image: icon.image, x: x.rounded() / (2 * ps), y: y.rounded() / (2 * ps), scale: scale,
+                                  alpha: toy.locked ? 0.3 : 1))
+            if toy.locked {
+                items.append(DrawItem(image: room.art.particle(.fish), x: CGFloat(o.x) + slot - 6, y: CGFloat(o.y), scale: 0.5))
+            }
         }
         shelfView.items = items
         shelfView.needsDisplay = true
@@ -194,6 +202,10 @@ final class Cabinet: PixelMouseHandler {
     func pixelMouseDown(_ v: PixelView, at p: CGPoint) {
         if v === shelfView {                        // 在置物架上按下：把那个玩具拿出来
             guard let toy = toyInSlot(at: p) else { return }
+            if toy.locked {                          // 没解锁：点一下试着用小鱼干换
+                room.tryUnlock(toy)
+                return
+            }
             draggingToy = toy
             room.takeOut(toy, at: p)
             return

@@ -100,6 +100,7 @@ extension CatController {
         if needs.addBond(points) {
             Log.debug("亲密度升到 \(needs.level) 级：\(Needs.unlocks[needs.level - 1])")
             spawnHearts(6)
+            onEvent?(.bondUp(needs.level))
         }
     }
 
@@ -109,6 +110,7 @@ extension CatController {
         if now - lastPetBondAt > 15 {
             lastPetBondAt = now
             gainBond(1)
+            onEvent?(.petted)
         }
         if needs.level >= 1 {                    // 1 级：蹭你，多冒两颗爱心
             spawnHearts(2)
@@ -117,9 +119,13 @@ extension CatController {
     }
 
     /// 玩得开心
-    func playedHappily() {
-        needs.cheer(0.08)
+    func playedHappily(_ kind: ToyKind? = nil) {
+        needs.cheer(kind != nil && kind == favToy ? 0.2 : 0.08)      // 玩的是最爱的玩具：加倍开心
         gainBond(2)
+        if let kind {
+            if kind == favToy { spawnHearts(3) }
+            onEvent?(.played(kind))
+        }
     }
 
     // MARK: - 鼠标在哪
@@ -162,7 +168,7 @@ extension CatController {
 
     /// 这只猫现在想不想用这个碗 / 饮水机
     func wants(_ s: Station) -> Bool {
-        (s.kind == .food ? needs.fullness : needs.hydration) < 0.6 && !s.isEmpty && s.isFree(for: self)
+        (s.kind == .food ? needs.fullness : needs.hydration) < (s.kind == .food && traits.contains(.glutton) ? 0.8 : 0.6) && !s.isEmpty && s.isFree(for: self)
     }
 
     /// 走到碗 / 饮水机旁边
@@ -224,6 +230,7 @@ extension CatController {
     /// 精力太旺：来回疯跑几趟
     func startZoomies(_ now: CFTimeInterval) {
         Log.debug("精力旺盛，疯跑！")
+        onEvent?(.zoomies)
         zoomiesLeft = Int.random(in: 3...5)
         zoomNext(now)
     }
@@ -262,6 +269,7 @@ extension CatController {
         }
         let now = CACurrentMediaTime()
         Log.debug("你回来了！跑过去迎接")
+        onEvent?(.greeted)
         needs.cheer(0.05)
         spawnHearts(3)
         if case .ground = surface, let x = cursorTargetX() {
@@ -280,6 +288,7 @@ extension CatController {
         Log.debug("想把\(toy.kind.displayName)送给你")
         startPlay(with: toy, now)
         play?.gift = true
+        onEvent?(.gift(toy.kind))
     }
 
     /// 哪些玩具叼得动

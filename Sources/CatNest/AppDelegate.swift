@@ -8,6 +8,7 @@ struct LaunchOptions {
     var debugFast = false           // --debug-fast：行为加速，方便测试
     var debugPlay: ToyKind?         // --debug-play <玩具>：落地后马上去玩这个玩具
     var debugTutorial = false       // --debug-tutorial：不管是不是第一次，都弹出新手教程
+    var debugDepart = false         // --debug-depart：启动几秒后让一只猫去喵星（不看年龄）
     var debugTreat = false          // --debug-treat：自动演示喂猫条
     var debugCabinet = false        // --debug-cabinet：自动演示开柜子、拖玩具
     var debugPanel = false          // --debug-panel：启动 3 秒后自动弹出信息面板
@@ -19,21 +20,30 @@ struct LaunchOptions {
 /// App 的"总管"：启动时把存档、计时器、猫、玩具、菜单栏都装配好，并监听系统事件。
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let options: LaunchOptions
-    private let store = SaveStore()
-    private let clock = CompanionClock()
+    var options: LaunchOptions
+    let store = SaveStore()
+    let clock = CompanionClock()
     // 感叹号 = "隐式解包可选值"：启动后一定会被赋值，之后当普通值用
-    private var save: SaveData!
-    private var records: [CatRecord] = []       // 每只猫的存档记录，和 loop.cats 一一对应（用 id 找）
-    private var loop: GameLoop!
-    private var room: Playroom!
-    private var infoPanel: InfoPanelController!
-    private var tutorial: TutorialController!
-    private var statusBar: StatusBarController!
-    private var panelCatID: UUID?               // 信息面板现在显示的是哪只猫
+    var save: SaveData!
+    var records: [CatRecord] = []       // 每只猫的存档记录，和 loop.cats 一一对应（用 id 找）
+    var loop: GameLoop!
+    var room: Playroom!
+    var infoPanel: InfoPanelController!
+    var tutorial: TutorialController!
+    var statusBar: StatusBarController!
+    var panelCatID: UUID?               // 信息面板现在显示的是哪只猫
     private var userWasAway = false
+    // 下面这些给 AppGameplay.swift 里的玩法逻辑用
+    var diaryThrottle: [String: Date] = [:]     // 同一类事多久才再记一次日记
+    var lastKeyCount: UInt32 = 0                // 上次看到的"按键总次数"
+    var typingTicks = 0                         // 连续几个 1.5 秒都在飞快打字
+    var nextTypeAlongAt = Date.distantPast
+    var idleVisited = false                     // 这次发呆期间已经有猫来陪过了
+    var lastHour = -1
+    var pendingDeparture: UUID?                 // 决定要去喵星、还在等合适时机的猫
+    var launchedAt = Date()
 
-    private var cats: [CatController] { loop.cats }
+    var cats: [CatController] { loop.cats }
     private var panelCat: CatController { cats.first { $0.id == panelCatID } ?? cats[0] }
 
     init(options: LaunchOptions) {
@@ -64,10 +74,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             records = [CatRecord(name: save.name, coat: save.coat, sex: Bool.random() ? .female : .male,
                                  needs: save.needs ?? Needs(), feedCount: save.feedCount, lastFedAt: save.lastFedAt)]
         }
+        prepareGameplay()
         Log.debug("读取存档：\(records.map { "\($0.name)\($0.sex.symbol)" }.joined(separator: "、"))，陪伴 \(Format.duration(clock.total))，大小 \(CatCanvas.sizePercent)%")
 
         room = Playroom(states: save.toys, food: save.bowlFood ?? 1, water: save.water ?? 1,
-                        treats: save.treats, treatDay: save.treatDay)          // 柜子和玩具
+                        treats: save.treats, treatDay: save.treatDay,
+                        unlocked: save.unlockedToys.map { Set($0.compactMap(ToyKind.init(rawValue:))) })
+        room.onUnlockRequest = { [unowned self] toy in self.unlock(toy) }          // 柜子和玩具
         loop = GameLoop(room: room)
         loop.clockNow = { [unowned self] in self.clock.total }
         loop.onBirth = { [unowned self] mother, father in self.birth(mother, father) }
@@ -135,7 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - 猫
 
     /// 根据存档记录创建一只猫
-    private func makeCat(_ r: CatRecord) -> CatController {
+    func makeCat(_ r: CatRecord) -> CatController {
         let cat = CatController(id: r.id, name: r.name, sex: r.sex, coat: r.coat, stage: stage(for: r))
         cat.needs = r.needs
         if let v = options.debugNeeds, v.count >= 4 {       // 第 5 个数是水分，可以不写
@@ -150,24 +163,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 $0.lastFedAt = Date()
             }
         }
+        cat.traits = Set(r.traits ?? [])
+        cat.favToy = r.favToy.flatMap(ToyKind.init(rawValue:))
+        cat.onEvent = { [unowned self, unowned cat] event in self.handle(event, from: cat) }
         cat.onRightClick = { [unowned self, unowned cat] in self.showPanel(for: cat, near: cat.spriteFrame) }
         return cat
     }
 
     /// 年龄 = 陪伴时钟现在的读数 - 它出生 / 被领养时的读数
-    private func age(of r: CatRecord) -> Double { max(0, clock.total - r.bornAt) }
+    func age(of r: CatRecord) -> Double { max(0, clock.total - r.bornAt) }
 
-    private func stage(for r: CatRecord) -> LifeStage {
+    func stage(for r: CatRecord) -> LifeStage {
         options.previewStage ?? LifeStage(companionSeconds: age(of: r))
     }
 
-    private func record(of cat: CatController) -> CatRecord? { records.first { $0.id == cat.id } }
+    func record(of cat: CatController) -> CatRecord? { records.first { $0.id == cat.id } }
 
-    private func updateRecord(of cat: CatController, _ change: (inout CatRecord) -> Void) {
+    func updateRecord(of cat: CatController, _ change: (inout CatRecord) -> Void) {
         if let i = records.firstIndex(where: { $0.id == cat.id }) { change(&records[i]) }
     }
 
-    private func freshName() -> String {
+    func freshName() -> String {
         let used = Set(records.map(\.name))
         let pool = SaveData.localizedNames
         return pool.filter { !used.contains($0) }.randomElement()
@@ -179,8 +195,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard records.count < 2 else { return }
         var r = CatRecord(name: freshName(), coat: .random(), sex: records[0].sex.other)
         r.bornAt = clock.total
+        fillPersonality(&r)
         records.append(r)
         loop.add(makeCat(r))
+        writeDiary(L10n.tr("You adopted \(r.name)", "你领养了\(r.name)", "你領養了\(r.name)"))
         Log.debug("领养了新猫：\(r.name)\(r.sex.symbol)（\(r.coat.summary)）")
         statusBar.refresh()
         persist()
@@ -197,6 +215,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var r = CatRecord(name: freshName(), coat: Coat.inherit(mother.coat, father.coat), sex: Bool.random() ? .female : .male)
         r.bornAt = clock.total
         r.parents = [mother.name, father.name]
+        r.traits = Trait.inherit(record(of: mother)?.traits ?? [], record(of: father)?.traits ?? [])
+        fillPersonality(&r)
+        for parent in [mother, father] { updateRecord(of: parent) { $0.kids = ($0.kids ?? 0) + 1 } }
+        addFish(10)
+        writeDiary(L10n.tr("\(mother.name) and \(father.name) had a kitten: \(r.name)", "\(mother.name)和\(father.name)生了一只小猫：\(r.name)", "\(mother.name)和\(father.name)生了一隻小貓：\(r.name)"))
         records.append(r)
         let kitten = makeCat(r)
         loop.add(kitten)
@@ -284,6 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func slowTick() {
         checkFullscreen()
         checkUserReturned()
+        gameplayTick()
         for cat in cats {
             guard let r = record(of: cat) else { continue }
             let s = stage(for: r)
@@ -291,6 +315,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Log.debug("\(cat.name) 长大了！\(cat.stage.displayName) → \(s.displayName)")
                 cat.stage = s
                 cat.celebrate()
+                addFish(5)
+                writeDiary(L10n.tr("\(cat.name) grew into a \(s.displayName)", "\(cat.name)长大了，现在是\(s.displayName)", "\(cat.name)長大了，現在是\(s.displayName)"))
                 persist()
             }
         }
@@ -317,7 +343,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    @objc private func persist() {
+    @objc func persist() {
         for cat in cats {
             updateRecord(of: cat) {
                 $0.needs = cat.needs
@@ -330,6 +356,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         save.water = room?.fountain.level
         save.treats = room?.treats.savedCount
         save.treatDay = room?.treats.day
+        if let room { save.unlockedToys = room.unlockedKinds.map(\.rawValue) }
         save.cats = records
         if let first = records.first {              // 外层这几项留着，万一换回旧版本还能读
             save.name = first.name
@@ -358,6 +385,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .feeders: return room.bowl.frame.union(room.fountain.frame)
         case .treats: return room.treats.frame
         case .cabinet: return room.cabinet.frame
+        case .menuBar: return statusBar.iconFrame
         }
     }
 
@@ -442,7 +470,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         hydration: cat.needs.hydration,
                         foodLevel: room?.bowl.level ?? 0,
                         waterLevel: room?.fountain.level ?? 0,
-                        sizePercent: CatCanvas.sizePercent)
+                        sizePercent: CatCanvas.sizePercent,
+                        fish: save.fish ?? 0,
+                        nextToyPrice: room?.nextToyPrice,
+                        traitLine: traitLine(for: r),
+                        diaryLines: diaryLines(),
+                        departedLine: departedLine())
     }
 
     // MARK: - 系统事件

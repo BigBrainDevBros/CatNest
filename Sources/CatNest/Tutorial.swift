@@ -2,7 +2,7 @@ import AppKit
 
 /// 新手教程的一步：标题、说明，还有气泡要指着谁
 struct TutorialStep {
-    enum Target { case cat, feeders, treats, cabinet }
+    enum Target { case cat, feeders, treats, cabinet, menuBar }
     var target: Target
     var title: String
     var body: String
@@ -32,14 +32,24 @@ struct TutorialStep {
                                        "這個架子上每天有三根貓條。點一下架子讓它掉到地上，或者按住拖到貓身上。吃完牠會特別特別開心。")),
             TutorialStep(target: .cabinet,
                          title: L10n.tr("Toy cabinet", "玩具柜", "玩具櫃"),
-                         body: L10n.tr("Click the cabinet to open it and drag toys out. Drop a toy on the cat and it starts playing right away. There are ten toys, each played differently.",
-                                       "点一下柜子打开，把玩具拖出来。把玩具扔到猫身上，它马上就开始玩。一共十个玩具，玩法都不一样。",
-                                       "點一下櫃子打開，把玩具拖出來。把玩具丟到貓身上，牠馬上就開始玩。一共十個玩具，玩法都不一樣。")),
+                         body: L10n.tr("Click to open it and drag toys out; drop one on the cat to play right away. Faded toys are locked: click one to unlock it with fish treats.",
+                                       "点一下打开，把玩具拖出来；扔到猫身上它马上开始玩。颜色很淡的玩具还没解锁，点一下就能用小鱼干换。",
+                                       "點一下打開，把玩具拖出來；丟到貓身上牠馬上開始玩。顏色很淡的玩具還沒解鎖，點一下就能用小魚乾換。")),
+            TutorialStep(target: .menuBar,
+                         title: L10n.tr("Fish and diary", "小鱼干和猫日记", "小魚乾和貓日記"),
+                         body: L10n.tr("Keeping it company, petting, playing and treats all earn fish treats. The paw in the menu bar shows how many you have, and the Cat Diary there records what your cat has been up to.",
+                                       "陪着它、摸它、陪它玩、喂猫条，都会攒下小鱼干。菜单栏的猫爪图标里能看到有多少条；那里还有一本猫日记，记着它今天都干了什么。",
+                                       "陪著牠、摸牠、陪牠玩、餵貓條，都會攢下小魚乾。選單列的貓爪圖示裡能看到有多少條；那裡還有一本貓日記，記著牠今天都幹了什麼。")),
             TutorialStep(target: .cat,
-                         title: L10n.tr("One more thing", "最后", "最後"),
-                         body: L10n.tr("Right-click the cat for its card: stats, adopting a second cat, renaming, size. The paw in the menu bar has the rest. The longer you keep it company, the bigger it grows and the closer you get.",
-                                       "在猫身上右键，可以看状态、领养第二只、改名、调大小。菜单栏的猫爪图标里还有别的功能。陪得越久，它长得越大，也越亲你。",
-                                       "在貓身上按右鍵，可以看狀態、領養第二隻、改名、調大小。選單列的貓爪圖示裡還有別的功能。陪得越久，牠長得越大，也越親你。")),
+                         title: L10n.tr("Every cat is different", "每只猫都不一样", "每隻貓都不一樣"),
+                         body: L10n.tr("Right-click the cat for its card: its two personality traits, stats, adopting a second cat, renaming, size. Each cat also has a favourite toy for you to discover.",
+                                       "在猫身上右键打开它的卡片：两个性格、各种状态，还能领养第二只、改名、调大小。每只猫还有一个最爱的玩具，等你自己发现。",
+                                       "在貓身上按右鍵打開牠的卡片：兩個性格、各種狀態，還能領養第二隻、改名、調大小。每隻貓還有一個最愛的玩具，等你自己發現。")),
+            TutorialStep(target: .cat,
+                         title: L10n.tr("Growing up", "长大以后", "長大以後"),
+                         body: L10n.tr("The longer you keep it company, the bigger it grows and the closer you get. A male and a female adult can have kittens. One day, a grown cat that has raised kittens may set off for Planet Meow, and its kittens stay with you.",
+                                       "陪得越久，它长得越大，也越亲你。一公一母两只成年猫会生小猫。长大了、有了孩子的猫，有一天可能会出发去喵星，它的孩子会留下来陪你。",
+                                       "陪得越久，牠長得越大，也越親你。一公一母兩隻成年貓會生小貓。長大了、有了孩子的貓，有一天可能會出發去喵星，牠的孩子會留下來陪你。")),
         ]
     }
 }
@@ -71,18 +81,39 @@ final class TutorialController: NSObject {
     }
 
     var isVisible: Bool { panel.isVisible }
+    private var isNote = false
+
+    /// 弹一张只有一页的小纸条（小鱼干不够、有猫去了喵星……），用的是和教程一样的气泡
+    func showNote(title: String, body: String, target: TutorialStep.Target, button: String) {
+        guard !panel.isVisible || isNote else { return }      // 教程正开着就不打扰
+        isNote = true
+        steps = [TutorialStep(target: target, title: title, body: body)]
+        index = 0
+        view.lastButtonTitle = button
+        view.step = steps[0]
+        view.index = 0
+        view.count = 1
+        place()
+        startFollowing()
+        panel.alphaValue = 1
+        panel.orderFrontRegardless()
+    }
+
+    private func startFollowing() {
+        guard timer == nil else { return }
+        let t = Timer(timeInterval: 0.25, target: self, selector: #selector(follow), userInfo: nil, repeats: true)
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
 
     func start(catName: String) {
         steps = TutorialStep.all(catName: catName)
         index = 0
+        isNote = false
+        view.lastButtonTitle = nil
         Log.debug("新手教程开始")
         showStep()
-        if timer == nil {
-            // 猫会走动，气泡每 0.25 秒跟一下
-            let t = Timer(timeInterval: 0.25, target: self, selector: #selector(follow), userInfo: nil, repeats: true)
-            RunLoop.main.add(t, forMode: .common)
-            timer = t
-        }
+        startFollowing()                    // 猫会走动，气泡每 0.25 秒跟一下
         panel.alphaValue = 0
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { ctx in
@@ -115,6 +146,10 @@ final class TutorialController: NSObject {
         timer?.invalidate()
         timer = nil
         panel.orderOut(nil)
+        if isNote {                         // 只是一张纸条：关掉就行，不算"看完教程"
+            isNote = false
+            return
+        }
         onFinish?()
     }
 
@@ -170,6 +205,8 @@ final class TutorialView: NSView {
     var arrowX: CGFloat? { didSet { if arrowX != oldValue { needsDisplay = true } } }
     /// true = 尖角在卡片下面（气泡在目标上方）
     var arrowBelowCard = true { didSet { if arrowBelowCard != oldValue { needsDisplay = true } } }
+    /// 最后一页的按钮上写什么；nil = "开始玩吧！"
+    var lastButtonTitle: String?
     var onNext: (() -> Void)?
     var onSkip: (() -> Void)?
 
@@ -213,7 +250,7 @@ final class TutorialView: NSView {
 
     private func title(for button: Button) -> String {
         switch button {
-        case .next: return isLast ? L10n.tr("Let's play!", "开始玩吧！", "開始玩吧！") : L10n.tr("Next ▸", "下一步 ▸", "下一步 ▸")
+        case .next: return isLast ? (lastButtonTitle ?? L10n.tr("Let's play!", "开始玩吧！", "開始玩吧！")) : L10n.tr("Next ▸", "下一步 ▸", "下一步 ▸")
         case .skip: return L10n.tr("Skip", "跳过", "跳過")
         }
     }
@@ -244,8 +281,8 @@ final class TutorialView: NSView {
         NSAttributedString(string: step.title, attributes: [.font: InfoPanelView.font(17, .bold), .foregroundColor: C.text])
             .draw(at: NSPoint(x: c.minX + pad, y: c.minY + pad - 2))
 
-        // 进度小圆点：走到第几步，第几个就是橙色
-        for i in 0..<count {
+        // 进度小圆点：走到第几步，第几个就是橙色（只有一页的纸条不画）
+        for i in 0..<(count > 1 ? count : 0) {
             let d = NSRect(x: c.maxX - pad - CGFloat(count - i) * 12 + 6, y: c.minY + pad + 5, width: 6, height: 6)
             d.paint(i == index ? C.accent : C.dot)
         }
@@ -258,7 +295,7 @@ final class TutorialView: NSView {
         body.draw(with: NSRect(x: c.minX + pad, y: c.minY + pad + 26, width: c.width - pad * 2, height: 104),
                   options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
-        drawButton(.skip)
+        if count > 1 { drawButton(.skip) }
         drawButton(.next)
     }
 
@@ -292,7 +329,7 @@ final class TutorialView: NSView {
 
     private func button(at p: NSPoint) -> Button? {
         if rect(for: .next).contains(p) { return .next }
-        if rect(for: .skip).insetBy(dx: -6, dy: 0).contains(p) { return .skip }
+        if count > 1, rect(for: .skip).insetBy(dx: -6, dy: 0).contains(p) { return .skip }
         return nil
     }
 

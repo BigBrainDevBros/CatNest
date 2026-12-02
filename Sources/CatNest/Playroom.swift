@@ -14,6 +14,9 @@ final class Playroom {
     private(set) var bowl: Station!             // 喂食碗
     private(set) var fountain: Station!         // 自动饮水机
     private(set) var treats: TreatShelf!        // 猫条架子
+    var departure: Departure?                   // 正在播放的"去喵星"动画
+    /// 你点了一个没解锁的玩具：AppDelegate 看小鱼干够不够，够就扣掉并返回 true
+    var onUnlockRequest: (@MainActor (Toy) -> Bool)?
     private var lastRightX: CGFloat?
     var hidden = false
     private var lastAnchorX: CGFloat?
@@ -21,7 +24,9 @@ final class Playroom {
     private var ready = false
 
     /// states 是存档里的玩具记录；nil 表示第一次运行
-    init(states: [ToyState]?, food: Double, water: Double, treats savedTreats: Int? = nil, treatDay: String? = nil) {
+    /// unlocked = 已经解锁的玩具；nil 表示老存档（全部解锁）。全新的存档只解锁随机三个
+    init(states: [ToyState]?, food: Double, water: Double, treats savedTreats: Int? = nil, treatDay: String? = nil,
+         unlocked: Set<ToyKind>? = nil) {
         cabinet = Cabinet(room: self)
         bowl = Station(kind: .food, room: self, level: food)
         fountain = Station(kind: .water, room: self, level: water)
@@ -46,10 +51,17 @@ final class Playroom {
             used.insert(s)
         }
         if saved.isEmpty {
-            // 第一次：随机拿两个玩具放在地上，其他都在柜子里
-            for toy in toys.shuffled().prefix(2) {
+            // 第一次：随机解锁三个玩具，其中两个放在地上；其他的要用小鱼干解锁
+            let starters = Array(toys.shuffled().prefix(3))
+            for toy in toys { toy.locked = !starters.contains { $0 === toy } }
+            for toy in starters.prefix(2) {
                 toy.inCabinet = false
                 toy.needsPlacement = true
+            }
+        } else if let unlocked {
+            for toy in toys where !unlocked.contains(toy.kind) {
+                toy.locked = true
+                toy.inCabinet = true
             }
         }
     }
@@ -57,6 +69,20 @@ final class Playroom {
     // MARK: - 查询
 
     var floorToys: [Toy] { toys.filter(\.isOnFloor) }
+    var unlockedKinds: [ToyKind] { toys.filter { !$0.locked }.map(\.kind) }
+    /// 下一个玩具要多少小鱼干：越往后越贵。全解锁了就是 nil
+    var nextToyPrice: Int? {
+        let n = unlockedKinds.count
+        return n >= toys.count ? nil : 20 + 10 * max(0, n - 3)
+    }
+
+    /// 点了置物架上一个没解锁的玩具
+    func tryUnlock(_ toy: Toy) {
+        guard toy.locked, onUnlockRequest?(toy) == true else { return }
+        toy.locked = false
+        cabinet.refresh()
+        requestFrame()
+    }
 
     /// 柜子顶面（猫可以站的平台）
     var cabinetPlatform: (minX: CGFloat, maxX: CGFloat, y: CGFloat)? {
@@ -68,6 +94,7 @@ final class Playroom {
     /// 需要的帧率：有东西在快速移动就 60，只有特效在飘就 30，柜子开着 20（让鼠标反应快一点），否则不需要
     var wantsFPS: Double {
         if hidden { return 0 }
+        if departure != nil { return 60 }
         if cabinet.isMoving || bowl.isMoving || fountain.isMoving || treats.isMoving || toys.contains(where: \.isMovingFast) { return 60 }
         if toys.contains(where: \.isAnimating) || bowl.isAnimating || fountain.isAnimating { return 30 }
         return (cabinet.isOpen || treats.wantsIdleFrames) ? 20 : 0
@@ -117,6 +144,7 @@ final class Playroom {
             }
             toy.step(now: now, dt: dt, ground: ground)
         }
+        departure?.step(now: now, dt: dt)
         ready = true
     }
 
@@ -126,6 +154,7 @@ final class Playroom {
         bowl.render(now: now, hidden: hidden)
         fountain.render(now: now, hidden: hidden)
         treats.render(now: now, hidden: hidden)
+        departure?.render(hidden: hidden)
         for toy in toys { toy.render(now: now, hidden: hidden) }
     }
 
@@ -252,13 +281,13 @@ final class Playroom {
             await wait(1)
 
             // 1. 拿一个出来扔到地上
-            if let toy = toys.first(where: \.inCabinet) {
+            if let toy = toys.first(where: { $0.inCabinet && !$0.locked }) {
                 await drag(toy, from: cabinet.slotCenter(toy.slot!), to: CGPoint(x: cabinet.rightEdge + 260, y: ground.y + 150))
                 await wait(1.2)
                 Log.debug("[演示] 拖出\(toy.kind.displayName)：在柜子里=\(toy.inCabinet)，落地 y=\(Int(toy.pos.y))（地面 \(Int(ground.y))）")
             }
             // 2. 拖到另一个有玩具的格子上：两个互换
-            let stored = toys.filter(\.inCabinet)
+            let stored = toys.filter { $0.inCabinet && !$0.locked }
             if stored.count >= 2 {
                 let a = stored[0], b = stored[stored.count - 1]
                 let (sa, sb) = (a.slot!, b.slot!)
@@ -266,7 +295,7 @@ final class Playroom {
                 Log.debug("[演示] 把\(a.kind.displayName)(第\(sa)格)拖到\(b.kind.displayName)(第\(sb)格)上 → \(a.kind.displayName)在第\(a.slot!)格，\(b.kind.displayName)在第\(b.slot!)格")
             }
             // 3. 拖到空格子
-            if let empty = (0..<10).first(where: { storedToy(inSlot: $0) == nil }), let c = toys.first(where: \.inCabinet) {
+            if let empty = (0..<10).first(where: { storedToy(inSlot: $0) == nil }), let c = toys.first(where: { $0.inCabinet && !$0.locked }) {
                 let from = c.slot!
                 await drag(c, from: cabinet.slotCenter(from), to: cabinet.slotCenter(empty))
                 Log.debug("[演示] 把\(c.kind.displayName)从第\(from)格挪到空着的第\(empty)格 → 现在在第\(c.slot!)格")

@@ -111,7 +111,8 @@ enum DevTools {
                              coatSummary: "奶油色 · 大面积白斑", companionText: "7 小时 14 分钟",
                              growthProgress: 0.72, feedCount: 5, cabinetOpen: false,
                              fullness: 0.62, energy: 0.85, mood: 0.7, bondLevel: 2,
-                             bondLine: "下一级：\(Needs.unlocks[2])", sexSymbol: "♀", canAdopt: true, canRename: true, hydration: 0.4, foodLevel: 0.75, waterLevel: 0.5, sizePercent: 100)
+                             bondLine: "下一级：\(Needs.unlocks[2])", sexSymbol: "♀", canAdopt: true, canRename: true, hydration: 0.4, foodLevel: 0.75, waterLevel: 0.5, sizePercent: 100,
+                             fish: 23, nextToyPrice: 20, traitLine: "性格：贪吃、粘人 · 最爱：？？？")
         let coat = Coat(base: .cream, tabby: false, whiteSpotting: 0.7)
         let grid = CatArtist(coat: coat, dims: LifeStage.kitten.dims).draw(SpriteKey(pose: .sit))
         view.portrait = grid.makeCroppedImage(palette: Palette(coat: coat))?.image

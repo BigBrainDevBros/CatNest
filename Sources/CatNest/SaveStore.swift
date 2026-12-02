@@ -19,6 +19,10 @@ struct CatRecord: Codable {
     var inCage = false              // （以前有猫笼时用的，现在不用了，留着是为了老存档能读）
     var breedReadyAt = 0.0          // 陪伴时钟走到这个读数之后才能再生小猫
     var parents: [String]?          // 爸爸妈妈的名字（领养来的没有）
+    var traits: [Trait]?            // 两个性格（老存档没有，第一次读到时随机补上）
+    var favToy: String?             // 最爱的玩具（ToyKind 的名字）
+    var favPlays: Int?              // 玩过几次最爱的玩具；满 3 次你就"发现"了
+    var kids: Int?                  // 生过几个孩子（有孩子的成年猫才可能去喵星）
     var renamed: Bool?              // 改过名了（每只猫成年前只能改一次）。用可选值，老存档没有这一项也能读
 }
 
@@ -40,11 +44,18 @@ struct SaveData: Codable {
     var water: Double?              // 饮水机里还剩多少（0...1）
     var treats: Int?                // 今天还剩几根猫条
     var treatDay: String?           // 上次补猫条是哪一天（"2026-12-01"）
+    var fish: Int?                  // 小鱼干
+    var fishClock: Double?          // 上次按陪伴时长发小鱼干时，陪伴时钟的读数
+    var unlockedToys: [String]?     // 已经解锁的玩具（老存档没有这一项 = 全部解锁）
+    var diary: [DiaryEntry]?        // 猫日记（只留最近 80 条）
+    var departed: [DepartedCat]?    // 去了喵星的猫
+    var departCheckAt: Double?      // 陪伴时钟走到这个读数时，再掷一次"去不去喵星"的骰子
     var tutorialDone: Bool?         // 新手教程看过了没有。老存档没有这一项（nil），当作看过
     var language: String?           // 手动语言设置（"auto" / "en" / "zh-Hans" / "zh-Hant"）
 
     enum CodingKeys: String, CodingKey {
         case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language, tutorialDone
+        case fish, fishClock, unlockedToys, diary, departed, departCheckAt
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -81,7 +92,7 @@ struct SaveData: Codable {
     /// 第一次打开：领养一只随机的新猫
     static func newCat() -> SaveData {
         SaveData(version: 1, name: localizedNames.randomElement() ?? "Mochi", coat: .random(),
-                 companionSeconds: 0, adoptedAt: Date(), feedCount: 0, lastFedAt: nil, userHidden: false, toys: nil, needs: nil, cats: nil, scale: nil, bowlFood: nil, water: nil, treats: nil, treatDay: nil, tutorialDone: false, language: nil)
+                 companionSeconds: 0, adoptedAt: Date(), feedCount: 0, lastFedAt: nil, userHidden: false, toys: nil, needs: nil, cats: nil, scale: nil, bowlFood: nil, water: nil, treats: nil, treatDay: nil, fish: 0, tutorialDone: false, language: nil)
     }
 }
 
@@ -108,6 +119,12 @@ extension SaveData {
         treatDay = try c.decodeIfPresent(String.self, forKey: .treatDay)
         language = try c.decodeIfPresent(String.self, forKey: .language)
         tutorialDone = try c.decodeIfPresent(Bool.self, forKey: .tutorialDone)
+        fish = try c.decodeIfPresent(Int.self, forKey: .fish)
+        fishClock = try c.decodeIfPresent(Double.self, forKey: .fishClock)
+        unlockedToys = try c.decodeIfPresent([String].self, forKey: .unlockedToys)
+        diary = try c.decodeIfPresent([DiaryEntry].self, forKey: .diary)
+        departed = try c.decodeIfPresent([DepartedCat].self, forKey: .departed)
+        departCheckAt = try c.decodeIfPresent(Double.self, forKey: .departCheckAt)
     }
 }
 

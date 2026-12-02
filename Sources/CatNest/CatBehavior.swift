@@ -14,6 +14,7 @@ enum Activity: Equatable {
     case playing        // 在玩玩具（具体步骤见 CatPlay.swift）
     case rolling        // 翻肚皮让你揉（滚轮）
     case treating       // 在舔猫条
+    case leaving        // 要去喵星了（动画见 Departure.swift）
     case acting(Act)    // 在做一个小动作（伸懒腰、打哈欠……见 CatActs.swift）
 }
 
@@ -75,16 +76,16 @@ extension CatController {
         switch surface {
         case .ground:
             // 困了更想睡，精神好就不太睡
-            let sleepWeight = stage.sleepiness * (needs.isSleepy ? 4 : (needs.energy > 0.7 ? 0.4 : 1))
-            options = [(30, .walk), (18, .sit), (12, .lick), (8, .loaf), (sleepWeight, .sleep)]
+            let sleepWeight = stage.sleepiness * (needs.isSleepy ? 4 : (needs.energy > 0.7 ? 0.4 : 1)) * (traits.contains(.sleepy) ? 2 : 1)
+            options = [(traits.contains(.lively) ? 42 : 30, .walk), (18, .sit), (12, .lick), (8, .loaf), (sleepWeight, .sleep)]
             if now >= nextJumpAllowed || debugFast, let plan = planJumpToFrontWindow() {
-                options.append((debugFast ? 200 : 18, .jumpUp(plan)))
+                options.append((debugFast ? 200 : (traits.contains(.timid) ? 7 : 18), .jumpUp(plan)))
             }
             if let room {
                 // 心情越好越爱玩；困的时候不太想玩
-                let playWeight = (0.5 + needs.mood) * (needs.isSleepy ? 0.2 : 1)
+                let playWeight = (0.5 + needs.mood) * (needs.isSleepy ? 0.2 : 1) * (traits.contains(.playful) ? 1.8 : 1)
                 for toy in room.floorToys where toy.availableForCat && (toy.claimedBy == nil || toy.claimedBy === self) {
-                    options.append((toy.kind.interest * 1.2 * playWeight, .play(toy)))
+                    options.append((toy.kind.interest * 1.2 * playWeight * (toy.kind == favToy ? 2.5 : 1), .play(toy)))   // 最爱的玩具更常玩
                 }
                 if room.cabinetPlatform != nil && !room.isCabinetOpen {
                     options.append((7, .climbCabinet))
@@ -93,17 +94,18 @@ extension CatController {
                     options.append((4, .gift(toy)))
                 }
             }
-            if let friend = nearestFriend() { options.append((debugFast ? 80 : 9, .visitCat(friend))) }
+            if let friend = nearestFriend() { options.append((debugFast ? 80 : (traits.contains(.clingy) ? 18 : 9), .visitCat(friend))) }
             // 饿了 / 渴了：碗里有就自己去，越饿越优先；碗空了就坐着看你
             if let room {
-                if wants(room.bowl) { options.append((needs.isHungry ? 70 : 8, .use(room.bowl))) }
+                if wants(room.bowl) { options.append((needs.isHungry ? 70 : (traits.contains(.glutton) ? 24 : 8), .use(room.bowl))) }
                 if wants(room.fountain) { options.append((needs.isThirsty ? 70 : 8, .use(room.fountain))) }
                 if needs.isHungry && room.bowl.isEmpty { options.append((25, .beg)) }
                 if needs.isThirsty && room.fountain.isEmpty { options.append((25, .begWater)) }
             }
             if needs.isGloomy { options.append((20, .sulk)) }
-            if needs.isHyper { options.append((8, .zoomies)) }
-            if needs.level >= 2, cursorTargetX() != nil { options.append((8, .visitCursor)) }
+            let lively = traits.contains(.lively), clingy = traits.contains(.clingy)
+            if needs.isHyper || (lively && needs.energy > 0.55) { options.append((lively ? 16 : 8, .zoomies)) }
+            if needs.level >= 2 || clingy, cursorTargetX() != nil { options.append((clingy ? 18 : 8, .visitCursor)) }
             for (w, act) in idleActs(onGround: true) { options.append((w, .act(act))) }
         case .window:
             options = [(20, .sit), (30, .loaf), (12, .lick), (stage.sleepiness * 2, .sleep), (16, .jumpDown)]
@@ -371,6 +373,7 @@ extension CatController {
     // MARK: - 落地、吃饭、被摸
 
     func didLand(_ now: CFTimeInterval) {
+        defer { wasDragged = false }
         vel = .zero
         ignoreWindowID = nil
         if dizzy {                              // 被甩晕了：坐着冒星星
@@ -391,7 +394,10 @@ extension CatController {
             return
         }
         switch surface {
+        case .ground where wasDragged && traits.contains(.timid):
+            hideAfterScare(now)                                         // 胆小：被放下之后躲起来
         case .window where needs.level >= 5 && Bool.random():
+            onEvent?(.sleptOnWindow)
             setActivity(.sleeping, now, duration: .random(in: 30...80)) // 亲密度 5 级：在你用的窗口上睡觉
         case .window, .cabinet:
             setActivity(.loafing, now, duration: .random(in: 6...14))   // 跳上窗口 / 柜子：趴着
@@ -424,6 +430,7 @@ extension CatController {
         zoomiesLeft = 0
         pendingVisit = false
         actQueue.removeAll()
+        wasDragged = true
         cleanupPlay()                           // 叼着的玩具掉下来，从箱子里被拎出来
         pendingClimb = false
         pendingLaunch = nil

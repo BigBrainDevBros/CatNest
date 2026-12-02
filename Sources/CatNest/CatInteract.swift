@@ -150,6 +150,7 @@ extension CatController {
             return
         }
         Log.debug("\(name) 和 \(friend.name) 蹭蹭")
+        onEvent?(.nuzzled(friend.name))
         for (cat, other) in [(self, friend), (friend, self)] {
             cat.zoomiesLeft = 0
             cat.pendingVisit = false

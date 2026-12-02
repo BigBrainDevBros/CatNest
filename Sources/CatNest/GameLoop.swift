@@ -40,6 +40,12 @@ final class GameLoop: NSObject {
         }
     }
 
+    /// 一只猫去喵星了：从循环里拿掉
+    func remove(_ cat: CatController) {
+        cats.removeAll { $0 === cat }
+        requestFrame()
+    }
+
     func start() {
         started = true
         lastTick = CACurrentMediaTime()

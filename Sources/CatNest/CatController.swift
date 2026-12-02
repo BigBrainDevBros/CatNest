@@ -65,6 +65,12 @@ final class CatController: NSObject, PixelMouseHandler {
     weak var pendingTreat: TreatStick?  // 正跑过去要吃的猫条
     var actQueue: [Act] = []            // 排着队要做的小动作（吃完猫条的庆祝、睡醒后的哈欠）
     var nextActFxAt: CFTimeInterval = 0 // 下一次冒爱心 / 音符的时间
+    var onEvent: (@MainActor (CatEvent) -> Void)?   // 发生了值得记一笔的事（记日记、发小鱼干）
+    var traits: Set<Trait> = []         // 性格（见 Journal.swift）
+    var favToy: ToyKind?                // 最爱的玩具
+    var wasDragged = false              // 刚被你拎过（胆小的猫落地后会躲起来）
+    private(set) var retired = false    // 已经去喵星了（窗口收起来了，等着被移出循环）
+    var leavingRising = false           // 去喵星：正被光柱吸上去
     var onAte: (@MainActor () -> Void)? // 吃了一顿（AppDelegate 用来记"喂过几次"）
     var nextJumpAllowed: CFTimeInterval = 0
     var ignoreWindowID: CGWindowID?     // 从这个窗口跳下/掉下时，别又落回它身上
@@ -181,8 +187,8 @@ final class CatController: NSObject, PixelMouseHandler {
             debugPlay(kind, now)
         }
         switch activity {
-        case .dragged:
-            break                                   // 位置由鼠标事件直接更新
+        case .dragged, .leaving:
+            break                                   // 位置由鼠标事件（或去喵星的动画）直接更新
         case .airborne:
             integrate(dt: dt, now: now)
             if play != nil { playAirTick(now) }     // 跳起来扑泡泡 / 够羽毛
@@ -214,7 +220,7 @@ final class CatController: NSObject, PixelMouseHandler {
     func desiredFPS(_ now: CFTimeInterval) -> Double {
         var fps: Double
         switch activity {
-        case .dragged, .airborne, .walking, .crouching: fps = 60
+        case .dragged, .airborne, .walking, .crouching, .leaving: fps = 60
         case .playing:
             switch play?.phase {
             case .inBox: fps = 10
@@ -272,6 +278,9 @@ final class CatController: NSObject, PixelMouseHandler {
             playSpriteKey(&key, now)
         case .rolling:
             key.pose = .roll; key.frame = Int(t * 5) % 2; key.eyesClosed = true
+        case .leaving:
+            if leavingRising { key.pose = .dangle; key.frame = Int(now * 3) % 2; key.eyesClosed = true }
+            else { key.pose = .sit; key.frame = tailSway; key.eyesClosed = true }
         case .treating:
             key.pose = .treat; key.frame = Int(t * 5) % 2; key.eyesClosed = true
         case .acting(let act):
@@ -281,7 +290,7 @@ final class CatController: NSObject, PixelMouseHandler {
     }
 
     func render(now: CFTimeInterval) {
-        guard isShowing else {                  // 隐藏了
+        guard isShowing, !retired else {        // 隐藏了 / 已经走了
             if panel.isVisible { panel.orderOut(nil) }
             return
         }
@@ -395,6 +404,7 @@ final class CatController: NSObject, PixelMouseHandler {
     // MARK: - 鼠标：拎起来 / 单击 / 按住顺毛 / 滚轮揉肚皮
 
     func pixelMouseDown(_ view: PixelView, at p: CGPoint) {
+        guard activity != .leaving else { return }      // 正要去喵星：不能再拎了
         let now = CACurrentMediaTime()
         isPressing = true
         pressPoint = p
@@ -452,6 +462,13 @@ final class CatController: NSObject, PixelMouseHandler {
         let f = panel.frame
         return CGRect(x: f.minX + CGFloat(box.minX) * ps, y: f.minY + (CGFloat(box.minY) + hitOffsetY) * ps,
                       width: CGFloat(box.width) * ps, height: CGFloat(box.height) * ps)
+    }
+
+    /// 去喵星了：把窗口收起来
+    func retire() {
+        retired = true
+        particles.removeAll()
+        panel.orderOut(nil)
     }
 
     /// 面板上的头像：坐着的样子（跟着毛色和成长阶段变）

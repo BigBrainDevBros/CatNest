@@ -142,10 +142,11 @@ extension CatController {
     func finishPlay(_ now: CFTimeInterval, happy: Bool, _ reason: String = "") {
         if let s = play { Log.debug("  不玩\(s.toy.kind.displayName)了 \(reason)") }
         let boxX = inBox?.pos.x
+        let kind = play?.toy.kind
         cleanupPlay()
         if happy {
             spawnHearts(2)
-            playedHappily()
+            playedHappily(kind)
         }
         if activity == .airborne { return }
         if let bx = boxX {
@@ -230,7 +231,7 @@ extension CatController {
                 toy.claimedBy = nil
                 play = nil                       // 猫薄荷劲儿过了，懒洋洋地趴一会儿
                 spawnHearts(2)
-                playedHappily()
+                playedHappily(toy.kind)
                 setActivity(.loafing, now, duration: .random(in: 6...10))
             }
         case .carry:

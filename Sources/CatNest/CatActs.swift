@@ -62,12 +62,13 @@ extension CatController {
 
     /// 没事做的时候可以挑的小动作，带权重。onGround = 在地上（有些动作在窗口顶上不合适）
     func idleActs(onGround: Bool) -> [(Double, Act)] {
-        var list: [(Double, Act)] = [(5, .stretch), (needs.isSleepy ? 12 : 5, .yawn), (6, .earScratch)]
+        let lively: Double = traits.contains(.lively) ? 2 : 1
+        var list: [(Double, Act)] = [(5, .stretch), ((needs.isSleepy ? 12 : 5) * (traits.contains(.sleepy) ? 2 : 1), .yawn), (6, .earScratch)]
         if needs.mood > 0.55 { list.append((4, .knead)) }
         if needs.mood > 0.7 { list.append((3, .purr)) }
         if onGround {
-            if !needs.isSleepy { list += [(4, .spin), (5, .wiggle)] }
-            if needs.mood > 0.65 && !needs.isSleepy { list.append((3, .hop)) }
+            if !needs.isSleepy { list += [(4 * lively, .spin), (5 * lively, .wiggle)] }
+            if needs.mood > 0.65 && !needs.isSleepy { list.append((3 * lively, .hop)) }
         }
         return list
     }
@@ -144,6 +145,58 @@ extension CatController {
         }
     }
 
+    // MARK: - 性格和跟你的电脑互动
+
+    /// 现在是不是闲着（可以被叫去做点别的）
+    var isIdle: Bool {
+        guard isShowing, pendingTreat == nil, pendingStation == nil, actQueue.isEmpty else { return false }
+        switch activity {
+        case .sitting, .licking, .loafing: return true
+        default: return false
+        }
+    }
+
+    /// 胆小的猫被放下之后：地上有纸箱就钻进去，没有就跑到离鼠标远的那一头
+    func hideAfterScare(_ now: CFTimeInterval) {
+        Log.debug("\(name) 胆小，躲起来")
+        onEvent?(.hid)
+        think(.drop, for: 2.5, now, every: 0.5)
+        if let box = room?.floorToys.first(where: { $0.kind == .box && $0.availableForCat && $0.claimedBy == nil }) {
+            startPlay(with: box, now)
+            return
+        }
+        let range = currentTerrain.walkRange(halfWidth: halfWidth)
+        let away: CGFloat = NSEvent.mouseLocation.x > pos.x ? -1 : 1
+        zoomiesLeft = 1
+        walk(to: clamp(pos.x + away * 380, range.lowerBound, range.upperBound), now)
+    }
+
+    /// 你在飞快地打字：它在旁边跟着"踩键盘"
+    func typeAlong(_ now: CFTimeInterval) {
+        Log.debug("\(name) 陪你打字")
+        if let x = cursorTargetX() { facingLeft = x < pos.x }
+        onEvent?(.typedAlong)
+        actQueue = [.purr]
+        startAct(.knead, now)
+        requestFrame()
+    }
+
+    /// 你发呆好一会儿了：走到鼠标旁边趴下陪着
+    func keepCompany(_ now: CFTimeInterval) {
+        guard case .ground = surface, cursorTargetX() != nil else { return }
+        onEvent?(.keptCompany)
+        actQueue = [.purr]
+        visitCursor(now)
+        requestFrame()
+    }
+
+    /// 整点了：伸个懒腰、打个哈欠（也提醒你起来动一动）
+    func hourlyStretch(_ now: CFTimeInterval) {
+        actQueue = [.yawn]
+        startAct(.stretch, now)
+        requestFrame()
+    }
+
     // MARK: - 猫条
 
     /// 现在能不能直接喂（猫条被扔到它身上）
@@ -164,7 +217,7 @@ extension CatController {
     }
 
     /// 放下手头所有的打算
-    private func dropPlans() {
+    func dropPlans() {
         zoomiesLeft = 0
         pendingVisit = false
         pendingFriend = nil
@@ -219,6 +272,7 @@ extension CatController {
         gainBond(3)
         spawnHearts(8)
         happyUntil = now + 2
+        onEvent?(.ateTreat)
         Log.debug("\(name) 吃完猫条，超级满足（饱食 \(Int(needs.fullness * 100))%）")
         if case .ground = surface {
             let middle: [Act] = [.spin, .knead, .wiggle, .beg].shuffled()

@@ -18,6 +18,7 @@ final class Toy: PixelMouseHandler {
     // MARK: - 状态
 
     var inCabinet: Bool
+    var locked = false                  // 还没用小鱼干解锁：只能待在柜子里，看得见拿不出来
     var slot: Int?                      // 在置物架的第几格（拿出来后也记着，放回去时优先回原位）
     var needsPlacement = false          // 还没决定放在地上哪里
     var pos = CGPoint.zero              // 底边中点，屏幕坐标

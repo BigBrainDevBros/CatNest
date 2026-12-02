@@ -140,7 +140,7 @@ final class InfoPanelController: NSObject {
 final class InfoPanelView: NSView {
     enum Button: CaseIterable { case feed, water, cabinet, adopt, hide, quit, rename, scaleDown, scaleUp, close }
 
-    static let size = NSSize(width: 288, height: 441)
+    static let size = NSSize(width: 288, height: 461)
     var info: MenuInfo? { didSet { needsDisplay = true } }
     var portrait: CGImage? { didSet { needsDisplay = true } }
     var onButton: ((Button) -> Void)?
@@ -180,7 +180,7 @@ final class InfoPanelView: NSView {
 
     private func rect(for button: Button) -> NSRect {
         let w = buttonWidth, h: CGFloat = 34
-        let top: CGFloat = 271
+        let top: CGFloat = 291
         switch button {
         case .feed: return NSRect(x: pad, y: top, width: w, height: h)
         case .water: return NSRect(x: pad + w + 8, y: top, width: w, height: h)
@@ -292,8 +292,9 @@ final class InfoPanelView: NSView {
         // 喂食记录
         let row2: CGFloat = 172
         draw(info.fedLine, at: NSPoint(x: pad, y: row2), font: Self.font(13, .medium), color: C.text)
-        drawRight(L10n.tr("Ate \(info.feedCount)x", "共吃过 \(info.feedCount) 顿", "共吃過 \(info.feedCount) 頓"),
-                  rightX: b.width - pad, y: row2, font: Self.font(12, .medium), color: C.sub)
+        // 右边：小鱼干有多少，下一个玩具要多少
+        let fishText = "🐟 \(info.fish)" + (info.nextToyPrice.map { L10n.tr(" · next toy \($0)", " · 下个玩具 \($0)", " · 下個玩具 \($0)") } ?? "")
+        drawRight(fishText, rightX: b.width - pad, y: row2, font: Self.font(12, .bold), color: C.accentDark)
 
         // 四个状态条：饱食、水分、精力、心情
         let stats: [(String, Double, NSColor)] = [
@@ -315,6 +316,7 @@ final class InfoPanelView: NSView {
             if w > 0 { NSRect(x: inner.minX, y: inner.minY, width: w, height: inner.height).paint(stat.2) }
         }
         draw(info.bondLine, at: NSPoint(x: pad, y: 240), font: Self.font(11, .medium), color: C.sub)
+        draw(info.traitLine, at: NSPoint(x: pad, y: 260), font: Self.font(12, .bold), color: C.text)     // 性格和最爱的玩具
 
         // 按钮
         for button in [Button.feed, .water, .cabinet, .adopt, .hide, .quit, .scaleDown, .scaleUp] { drawButton(button) }

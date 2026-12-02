@@ -28,6 +28,11 @@ struct MenuInfo {
     var foodLevel = 0.0             // 碗里还剩多少
     var waterLevel = 0.0            // 饮水机里还剩多少
     var sizePercent = 100
+    var fish = 0                    // 小鱼干
+    var nextToyPrice: Int?          // 下一个玩具要多少小鱼干（全解锁了就是 nil）
+    var traitLine = ""              // "性格：贪吃、粘人 · 最爱：毛线球"
+    var diaryLines: [String] = []   // 猫日记，最新的在前
+    var departedLine: String?       // "在喵星：团子、年糕"
 }
 
 /// 菜单栏上的猫爪图标 + 下拉菜单
@@ -41,6 +46,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let growthItem = NSMenuItem()
     private let fedItem = NSMenuItem()
     private let feedItem = NSMenuItem()
+    private let fishItem = NSMenuItem()
+    private let departedItem = NSMenuItem()
+    private let diaryItem = NSMenuItem()
+    private let diaryMenu = NSMenu()
     private let tutorialItem = NSMenuItem()
     private let toggleItem = NSMenuItem()
     private let languageItem = NSMenuItem()
@@ -69,7 +78,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
 
         menu.autoenablesItems = false
-        for item in [titleItem, coatItem, companionItem, growthItem, fedItem] {
+        for item in [titleItem, coatItem, companionItem, growthItem, fedItem, fishItem, departedItem] {
             item.isEnabled = false                // 只显示信息，不能点
             menu.addItem(item)
         }
@@ -79,6 +88,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         feedItem.image = NSImage(systemSymbolName: "fork.knife", accessibilityDescription: nil)
         feedItem.target = self
         menu.addItem(feedItem)
+
+        diaryItem.submenu = diaryMenu
+        diaryItem.image = NSImage(systemSymbolName: "book", accessibilityDescription: nil)
+        menu.addItem(diaryItem)
 
         toggleItem.action = #selector(toggleClicked)
         toggleItem.target = self
@@ -116,6 +129,18 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         companionItem.title = info.companionLine
         growthItem.title = info.growthLine
         fedItem.title = info.fedLine
+        fishItem.title = L10n.tr("Fish treats: \(info.fish)", "小鱼干：\(info.fish)", "小魚乾：\(info.fish)")
+            + (info.nextToyPrice.map { L10n.tr(" (next toy: \($0))", "（下一个玩具要 \($0)）", "（下一個玩具要 \($0)）") } ?? "")
+        departedItem.title = info.departedLine ?? ""
+        departedItem.isHidden = info.departedLine == nil
+        diaryItem.title = L10n.tr("Cat Diary", "猫日记", "貓日記")
+        diaryMenu.removeAllItems()
+        let lines = info.diaryLines.isEmpty ? [L10n.tr("Nothing yet", "还没有什么事", "還沒有什麼事")] : info.diaryLines
+        for line in lines {
+            let item = NSMenuItem(title: line, action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            diaryMenu.addItem(item)
+        }
         feedItem.title = L10n.tr("Refill Food & Water", "加满猫粮和水", "加滿貓糧和水")
         toggleItem.title = info.isHidden
             ? L10n.tr("Show Cat", "显示猫咪", "顯示貓咪")
@@ -138,6 +163,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             languageMenu.addItem(item)
         }
     }
+
+    /// 菜单栏图标在屏幕上的位置（教程的气泡要指着它）
+    var iconFrame: CGRect? { statusItem.button?.window?.frame }
 
     @objc private func feedClicked() { onFeed?() }
     @objc private func tutorialClicked() { onTutorial?() }
