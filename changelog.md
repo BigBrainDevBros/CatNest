@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes, features, and fixes for this project are documented in this file.
+
+---
+
+## [Unreleased]
+
+### Added
+
+- **First-Run Interactive Tutorial**: Added a pixel bubble tutorial guiding new users through the cat, food bowl, water fountain, treat shelf, and toy cabinet with English, Simplified Chinese, and Traditional Chinese localization (`Sources/CatNest/Tutorial.swift`).
+- **Personalities And Favorite Toys**: Added two inherited or random personality traits per cat and favorite toy discovery after repeated play (`Sources/CatNest/Journal.swift`, `Sources/CatNest/AppGameplay.swift`).
+- **Fish Treats And Toy Unlocks**: Added fish treat rewards earned through companionship, play, milestones, and cat treats to unlock locked toys on the cabinet shelf (`Sources/CatNest/AppGameplay.swift`, `Sources/CatNest/Playroom.swift`).
+- **Menu Bar Cat Diary**: Added a persistent cat diary tracking recent play, treats, social interactions, growth milestones, and departures (`Sources/CatNest/Journal.swift`, `Sources/CatNest/StatusBarController.swift`).
+- **Desktop Reactions And Planet Meow Departure**: Added reactions to fast typing, user idle periods, and hourly stretches, plus an animated UFO departure sequence triggered when the owner is active at the computer (`Sources/CatNest/Departure.swift`, `Sources/CatNest/AppGameplay.swift`).
+- **Repository Documentation And Security Policy**: Added bilingual `readme.md` and `readme.zh-cn.md`, `security.md`, and lowercase `license` aligned with workspace standards.
+
+### Changed
+
+- **Breeding Pacing And Litter Limits**: Adjusted kitten breeding cooldowns and capped each cat at two kittens over its lifetime while updating build packaging metadata to `0.5.2` (`Sources/CatNest/CatInteract.swift`, `scripts/build-app.sh`).
