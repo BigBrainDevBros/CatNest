@@ -269,6 +269,74 @@ enum DevTools {
         print("图标素材已导出到 \(dir)")
     }
 
+    /// 猫爬架搭到第 1~7 块的样子，加上喂食器 1~5 级、水箱 0~3 级
+    @MainActor static func exportTreeSheet(to path: String) {
+        let palette = ToyArtBook().palette
+        let scale = 4
+        let (tw, th) = CatTree.canvas
+        var grids: [PixelGrid] = []
+        for n in 1...CatTree.maxPieces {
+            var g = CatTree.draw(pieces: n, eyes: n == 2 ? 1 : (n == 3 ? 2 : 0), sway: n == 3 ? 1 : 0)
+            if n >= 4 {                                 // 毛球：第 4 张不动，后面的荡起来
+                let b = CatTree.ballGrid(angle: n == 4 ? 0 : 0.5)
+                for y in 0..<b.height {
+                    for x in 0..<b.width where b[x, y] != .clear {
+                        g[CatTree.ballAnchor.x - CatTree.ballBox / 2 + x, CatTree.ballAnchor.y - CatTree.ballBox + 1 + y] = b[x, y]
+                    }
+                }
+            }
+            grids.append(g)
+        }
+        for lv in 1...5 { grids.append(Station.draw(.food, step: lv % 4, upgrade: lv, stockStep: lv * 3)) }
+        for lv in 0...3 { grids.append(Station.draw(.water, step: Station.tankRows(lv) / 2, upgrade: lv)) }
+        let width = grids.reduce(0) { $0 + $1.width + 2 } * scale
+        let ctx = makeContext(width: width, height: th * scale)
+        ctx.interpolationQuality = .none
+        ctx.setFillColor(CGColor(gray: 0.92, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: th * scale))
+        var x = 0
+        for g in grids {
+            let img = g.makeImage(palette: palette)
+            ctx.draw(img, in: CGRect(x: x, y: 0, width: img.width * scale, height: img.height * scale))
+            x += (g.width + 2) * scale
+        }
+        _ = tw
+        writePNG(ctx.makeImage()!, to: URL(fileURLWithPath: path))
+    }
+
+    /// 商店面板的样子（假数据）
+    @MainActor static func exportShopPreview(to path: String) {
+        let book = ToyArtBook()
+        func icon(_ g: PixelGrid) -> CGImage? { g.makeCroppedImage(palette: book.palette)?.image }
+        let items = [
+            ShopItem(id: .feeder, icon: icon(Station.draw(.food, step: 3, upgrade: 2, stockStep: 6)),
+                     name: L10n.tr("Auto Feeder", "自动喂食器", "自動餵食器"),
+                     detail: L10n.tr("Lv 2 → 3: stores 12 bowls\nNow 5 left", "Lv 2 → 3：能存 12 碗\n现在还剩 5 碗", "Lv 2 → 3：能存 12 碗\n現在還剩 5 碗"),
+                     levelText: "Lv 2/5", price: 180, buttonTitle: L10n.tr("Upgrade", "升级", "升級"), available: true),
+            ShopItem(id: .tank, icon: icon(Station.draw(.water, step: 9, upgrade: 1)),
+                     name: L10n.tr("Big Water Tank", "大水箱", "大水箱"),
+                     detail: L10n.tr("Bigger water tank\n12 drinks per fill", "饮水机的水箱变大\n一箱能喝 12 次", "飲水機的水箱變大\n一箱能喝 12 次"),
+                     levelText: nil, price: 70, buttonTitle: L10n.tr("Buy", "买", "買"), available: true),
+            ShopItem(id: .tree, icon: icon(CatTree.draw(pieces: 2)),
+                     name: L10n.tr("Cat Tree", "猫爬架", "貓爬架"),
+                     detail: L10n.tr("Next piece: hammock deck\nBuilt one piece at a time", "下一块：吊床平台\n一块一块往上搭", "下一塊：吊床平台\n一塊一塊往上搭"),
+                     levelText: "2/7", price: 120, buttonTitle: L10n.tr("Add a piece", "加一块", "加一塊"), available: true),
+            ShopItem(id: .treat, icon: icon(TreatArt.stick(lying: false)),
+                     name: L10n.tr("Cat Treat", "猫条", "貓條"),
+                     detail: L10n.tr("Puts one on the shelf\nShelf: 3/3", "补一根到架子上\n架子上：3/3", "補一根到架子上\n架子上：3/3"),
+                     levelText: nil, price: 30, buttonTitle: L10n.tr("Shelf is full", "架子是满的", "架子是滿的"), available: false),
+            ShopItem(id: .catnip, icon: book.cropped(ToyKey(kind: .catnip)).image,
+                     name: L10n.tr("Catnip", "猫薄荷", "貓薄荷"),
+                     detail: L10n.tr("Sprinkle some and every cat\ngoes wild for a while", "撒一点，所有猫\n会疯一阵子", "撒一點，所有貓\n會瘋一陣子"),
+                     levelText: nil, price: 25, buttonTitle: L10n.tr("Sprinkle", "撒", "撒"), available: true),
+            ShopItem(id: .toy, icon: book.cropped(ToyKey(kind: .laser)).image,
+                     name: L10n.tr("New Toy", "新玩具", "新玩具"),
+                     detail: L10n.tr("Unlock: Laser pointer\nIt goes in the toy cabinet", "解锁：激光笔\n放进玩具柜里", "解鎖：激光筆\n放進玩具櫃裡"),
+                     levelText: "7/10", price: 60, buttonTitle: L10n.tr("Unlock", "解锁", "解鎖"), available: true),
+        ]
+        ShopPanelView.exportPreview(info: ShopInfo(fish: 150, items: items), to: path)
+    }
+
     private static func makeContext(width: Int, height: Int) -> CGContext {
         CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                   space: CGColorSpace(name: CGColorSpace.sRGB)!,

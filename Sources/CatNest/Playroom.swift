@@ -14,6 +14,7 @@ final class Playroom {
     private(set) var bowl: Station!             // 喂食碗
     private(set) var fountain: Station!         // 自动饮水机
     private(set) var treats: TreatShelf!        // 猫条架子
+    private(set) var tree: CatTree!             // 猫爬架（在商店里一块一块买）
     var departure: Departure?                   // 正在播放的"去喵星"动画
     /// 你点了一个没解锁的玩具：AppDelegate 看小鱼干够不够，够就扣掉并返回 true
     var onUnlockRequest: (@MainActor (Toy) -> Bool)?
@@ -26,10 +27,12 @@ final class Playroom {
     /// states 是存档里的玩具记录；nil 表示第一次运行
     /// unlocked = 已经解锁的玩具；nil 表示老存档（全部解锁）。全新的存档只解锁随机三个
     init(states: [ToyState]?, food: Double, water: Double, treats savedTreats: Int? = nil, treatDay: String? = nil,
-         unlocked: Set<ToyKind>? = nil) {
+         unlocked: Set<ToyKind>? = nil, feeder: Int = 0, feederStock: Double = 0, tank: Int = 0,
+         treePieces: Int = 0, treeOffset: Double? = nil) {
         cabinet = Cabinet(room: self)
-        bowl = Station(kind: .food, room: self, level: food)
-        fountain = Station(kind: .water, room: self, level: water)
+        bowl = Station(kind: .food, room: self, level: food, upgrade: feeder, stock: feederStock)
+        fountain = Station(kind: .water, room: self, level: water, upgrade: tank)
+        tree = CatTree(room: self, pieces: treePieces, offset: treeOffset)
         treats = TreatShelf(room: self, saved: savedTreats, day: treatDay)
         let saved = states ?? []
         for kind in ToyKind.allCases {
@@ -95,8 +98,8 @@ final class Playroom {
     var wantsFPS: Double {
         if hidden { return 0 }
         if departure != nil { return 60 }
-        if cabinet.isMoving || bowl.isMoving || fountain.isMoving || treats.isMoving || toys.contains(where: \.isMovingFast) { return 60 }
-        if toys.contains(where: \.isAnimating) || bowl.isAnimating || fountain.isAnimating { return 30 }
+        if cabinet.isMoving || bowl.isMoving || fountain.isMoving || treats.isMoving || tree.isMoving || toys.contains(where: \.isMovingFast) { return 60 }
+        if toys.contains(where: \.isAnimating) || bowl.isAnimating || fountain.isAnimating || tree.wantsFrames { return 30 }
         return (cabinet.isOpen || treats.wantsIdleFrames) ? 20 : 0
     }
 
@@ -132,10 +135,13 @@ final class Playroom {
         fountain.step(now: now, dt: dt, x: rightX - fountain.halfWidth, groundY: t.groundY)
         bowl.step(now: now, dt: dt, x: rightX - fountain.halfWidth * 2 - 3 * ps - bowl.halfWidth, groundY: t.groundY)
         // 玩具的活动范围：柜子右边到碗左边
-        ground = Floor(y: t.groundY, minX: cabinet.rightEdge + 3, maxX: bowl.pos.x - bowl.halfWidth - 6)
-        // 猫条架子挂在碗和饮水机的正上方
+        ground = Floor(y: t.groundY, minX: cabinet.rightEdge + 3, maxX: min(bowl.pos.x - bowl.halfWidth, bowl.leftEdge) - 6)
+        tree.step(now: now, dt: dt, ground: ground)
+        // 猫条架子挂在碗和饮水机的正上方；喂食器 / 水箱升级变高了，架子也跟着往上挪
         let shelfX = (bowl.pos.x - bowl.halfWidth + fountain.pos.x + fountain.halfWidth) / 2
-        treats.step(now: now, dt: dt, x: shelfX, groundY: max(bowl.pos.y, fountain.pos.y), ground: ground)
+        let base = max(bowl.pos.y, fountain.pos.y)
+        let shelfBase = max(base, max(bowl.topY, fountain.topY) + 2 * ps - 24 * ps)
+        treats.step(now: now, dt: dt, x: shelfX, groundY: shelfBase, ground: ground)
         for toy in toys {
             if toy.needsPlacement && !toy.inCabinet && !toy.heldByUser {
                 toy.needsPlacement = false
@@ -150,6 +156,7 @@ final class Playroom {
 
     func render(now: CFTimeInterval) {
         guard ready else { return }
+        tree.render(now: now, hidden: hidden)
         cabinet.render(now: now, hidden: hidden)
         bowl.render(now: now, hidden: hidden)
         fountain.render(now: now, hidden: hidden)

@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/Platform-macOS%2013%2B-blue?style=flat-square)
 ![Swift](https://img.shields.io/badge/Swift-5.9%2B-orange?style=flat-square)
-![Release](https://img.shields.io/badge/Release-v0.5.2-blue?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v0.5.4-blue?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
 [中文文档](readme.zh-cn.md) · [Changelog](changelog.md) · [Security Policy](security.md) · [MIT License](license)
@@ -20,6 +20,7 @@
 - **Dock And Window Playground**: Walks, naps, grooms, and leaps onto active window edges above the macOS Dock without requiring Accessibility or Screen Recording permissions.
 - **Zero External Dependencies**: Written purely in Swift and AppKit using system frameworks, with localized English, Simplified Chinese, and Traditional Chinese interfaces.
 - **Interactive Toys And Care**: Includes a food bowl, water fountain, daily cat treats (buy extras with fish treats, 30 each), ten unlockable physics-driven toys, a toy cabinet, and persistent local saves (`~/Library/Application Support/CatNest/`).
+- **Fish Shop, Auto Feeder, And Cat Tree**: Spend fish treats in the menu bar Fish Shop on an upgradable auto feeder (up to 25 stored bowls), a bigger water tank, catnip, treats, toy unlocks, and a seven-piece cat tree that gets pricier with each piece. Cats hop level to level, bump each other off spots, hide in the condo, nap in the hammock, scratch the post, bat the pom-pom, and you can drag cats onto any platform or into the condo.
 - **Growth, Personalities, And Multi-Cat Households**: Supports kittens growing through life stages, inherited coat genetics and personalities, a cat diary, and a nine-step first-run tutorial.
 
 ---
@@ -31,7 +32,7 @@
 Download verified release builds from [GitHub Releases](https://github.com/BigBrainDevBros/CatNest/releases) and verify the SHA-256 checksum before extracting:
 
 ```bash
-shasum -a 256 CatNest-0.5.2.zip
+shasum -a 256 CatNest-0.5.4.zip
 ```
 
 Because this is an unnotarized open-source build signed ad-hoc, macOS Gatekeeper quarantines downloaded bundles by default:

@@ -23,6 +23,7 @@ enum Surface: Equatable {
     case ground                                     // Dock 上方
     case window(id: CGWindowID, offsetX: CGFloat)   // 某个窗口的顶边；offsetX = 离窗口左边多远
     case cabinet(offsetX: CGFloat)                  // 小橱柜顶上
+    case tree(spot: Int, offsetX: CGFloat)          // 猫爬架上的某个地方（见 CatTree.swift）
 }
 
 /// 一次跳跃的计划
@@ -46,6 +47,7 @@ private enum Choice {
     case use(Station)              // 去碗边吃饭 / 去饮水机喝水
     case begWater                  // 渴了但没水
     case act(Act)                  // 做一个小动作
+    case tree(TreeChoice)          // 跟猫爬架有关的事（见 CatTreeBehavior.swift）
 }
 
 /// 行为决策：做完一件事之后，按权重随机挑下一件。
@@ -107,6 +109,16 @@ extension CatController {
             if needs.isHyper || (lively && needs.energy > 0.55) { options.append((lively ? 16 : 8, .zoomies)) }
             if needs.level >= 2 || clingy, cursorTargetX() != nil { options.append((clingy ? 18 : 8, .visitCursor)) }
             for (w, act) in idleActs(onGround: true) { options.append((w, .act(act))) }
+            for (w, c) in treeOptionsOnGround() { options.append((w, .tree(c))) }
+        case .tree(let id, _):
+            if inCondo {
+                options = treeOptionsOnTree().map { ($0.0, .tree($0.1)) }
+            } else {
+                let cozy = id == CatTree.hammockID || treeSpot?.kind == .bed
+                options = [(14, .sit), (22, .loaf), (10, .lick), (stage.sleepiness * (cozy ? 8 : 2), .sleep)]
+                for (w, act) in idleActs(onGround: false) { options.append((w, .act(act))) }
+                for (w, c) in treeOptionsOnTree() { options.append((w, .tree(c))) }
+            }
         case .window:
             options = [(20, .sit), (30, .loaf), (12, .lick), (stage.sleepiness * 2, .sleep), (16, .jumpDown)]
             for (w, act) in idleActs(onGround: false) { options.append((w, .act(act))) }
@@ -155,6 +167,8 @@ extension CatController {
             beg(now, for: .water)
         case .act(let act):
             startAct(act, now)
+        case .tree(let c):
+            doTree(c, now)
         }
     }
 
@@ -193,7 +207,7 @@ extension CatController {
             startAct(actQueue.removeFirst(), now)
             return
         }
-        if activity == .sleeping, Double.random(in: 0..<1) < 0.75 {    // 睡醒了：伸个懒腰，再打个哈欠
+        if activity == .sleeping, !inCondo, Double.random(in: 0..<1) < 0.75 {    // 睡醒了：伸个懒腰，再打个哈欠
             actQueue = [.yawn]
             startAct(.stretch, now)
             return
@@ -236,6 +250,8 @@ extension CatController {
     func walk(to x: CGFloat, _ now: CFTimeInterval) {
         pendingStation = nil
         pendingTreat = nil
+        pendingTreeWalk = false
+        pendingScratch = false
         let range = currentTerrain.walkRange(halfWidth: halfWidth)
         let tx = clamp(x, range.lowerBound, range.upperBound)
         facingLeft = tx < pos.x
@@ -290,6 +306,16 @@ extension CatController {
         if pendingClimb {
             pendingClimb = false
             beginClimbCabinet(now)
+            return
+        }
+        if pendingTreeWalk {
+            pendingTreeWalk = false
+            arrivedAtTree(now)
+            return
+        }
+        if pendingScratch {
+            pendingScratch = false
+            arrivedAtPost(now)
             return
         }
         if let wid = pendingJumpWindow {
@@ -376,6 +402,7 @@ extension CatController {
         defer { wasDragged = false }
         vel = .zero
         ignoreWindowID = nil
+        ignoreTreeSpot = nil
         if dizzy {                              // 被甩晕了：坐着冒星星
             dizzy = false
             Log.debug("被甩晕了")
@@ -386,6 +413,10 @@ extension CatController {
         }
         if play != nil {                        // 玩到一半（扑、跳、从窗口下来）落地了：接着玩
             playLanded(now)
+            return
+        }
+        if case .tree(let id, _) = surface {    // 落在猫爬架上
+            landedOnTree(id, now)
             return
         }
         if debugSleepOnLand {
@@ -399,6 +430,8 @@ extension CatController {
         case .window where needs.level >= 5 && Bool.random():
             onEvent?(.sleptOnWindow)
             setActivity(.sleeping, now, duration: .random(in: 30...80)) // 亲密度 5 级：在你用的窗口上睡觉
+        case .tree:
+            break
         case .window, .cabinet:
             setActivity(.loafing, now, duration: .random(in: 6...14))   // 跳上窗口 / 柜子：趴着
         case .ground:
@@ -418,6 +451,10 @@ extension CatController {
             pendingClimb = false
             pendingLaunch = nil
             pendingJumpWindow = nil
+            treeGoal = nil
+            pendingTreeWalk = false
+            pendingScratch = false
+            wantsCondo = false
             setActivity(.sitting, now, duration: .random(in: 3...6))
         case .airborne, .dragged:
             break
@@ -431,6 +468,11 @@ extension CatController {
         pendingVisit = false
         actQueue.removeAll()
         wasDragged = true
+        ignoreTreeSpot = nil
+        treeGoal = nil
+        pendingTreeWalk = false
+        pendingScratch = false
+        wantsCondo = false
         cleanupPlay()                           // 叼着的玩具掉下来，从箱子里被拎出来
         pendingClimb = false
         pendingLaunch = nil

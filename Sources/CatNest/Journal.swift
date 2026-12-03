@@ -46,6 +46,7 @@ enum CatEvent {
     case hid                        // 胆小的猫被放下后躲起来了
     case typedAlong                 // 陪你打字
     case keptCompany                // 你发呆时过来陪着
+    case treeTop                    // 爬到了猫爬架最顶上
 }
 
 /// 日记里的一条

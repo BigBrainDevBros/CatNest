@@ -10,6 +10,8 @@ struct LaunchOptions {
     var debugTutorial = false       // --debug-tutorial：不管是不是第一次，都弹出新手教程
     var debugDepart = false         // --debug-depart：启动几秒后让一只猫去喵星（不看年龄）
     var debugTreat = false          // --debug-treat：自动演示喂猫条
+    var debugShop = false           // --debug-shop：临时多给 2000 条小鱼干，把商店里每样东西都买一遍（测试用）
+    var debugTree = false           // --debug-tree：临时搭满猫爬架（不存档），自动演示猫在上面的动作
     var debugCabinet = false        // --debug-cabinet：自动演示开柜子、拖玩具
     var debugPanel = false          // --debug-panel：启动 3 秒后自动弹出信息面板
     var debugNeeds: [Double]?       // --debug-needs 饱食,精力,心情,亲密度：临时指定状态（测试用）
@@ -29,6 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var loop: GameLoop!
     var room: Playroom!
     var infoPanel: InfoPanelController!
+    var shop: ShopPanelController!              // 小鱼干商店（见 AppShop.swift）
+    var catnipUntil = Date.distantPast          // 猫薄荷的劲儿什么时候过去（过去之前不能再撒）
     var tutorial: TutorialController!
     var statusBar: StatusBarController!
     var panelCatID: UUID?               // 信息面板现在显示的是哪只猫
@@ -80,7 +84,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         room = Playroom(states: save.toys, food: save.bowlFood ?? 1, water: save.water ?? 1,
                         treats: save.treats, treatDay: save.treatDay,
-                        unlocked: save.unlockedToys.map { Set($0.compactMap(ToyKind.init(rawValue:))) })
+                        unlocked: save.unlockedToys.map { Set($0.compactMap(ToyKind.init(rawValue:))) },
+                        feeder: save.feederLevel ?? 0, feederStock: save.feederStock ?? 0, tank: save.tankLevel ?? 0,
+                        treePieces: options.debugTree ? CatTree.maxPieces : (save.treePieces ?? 0), treeOffset: save.treeOffset)
+        room.tree.onMoved = { [unowned self] in self.persist() }
         room.treats.onBuyRequest = { [unowned self] in self.buyTreats(1) }
         room.onUnlockRequest = { [unowned self] toy in self.unlock(toy) }          // 柜子和玩具
         loop = GameLoop(room: room)
@@ -104,6 +111,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusBar.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
         statusBar.onTutorial = { [unowned self] in self.startTutorial() }
         statusBar.onRefillTreats = { [unowned self] in self.refillTreats() }
+        statusBar.onShop = { [unowned self] in self.openShop(near: nil) }
+        shop = ShopPanelController()
+        shop.infoProvider = { [unowned self] in self.shopInfo() }
+        shop.onBuy = { [unowned self] id in self.buy(id) }
         statusBar.onChangeLanguage = { [unowned self] lang in self.setLanguage(lang) }
         statusBar.refresh()
 
@@ -124,6 +135,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         loop.start()
         if options.debugCabinet { room.runCabinetDemo() }
         if options.debugTreat { room.treats.runDemo() }
+        if options.debugTree { room.runTreeDemo() }
+        if options.debugShop { perform(#selector(runShopDemo), with: nil, afterDelay: 4) }
 
         // 新手教程：只有全新的存档（tutorialDone == false）才自动弹；等猫落地了再出来
         tutorial = TutorialController()
@@ -361,6 +374,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         save.toys = room?.saveStates()
         save.bowlFood = room?.bowl.level
         save.water = room?.fountain.level
+        if let room {
+            save.feederLevel = room.bowl.upgrade
+            save.feederStock = room.bowl.stock
+            save.tankLevel = room.fountain.upgrade
+            if !options.debugTree { save.treePieces = room.tree.pieces }   // 测试时搭满的爬架不存
+            save.treeOffset = room.tree.offset.map(Double.init)
+        }
         save.treats = room?.treats.savedCount
         save.treatDay = room?.treats.day
         if let room { save.unlockedToys = room.unlockedKinds.map(\.rawValue) }

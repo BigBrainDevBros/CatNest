@@ -52,10 +52,17 @@ struct SaveData: Codable {
     var departCheckAt: Double?      // 陪伴时钟走到这个读数时，再掷一次"去不去喵星"的骰子
     var tutorialDone: Bool?         // 新手教程看过了没有。老存档没有这一项（nil），当作看过
     var language: String?           // 手动语言设置（"auto" / "en" / "zh-Hans" / "zh-Hant"）
+    // 商店里买的东西（老存档没有这几项 = 都没买）
+    var feederLevel: Int? = nil     // 自动喂食器几级（0 = 普通的碗）
+    var feederStock: Double? = nil  // 喂食器粮仓里还有几碗
+    var tankLevel: Int? = nil       // 饮水机的水箱升了几级
+    var treePieces: Int? = nil      // 猫爬架搭了几块
+    var treeOffset: Double? = nil   // 猫爬架离柜子多远（你拖过的话）
 
     enum CodingKeys: String, CodingKey {
         case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language, tutorialDone
         case fish, fishClock, unlockedToys, diary, departed, departCheckAt
+        case feederLevel, feederStock, tankLevel, treePieces, treeOffset
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -125,6 +132,11 @@ extension SaveData {
         diary = try c.decodeIfPresent([DiaryEntry].self, forKey: .diary)
         departed = try c.decodeIfPresent([DepartedCat].self, forKey: .departed)
         departCheckAt = try c.decodeIfPresent(Double.self, forKey: .departCheckAt)
+        feederLevel = try c.decodeIfPresent(Int.self, forKey: .feederLevel)
+        feederStock = try c.decodeIfPresent(Double.self, forKey: .feederStock)
+        tankLevel = try c.decodeIfPresent(Int.self, forKey: .tankLevel)
+        treePieces = try c.decodeIfPresent(Int.self, forKey: .treePieces)
+        treeOffset = try c.decodeIfPresent(Double.self, forKey: .treeOffset)
     }
 }
 

@@ -13,6 +13,12 @@ enum Act: Equatable {
     case beg            // 站起来作揖（看到猫条）
     case purr           // 趴着打呼噜，冒音符
     case zoom           // 不是动作本身：排在队伍最后，表示"接着去疯跑"
+    // 猫爬架上的动作（见 CatTreeBehavior.swift）
+    case scratchPost    // 扒着剑麻柱磨爪子
+    case batBall        // 站起来拍毛球
+    case lookout        // 在高处左右张望
+    case swatDown       // 趴在平台边，往下伸爪子逗下面的猫
+    case nap            // 不是动作本身：表示"接着睡觉"（软垫床上先踩奶再睡）
 
     var displayName: String {
         switch self {
@@ -26,6 +32,11 @@ enum Act: Equatable {
         case .beg: return "站起来作揖"
         case .purr: return "打呼噜"
         case .zoom: return "疯跑"
+        case .scratchPost: return "在剑麻柱上磨爪子"
+        case .batBall: return "拍毛球"
+        case .lookout: return "站在高处张望"
+        case .swatDown: return "往下伸爪子"
+        case .nap: return "睡觉"
         }
     }
 
@@ -42,6 +53,11 @@ enum Act: Equatable {
         case .beg: return 2.0
         case .purr: return 4.5
         case .zoom: return 0
+        case .scratchPost: return 3.4
+        case .batBall: return 3.0
+        case .lookout: return 5.0
+        case .swatDown: return 2.2
+        case .nap: return 0
         }
     }
 }
@@ -53,6 +69,10 @@ extension CatController {
     func startAct(_ act: Act, _ now: CFTimeInterval) {
         if act == .zoom {
             if case .ground = surface { startZoomies(now) } else { chooseNextActivity(now) }
+            return
+        }
+        if act == .nap {
+            setActivity(.sleeping, now, duration: .random(in: 40...100))
             return
         }
         Log.debug("\(name) \(act.displayName)")
@@ -94,6 +114,22 @@ extension CatController {
             nextActFxAt = now + 0.9
             particles.append(Particle(kind: .note, x: CGFloat(box.maxX) - 3, y: CGFloat(box.maxY) - 1,
                                       vx: .random(in: -1...1), vy: 4, age: 0, life: 1.5))
+        case .acting(.scratchPost):
+            nextActFxAt = now + 0.35
+            room?.tree.scratchFluff(side: facingLeft ? 1 : -1)
+        case .acting(.batBall):
+            nextActFxAt = now + .random(in: 0.5...0.8)
+            if let tree = room?.tree {
+                facingLeft = tree.ballPoint.x < pos.x
+                tree.swatBall(facingLeft ? -1 : 1)
+            }
+        case .acting(.lookout):
+            nextActFxAt = now + .random(in: 0.9...1.5)
+            facingLeft.toggle()
+            if Bool.random() {
+                particles.append(Particle(kind: .sparkle, x: CGFloat(box.minX) + .random(in: 0...CGFloat(box.width)),
+                                          y: CGFloat(box.maxY), vx: 0, vy: 4, age: 0, life: 0.9))
+            }
         case .acting(.hop):
             nextActFxAt = now + 0.3
             particles.append(Particle(kind: .sparkle, x: CGFloat(box.minX) + .random(in: 0...CGFloat(box.width)),
@@ -128,8 +164,16 @@ extension CatController {
             key.pose = .beg; key.frame = Int(t * 4) % 2
         case .purr:
             key.pose = .loaf; key.frame = Int(now / 0.9) % 2; key.eyesClosed = true
-        case .zoom:
+        case .zoom, .nap:
             break
+        case .scratchPost:
+            key.pose = .scratch; key.frame = Int(t * 7) % 2; key.eyesClosed = true
+        case .batBall:
+            key.pose = .beg; key.frame = Int(t * 6) % 2; key.eyesClosed = false
+        case .lookout:
+            key.pose = .sit; key.frame = 0; key.eyesClosed = false
+        case .swatDown:
+            key.pose = Int(t * 4) % 2 == 0 ? .swat : .loaf; key.frame = 0; key.eyesClosed = false
         }
     }
 
@@ -151,7 +195,7 @@ extension CatController {
     var isIdle: Bool {
         guard isShowing, pendingTreat == nil, pendingStation == nil, actQueue.isEmpty else { return false }
         switch activity {
-        case .sitting, .licking, .loafing: return true
+        case .sitting, .licking, .loafing: return !inCondo
         default: return false
         }
     }
@@ -228,6 +272,10 @@ extension CatController {
         pendingStation = nil
         actQueue.removeAll()
         thoughtUntil = 0
+        treeGoal = nil
+        pendingTreeWalk = false
+        pendingScratch = false
+        wantsCondo = false
     }
 
     /// 地上有猫条：跑过去

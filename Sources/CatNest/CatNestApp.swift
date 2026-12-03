@@ -34,6 +34,14 @@ enum CatNestApp {
             DevTools.exportStations(to: path)
             return
         }
+        if let path = value(after: "--tree-sheet") {
+            DevTools.exportTreeSheet(to: path)
+            return
+        }
+        if let path = value(after: "--shop-preview") {
+            DevTools.exportShopPreview(to: path)
+            return
+        }
         if let path = value(after: "--toy-sheet") {
             DevTools.exportToySheet(to: path)
             return
@@ -56,6 +64,8 @@ enum CatNestApp {
         options.debugFast = arguments.contains("--debug-fast")
         options.debugCabinet = arguments.contains("--debug-cabinet")
         options.debugTreat = arguments.contains("--debug-treat")
+        options.debugTree = arguments.contains("--debug-tree")
+        options.debugShop = arguments.contains("--debug-shop")
         options.debugDepart = arguments.contains("--debug-depart")
         options.debugTutorial = arguments.contains("--debug-tutorial")
         options.debugPanel = arguments.contains("--debug-panel")

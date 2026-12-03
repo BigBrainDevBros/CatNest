@@ -52,6 +52,8 @@ extension CatController {
             return followPerch(id: id, offsetX: offsetX, now: now)
         case .cabinet(let offsetX):
             return followCabinet(offsetX: offsetX, now: now)
+        case .tree(let spot, let offsetX):
+            return followTree(spot: spot, offsetX: offsetX, now: now)
         }
     }
 
@@ -164,6 +166,7 @@ extension CatController {
         if abs(vel.dx) > 5 { facingLeft = vel.dx < 0 }
         var ignore: CGWindowID?
         if case .window(let id, _) = surface { ignore = id }
+        if case .tree(let id, _) = surface { ignoreTreeSpot = id } else { ignoreTreeSpot = nil }
         Log.debug(String(format: "起跳！目标 (%.0f, %.0f)", plan.target.x, plan.target.y))
         startFalling(ignoring: ignore, now, keepVelocity: true)
     }
@@ -195,6 +198,14 @@ extension CatController {
                 Log.debug("站到柜子上了")
                 pos.y = plat.y
                 surface = .cabinet(offsetX: pos.x - plat.minX)
+                didLand(now)
+                return
+            }
+            if let (id, r) = room?.treeLanding(for: self, from: prev, to: pos) {
+                // 落在猫爬架的某一层上（或者钻进猫窝）
+                pos.y = r.y
+                surface = .tree(spot: id, offsetX: clamp(pos.x - r.minX, 0, r.maxX - r.minX))
+                Log.debug("落在猫爬架上（第 \(id) 个位置）")
                 didLand(now)
                 return
             }

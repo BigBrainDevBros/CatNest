@@ -47,6 +47,26 @@ final class PetPanel: NSPanel {
         let over = force || (isVisible && (hitBox?.contains(gx, gy, margin: 1) ?? false))
         if ignoresMouseEvents == over { ignoresMouseEvents = !over }
     }
+
+    /// 同上，但一格一格地判断（猫爬架又高又空，用外框的话会挡住后面一大片窗口）。
+    /// hit(x, y) 返回 true = 这一格上有东西
+    func updatePassThrough(force: Bool = false, hit: (Int, Int) -> Bool) {
+        let ps = CatCanvas.pixelSize
+        let m = NSEvent.mouseLocation
+        let gx = Int(floor((m.x - frame.minX) / ps))
+        let gy = Int(floor((m.y - frame.minY) / ps))
+        var over = force
+        if !over && isVisible {
+            // 鼠标周围 1 格也算，免得边缘点不中
+            outer: for dy in -1...1 {
+                for dx in -1...1 where hit(gx + dx, gy + dy) {
+                    over = true
+                    break outer
+                }
+            }
+        }
+        if ignoresMouseEvents == over { ignoresMouseEvents = !over }
+    }
 }
 
 /// 要画的一张小图

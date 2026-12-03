@@ -176,6 +176,8 @@ extension AppDelegate {
             writeDiary(L10n.tr("\(n) kneaded along while you typed", "\(n)陪你打字，在旁边踩奶", "\(n)陪你打字，在旁邊踩奶"), key: "type", every: hour)
         case .keptCompany:
             writeDiary(L10n.tr("\(n) came to sit with you while you were thinking", "你在发呆，\(n)过来陪着你", "你在發呆，\(n)過來陪著你"), key: "company", every: hour)
+        case .treeTop:
+            writeDiary(L10n.tr("\(n) climbed to the very top of the cat tree", "\(n)爬到了猫爬架的最顶上，威风凛凛", "\(n)爬到了貓爬架的最頂上，威風凜凜"), key: "top-\(cat.id)", every: hour * 2)
         }
     }
 

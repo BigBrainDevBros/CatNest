@@ -61,6 +61,12 @@ final class CatController: NSObject, PixelMouseHandler {
     var pendingLaunch: JumpPlan?        // 蹲完之后要跳去哪
     var pendingJumpWindow: CGWindowID?  // 走到窗口附近后要跳上去
     var pendingClimb = false            // 走到柜子附近后要跳上去
+    var treeGoal: Int?                  // 想去猫爬架的哪个地方（一层一层蹦上去，见 CatTreeBehavior.swift）
+    var pendingTreeWalk = false         // 正走向猫爬架，到了就往上蹦
+    var pendingScratch = false          // 正走向剑麻柱，到了就磨爪子
+    var wantsCondo = false              // 正往猫窝里跳
+    var inCondo = false                 // 躲在猫窝里（看不见，门口露出眼睛）
+    var ignoreTreeSpot: Int?            // 刚从爬架的这一层跳起来：这次别又落回它上面
     weak var pendingStation: Station?   // 正走向的碗 / 饮水机
     weak var usingStation: Station?     // 正在吃 / 喝的碗 / 饮水机
     weak var pendingTreat: TreatStick?  // 正跑过去要吃的猫条
@@ -314,9 +320,12 @@ final class CatController: NSObject, PixelMouseHandler {
         }
         // 小动作会让整只猫挪几格（原地蹦、扭屁股）；别蹦出画布
         var off = actOffset(now)
+        if case .tree(let id, _) = surface, id == CatTree.hammockID, let tree = room?.tree {
+            off.x += CGFloat(tree.hammockSway(now))              // 躺在吊床上：跟着吊床晃
+        }
         off.y = min(off.y, CGFloat(max(0, CatCanvas.height - 2 - sprite.box.maxY)))
         catY += off.y
-        items.append(DrawItem(image: sprite.image, x: off.x, y: catY))
+        if !inCondo { items.append(DrawItem(image: sprite.image, x: off.x, y: catY)) }   // 在猫窝里：只看得到冒出来的 Zzz
         var treatStep = -1
         if activity == .treating, let a = sprite.anchor, let art = room?.art {
             // 嘴边的猫条：越吃越短
@@ -340,7 +349,7 @@ final class CatController: NSObject, PixelMouseHandler {
         }
 
         // 画面没变就不重画（睡觉时省电）
-        let signature = "\(key)|\(off.x)|\(treatStep)|\(catY)|\(carrying?.kind.rawValue ?? "")|\(particles.count)"
+        let signature = "\(key)|\(off.x)|\(inCondo)|\(treatStep)|\(catY)|\(carrying?.kind.rawValue ?? "")|\(particles.count)"
         if signature != lastSignature || !particles.isEmpty {
             view.items = items
             view.needsDisplay = true
@@ -348,12 +357,12 @@ final class CatController: NSObject, PixelMouseHandler {
         }
         currentBox = sprite.box
         hitOffsetY = catY
-        panel.updatePassThrough(hitBox: sprite.box, offsetY: catY, force: isPressing || activity == .dragged)
+        panel.updatePassThrough(hitBox: inCondo ? nil : sprite.box, offsetY: catY, force: isPressing || activity == .dragged)
     }
 
     /// 屏幕上的点 p 是不是落在猫身上（往猫身上扔玩具时用），边缘放宽 3 格
     func isUnder(_ p: CGPoint) -> Bool {
-        guard isShowing, panel.isVisible, let box = currentBox else { return false }
+        guard isShowing, panel.isVisible, !inCondo, let box = currentBox else { return false }
         let f = panel.frame
         let gx = Int(floor((p.x - f.minX) / ps)), gy = Int(floor((p.y - f.minY) / ps - hitOffsetY))
         return box.contains(gx, gy, margin: 3)
@@ -438,6 +447,22 @@ final class CatController: NSObject, PixelMouseHandler {
         isPressing = false
         let now = CACurrentMediaTime()
         if activity == .dragged {
+            if let tree = room?.tree, tree.exists, tree.isOnCondoDoor(p),
+               tree.occupant(of: CatTree.condoID, except: self) == nil {
+                droppedIntoCondo(now)                   // 放进猫窝
+                requestFrame()
+                return
+            }
+            if let tree = room?.tree, tree.exists {
+                // 脚比某一层稍微低一点点松手，也算放到那一层上（不然很难对准）
+                for s in tree.spots where s.kind != .condo {
+                    guard let r = tree.rect(of: s.id) else { continue }
+                    if pos.y < r.y, pos.y > r.y - 6 * ps, pos.x > r.minX - halfWidth * 0.5, pos.x < r.maxX + halfWidth * 0.5 {
+                        pos.y = r.y + 1
+                        break
+                    }
+                }
+            }
             release(throwVelocity: drag.throwVelocity, now)
         } else if stroking {
             stroking = false                            // 刚才是在顺毛，松手不算"单击"

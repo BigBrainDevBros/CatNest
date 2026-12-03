@@ -1,0 +1,203 @@
+import AppKit
+import QuartzCore
+
+/// 小鱼干商店：卖什么、多少钱、买了之后发生什么。面板的样子在 ShopPanel.swift。
+///
+/// - 自动喂食器：碗空了自己补粮。可以升 5 级，越升粮仓越大
+/// - 大水箱：饮水机一箱水能喝更多次。可以升 3 级
+/// - 猫爬架：一块一块地搭，一共 7 块，越往上越贵
+/// - 猫条：补一根到架子上
+/// - 猫薄荷：撒一点，所有猫疯一阵（打滚、转圈、蹦、打呼噜、疯跑）
+/// - 新玩具：解锁柜子里下一个还没解锁的玩具
+extension AppDelegate {
+
+    static let feederPrices = [80, 120, 180, 260, 360]     // 买喂食器、升到 2/3/4/5 级
+    static let tankPrices = [70, 120, 180]                 // 水箱升到 1/2/3 级
+    static let catnipPrice = 25
+    static let catnipCooldown: TimeInterval = 180          // 猫薄荷的劲儿过了才能再撒
+
+    func openShop(near anchor: CGRect?) {
+        infoPanel.close()
+        shop.show(near: anchor)
+    }
+
+    // MARK: - 商店里显示什么
+
+    func shopInfo() -> ShopInfo {
+        ShopInfo(fish: save.fish ?? 0, items: ShopItem.ID.allCases.map(shopItem))
+    }
+
+    private func shopItem(_ id: ShopItem.ID) -> ShopItem {
+        let palette = room.art.palette
+        func icon(_ g: PixelGrid) -> CGImage? { g.makeCroppedImage(palette: palette)?.image }
+        switch id {
+        case .feeder:
+            let lv = room.bowl.upgrade, maxLv = Station.maxUpgrade(.food)
+            let cap = Station.feederCapacity
+            let detail: String
+            if lv == 0 {
+                detail = L10n.tr("Refills the bowl by itself\nStores \(cap[1]) bowls", "碗空了会自己补粮\n粮仓能存 \(cap[1]) 碗", "碗空了會自己補糧\n糧倉能存 \(cap[1]) 碗")
+            } else if lv < maxLv {
+                detail = L10n.tr("Lv \(lv) → \(lv + 1): stores \(cap[lv + 1]) bowls\nNow \(Int(room.bowl.stock.rounded())) left",
+                                 "Lv \(lv) → \(lv + 1)：能存 \(cap[lv + 1]) 碗\n现在还剩 \(Int(room.bowl.stock.rounded())) 碗",
+                                 "Lv \(lv) → \(lv + 1)：能存 \(cap[lv + 1]) 碗\n現在還剩 \(Int(room.bowl.stock.rounded())) 碗")
+            } else {
+                detail = L10n.tr("Stores \(cap[lv]) bowls. Click the bowl\nto top it up.", "能存 \(cap[lv]) 碗。点一下碗\n就把粮仓也装满", "能存 \(cap[lv]) 碗。點一下碗\n就把糧倉也裝滿")
+            }
+            return ShopItem(id: id, icon: icon(Station.draw(.food, step: 3, upgrade: max(1, lv), stockStep: 6)),
+                            name: L10n.tr("Auto Feeder", "自动喂食器", "自動餵食器"), detail: detail,
+                            levelText: lv > 0 ? "Lv \(lv)/\(maxLv)" : nil,
+                            price: lv < maxLv ? Self.feederPrices[lv] : nil,
+                            buttonTitle: lv == 0 ? L10n.tr("Buy", "买", "買") : (lv < maxLv ? L10n.tr("Upgrade", "升级", "升級") : L10n.tr("Max level", "已满级", "已滿級")),
+                            available: lv < maxLv)
+        case .tank:
+            let lv = room.fountain.upgrade, maxLv = Station.maxUpgrade(.water)
+            let detail = lv < maxLv
+                ? L10n.tr("Bigger water tank\n\(6 * (lv + 2)) drinks per fill", "饮水机的水箱变大\n一箱能喝 \(6 * (lv + 2)) 次", "飲水機的水箱變大\n一箱能喝 \(6 * (lv + 2)) 次")
+                : L10n.tr("\(6 * (lv + 1)) drinks per fill", "一箱能喝 \(6 * (lv + 1)) 次", "一箱能喝 \(6 * (lv + 1)) 次")
+            let shown = min(maxLv, max(1, lv))
+            return ShopItem(id: id, icon: icon(Station.draw(.water, step: Station.tankRows(shown) - 3, upgrade: shown)),
+                            name: L10n.tr("Big Water Tank", "大水箱", "大水箱"), detail: detail,
+                            levelText: lv > 0 ? "Lv \(lv)/\(maxLv)" : nil,
+                            price: lv < maxLv ? Self.tankPrices[lv] : nil,
+                            buttonTitle: lv < maxLv ? (lv == 0 ? L10n.tr("Buy", "买", "買") : L10n.tr("Upgrade", "升级", "升級")) : L10n.tr("Max level", "已满级", "已滿級"),
+                            available: lv < maxLv)
+        case .tree:
+            let n = room.tree.pieces
+            let detail = n < CatTree.maxPieces
+                ? L10n.tr("Next piece: \(CatTree.pieceName(n))\nBuilt one piece at a time", "下一块：\(CatTree.pieceName(n))\n一块一块往上搭", "下一塊：\(CatTree.pieceName(n))\n一塊一塊往上搭")
+                : L10n.tr("All built! Drag it to move it.\nClick it to call a cat over.", "全搭好啦！按住能拖着挪\n点一下叫猫上来玩", "全搭好啦！按住能拖著挪\n點一下叫貓上來玩")
+            return ShopItem(id: id, icon: icon(CatTree.draw(pieces: 2)),
+                            name: L10n.tr("Cat Tree", "猫爬架", "貓爬架"), detail: detail,
+                            levelText: "\(n)/\(CatTree.maxPieces)",
+                            price: room.tree.nextPrice,
+                            buttonTitle: n == 0 ? L10n.tr("Start building", "开始搭", "開始搭") : (n < CatTree.maxPieces ? L10n.tr("Add a piece", "加一块", "加一塊") : L10n.tr("Complete", "已搭满", "已搭滿")),
+                            available: n < CatTree.maxPieces)
+        case .treat:
+            let missing = room.treats.missing
+            let left = TreatShelf.perDay - missing
+            return ShopItem(id: id, icon: icon(TreatArt.stick(lying: false)),
+                            name: L10n.tr("Cat Treat", "猫条", "貓條"),
+                            detail: L10n.tr("Puts one on the shelf\nShelf: \(left)/\(TreatShelf.perDay)", "补一根到架子上\n架子上：\(left)/\(TreatShelf.perDay)", "補一根到架子上\n架子上：\(left)/\(TreatShelf.perDay)"),
+                            levelText: nil, price: TreatShelf.price,
+                            buttonTitle: missing > 0 ? L10n.tr("Buy", "买", "買") : L10n.tr("Shelf is full", "架子是满的", "架子是滿的"),
+                            available: missing > 0)
+        case .catnip:
+            let wait = catnipUntil.timeIntervalSinceNow
+            return ShopItem(id: id, icon: room.art.cropped(ToyKey(kind: .catnip)).image,
+                            name: L10n.tr("Catnip", "猫薄荷", "貓薄荷"),
+                            detail: L10n.tr("Sprinkle some and every cat\ngoes wild for a while", "撒一点，所有猫\n会疯一阵子", "撒一點，所有貓\n會瘋一陣子"),
+                            levelText: nil, price: Self.catnipPrice,
+                            buttonTitle: wait > 0 ? L10n.tr("Wait \(Int(wait.rounded(.up)))s", "等 \(Int(wait.rounded(.up))) 秒", "等 \(Int(wait.rounded(.up))) 秒") : L10n.tr("Sprinkle", "撒", "撒"),
+                            available: wait <= 0 && !cats.isEmpty)
+        case .toy:
+            let next = room.toys.filter(\.locked).min { ($0.slot ?? 99) < ($1.slot ?? 99) }
+            let iconKind = next?.kind ?? .yarn
+            return ShopItem(id: id, icon: room.art.cropped(ToyKey(kind: iconKind)).image,
+                            name: L10n.tr("New Toy", "新玩具", "新玩具"),
+                            detail: next.map { L10n.tr("Unlock: \($0.kind.displayName)\nIt goes in the toy cabinet", "解锁：\($0.kind.displayName)\n放进玩具柜里", "解鎖：\($0.kind.displayName)\n放進玩具櫃裡") }
+                                ?? L10n.tr("Every toy is unlocked", "玩具全都解锁了", "玩具全都解鎖了"),
+                            levelText: "\(room.unlockedKinds.count)/\(room.toys.count)",
+                            price: room.nextToyPrice,
+                            buttonTitle: next == nil ? L10n.tr("All unlocked", "全解锁了", "全解鎖了") : L10n.tr("Unlock", "解锁", "解鎖"),
+                            available: next != nil)
+        }
+    }
+
+    /// --debug-shop：每样东西买一遍，再把碗清空，看喂食器会不会自己补
+    @objc func runShopDemo() {
+        addFish(2000)
+        openShop(near: nil)
+        for id in ShopItem.ID.allCases {
+            let before = save.fish ?? 0
+            buy(id)
+            Log.debug("[商店演示] \(id.rawValue)：花了 \(before - (save.fish ?? 0)) 条")
+        }
+        buy(.feeder)
+        buy(.tree)
+        Log.debug("[商店演示] 喂食器 \(room.bowl.upgrade) 级、粮仓 \(room.bowl.stock) 碗；水箱 \(room.fountain.upgrade) 级；爬架 \(room.tree.pieces) 块；架子上猫条缺 \(room.treats.missing) 根")
+        room.bowl.level = 0.1
+        room.bowl.consume()
+        Log.debug("[商店演示] 把碗吃空了，等喂食器补粮")
+    }
+
+    // MARK: - 买
+
+    func buy(_ id: ShopItem.ID) {
+        let item = shopItem(id)
+        guard item.available, let price = item.price else { return }
+        let have = save.fish ?? 0
+        guard have >= price else { return }                 // 面板上按钮已经是"还差 N 条"了，点了也没用
+        let now = CACurrentMediaTime()
+        switch id {
+        case .feeder:
+            addFish(-price)
+            room.bowl.upgrade += 1
+            room.bowl.didUpgrade()
+            let lv = room.bowl.upgrade
+            writeDiary(lv == 1 ? L10n.tr("Bought an auto feeder", "买了自动喂食器", "買了自動餵食器")
+                               : L10n.tr("Upgraded the auto feeder to Lv \(lv)", "自动喂食器升到了 \(lv) 级", "自動餵食器升到了 \(lv) 級"))
+            cats.forEach { $0.noticeRefill(room.bowl, now) }
+        case .tank:
+            addFish(-price)
+            room.fountain.upgrade += 1
+            room.fountain.didUpgrade()
+            writeDiary(L10n.tr("Upgraded the water tank to Lv \(room.fountain.upgrade)", "饮水机的水箱升到了 \(room.fountain.upgrade) 级", "飲水機的水箱升到了 \(room.fountain.upgrade) 級"))
+        case .tree:
+            addFish(-price)
+            room.tree.addPiece()
+            let piece = room.tree.pieces - 1
+            writeDiary(L10n.tr("Added to the cat tree: \(CatTree.pieceName(piece))", "猫爬架加了一块：\(CatTree.pieceName(piece))", "貓爬架加了一塊：\(CatTree.pieceName(piece))"))
+            // 一只闲着的猫好奇地跑过去，试试新的这一层
+            let newSpots = CatTree.allSpots.filter { $0.piece == piece && $0.kind != .condo }
+            let target = newSpots.first?.id ?? (piece == 1 ? CatTree.condoID : nil)
+            if let target, let cat = cats.filter({ $0.isIdle && $0.surface == .ground }).randomElement() {
+                cat.dropPlans()
+                cat.spawnHearts(2)
+                cat.climbTree(to: target, now)
+            }
+        case .treat:
+            guard buyTreats(1) else { return }
+            room.treats.restock(1)
+        case .catnip:
+            addFish(-price)
+            sprinkleCatnip(now)
+        case .toy:
+            guard let toy = room.toys.filter(\.locked).min(by: { ($0.slot ?? 99) < ($1.slot ?? 99) }) else { return }
+            room.tryUnlock(toy)                              // 扣小鱼干、记日记都在 unlock(_:) 里
+        }
+        Log.debug("商店：买了 \(id.rawValue)，还剩 \(save.fish ?? 0) 条小鱼干")
+        persist()
+        infoPanel.refreshIfVisible()
+        room.requestFrame()
+    }
+
+    /// 撒猫薄荷：在地上的猫打滚、转圈、蹦、打呼噜，最后疯跑一阵；在高处的猫就地踩奶打呼噜
+    func sprinkleCatnip(_ now: CFTimeInterval) {
+        catnipUntil = Date().addingTimeInterval(Self.catnipCooldown)
+        writeDiary(L10n.tr("Sprinkled catnip. Everyone went wild", "撒了猫薄荷，大家都疯了", "撒了貓薄荷，大家都瘋了"))
+        for cat in cats where cat.isShowing {
+            switch cat.activity {
+            case .airborne, .dragged, .leaving, .treating: continue
+            default: break
+            }
+            if cat.inCondo { cat.leaveCondo(now) }
+            cat.dropPlans()
+            cat.cleanupPlay()
+            cat.needs.cheer(0.3)
+            cat.happyUntil = now + 8
+            for i in 0..<5 {
+                cat.particles.append(Particle(kind: .leaf, x: CGFloat(CatCanvas.centerX) + .random(in: -8...8), y: .random(in: 14...20),
+                                              vx: .random(in: -3...3), vy: .random(in: -4...(-1)), age: -CGFloat(i) * 0.15, life: 1.6))
+            }
+            if cat.surface == .ground {
+                cat.actQueue = [.spin, .hop, .purr, .zoom]
+                cat.setActivity(.rolling, now, duration: 3)
+            } else {
+                cat.actQueue = [.purr]
+                cat.startAct(.knead, now)
+            }
+        }
+        Log.debug("撒了猫薄荷")
+    }
+}

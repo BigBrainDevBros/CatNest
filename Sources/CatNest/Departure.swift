@@ -47,6 +47,7 @@ final class Departure {
         // 猫放下手里所有的事，坐好，看着你
         cat.cleanupPlay()
         cat.dropPlans()
+        cat.inCondo = false
         cat.vel = .zero
         cat.leavingRising = false
         if cat.isShowing, cat.cursorTargetX() != nil { cat.facingLeft = NSEvent.mouseLocation.x < cat.pos.x }

@@ -17,7 +17,13 @@ All notable changes, features, and fixes for this project are documented in this
 
 - **Buy Cat Treats With Fish**: Clicking the empty treat shelf spends 30 fish treats on one cat treat, and a new menu bar item restocks the shelf to three; a note explains when fish treats run short (`Sources/CatNest/Treats.swift`, `Sources/CatNest/AppGameplay.swift`, `Sources/CatNest/StatusBarController.swift`).
 
+- **Fish Shop**: A menu bar Fish Shop panel with six items (auto feeder, water tank, cat tree, treat, catnip, toy unlock), showing levels, prices, and how many fish treats are still missing (`Sources/CatNest/ShopPanel.swift`, `Sources/CatNest/AppShop.swift`).
+- **Auto Feeder And Water Tank Upgrades**: A five-level feeder hopper that refills the empty bowl from storage (4 to 25 bowls) and a three-level water tank that grows the fountain (`Sources/CatNest/Feeder.swift`).
+- **Cat Tree**: A seven-piece draggable cat tree with platforms, condo, hammock, lookout, bed, top throne, scratching post, and swinging pom-pom; cats climb, bump each other, hide in the condo, nap, scratch, bat the ball, swat down, and can be dropped onto any spot by mouse (`Sources/CatNest/CatTree.swift`, `Sources/CatNest/CatTreeBehavior.swift`).
+- **Catnip**: Sprinkling catnip from the shop makes every cat roll, spin, hop, and purr, with a three-minute cooldown (`Sources/CatNest/AppShop.swift`).
+
 ### Changed
 
 - **Breeding Pacing And Litter Limits**: Adjusted kitten breeding cooldowns and capped each cat at two kittens over its lifetime while updating build packaging metadata to `0.5.2` (`Sources/CatNest/CatInteract.swift`, `scripts/build-app.sh`).
 - **Version 0.5.3**: Build packaging metadata updated to `0.5.3` (`scripts/build-app.sh`).
+- **Version 0.5.4**: Build packaging metadata updated to `0.5.4` (`scripts/build-app.sh`).
