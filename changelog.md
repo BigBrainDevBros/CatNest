@@ -24,6 +24,7 @@ All notable changes, features, and fixes for this project are documented in this
 
 ### Changed
 
+- **Standardized `.gitignore` Architecture**: Organized `.gitignore` into explicit whitelist and ignored artifact sections aligned with workspace standards (`.gitignore`).
 - **Breeding Pacing And Litter Limits**: Adjusted kitten breeding cooldowns and capped each cat at two kittens over its lifetime while updating build packaging metadata to `0.5.2` (`Sources/CatNest/CatInteract.swift`, `scripts/build-app.sh`).
 - **Version 0.5.3**: Build packaging metadata updated to `0.5.3` (`scripts/build-app.sh`).
 - **Version 0.5.4**: Build packaging metadata updated to `0.5.4` (`scripts/build-app.sh`).
