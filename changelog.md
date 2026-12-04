@@ -29,3 +29,7 @@ All notable changes, features, and fixes for this project are documented in this
 - **Version 0.5.3**: Build packaging metadata updated to `0.5.3` (`scripts/build-app.sh`).
 - **Version 0.5.4**: Build packaging metadata updated to `0.5.4` (`scripts/build-app.sh`).
 - **Shop In The Cat Panel (0.5.5)**: The right-click cat panel gains a full-width Fish Shop button that opens the shop above the cat; build packaging metadata updated to `0.5.5` (`Sources/CatNest/InfoPanel.swift`, `scripts/build-app.sh`).
+
+### Fixed
+
+- **Documentation Policy Alignment**: Removed the emoji icon from the Fish Shop instructions in `readme.zh-cn.md`.
