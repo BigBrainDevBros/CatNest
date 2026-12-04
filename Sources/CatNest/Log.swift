@@ -6,7 +6,9 @@ enum Log {
 
     static func debug(_ message: @autoclosure () -> String) {
         guard enabled else { return }
-        // 直接写到标准输出（不经过缓冲，这样日志马上能看到；Windows 上也能用）
-        FileHandle.standardOutput.write(Data("[CatNest] \(message())\n".utf8))
+        print("[CatNest] \(message())")
+        #if !os(Windows)
+        fflush(stdout)                  // 马上输出，不等缓冲区满（Windows 上 stdout 是个宏，用不了）
+        #endif
     }
 }

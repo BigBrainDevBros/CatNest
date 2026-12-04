@@ -205,9 +205,10 @@ enum Backend {
 
     /// 准备好一切。返回 false = 已经有一个 CatNest 在运行了
     static func start() -> Bool {
-        // 只允许开一个
-        _ = CreateMutexW(nil, true, wide("Local\\CatNestSingleInstance"))
-        if GetLastError() == K.ERROR_ALREADY_EXISTS { return false }
+        // 只允许开一个。调大小时程序会重启自己，旧的那个还没退出，所以最多等 3 秒
+        let mutex = CreateMutexW(nil, false, wide("Local\\CatNestSingleInstance"))
+        let r = WaitForSingleObject(mutex, 3000)
+        if r != 0 && r != 0x80 { return false }         // 0 = 拿到了，0x80 = 上一个异常退出了也算拿到
 
         // 告诉 Windows 我们自己处理缩放（不然它会把像素画放大得模模糊糊）
         _ = SetProcessDPIAware()
@@ -260,7 +261,7 @@ enum Backend {
             _ = RunLoop.main.limitDate(forMode: .default)
             _ = RunLoop.main.run(mode: .default, before: Date())
             // 2. 所有窗口消息（鼠标、系统通知……）
-            while PeekMessageW(&msg, nil, 0, 0, K.PM_REMOVE).boolValue {
+            while PeekMessageW(&msg, nil, 0, 0, K.PM_REMOVE) {
                 if msg.message == K.WM_QUIT { return }
                 TranslateMessage(&msg)
                 DispatchMessageW(&msg)
@@ -306,7 +307,7 @@ enum Backend {
         for mon in monitorList {
             var mi = MONITORINFO()
             mi.cbSize = DWORD(MemoryLayout<MONITORINFO>.size)
-            guard GetMonitorInfoW(mon, &mi).boolValue else { continue }
+            guard GetMonitorInfoW(mon, &mi) else { continue }
             let primary = (mi.dwFlags & 1) != 0                 // MONITORINFOF_PRIMARY
             if primary { primaryHeightPx = CGFloat(mi.rcMonitor.bottom - mi.rcMonitor.top) }
             found.append((primary, mi.rcMonitor, mi.rcWork))
@@ -500,7 +501,7 @@ enum Backend {
     static func idleSeconds() -> Double {
         var lii = LASTINPUTINFO()
         lii.cbSize = UINT(MemoryLayout<LASTINPUTINFO>.size)
-        guard GetLastInputInfo(&lii).boolValue else { return 0 }
+        guard GetLastInputInfo(&lii) else { return 0 }
         return Double(GetTickCount() &- lii.dwTime) / 1000
     }
 
@@ -533,7 +534,7 @@ enum Backend {
 
     /// 一个窗口的信息。strict = 只要"正经的程序窗口"（有标题、不是工具窗口、没被系统藏起来）
     private static func info(_ h: HWND, strict: Bool) -> WindowInfo? {
-        guard IsWindowVisible(h).boolValue, !IsIconic(h).boolValue else { return nil }
+        guard IsWindowVisible(h), !IsIconic(h) else { return nil }
         if shellClasses.contains(className(of: h)) { return nil }
         let ex = DWORD(truncatingIfNeeded: GetWindowLongPtrW(h, K.GWL_EXSTYLE))
         if strict {
@@ -568,7 +569,7 @@ enum Backend {
     }
 
     static func window(_ id: CGWindowID) -> WindowInfo? {
-        guard let h = HWND(bitPattern: UInt(id)), IsWindow(h).boolValue else { return nil }
+        guard let h = HWND(bitPattern: UInt(id)), IsWindow(h) else { return nil }
         return info(h, strict: true)
     }
 
@@ -618,7 +619,7 @@ enum Backend {
     private static func addTray() {
         var nid = trayData()
         nid.uFlags = K.NIF_MESSAGE | K.NIF_ICON | K.NIF_TIP
-        trayAdded = Shell_NotifyIconW(trayAdded ? K.NIM_MODIFY : K.NIM_ADD, &nid).boolValue || trayAdded
+        trayAdded = Shell_NotifyIconW(trayAdded ? K.NIM_MODIFY : K.NIM_ADD, &nid) || trayAdded
     }
 
     private static func removeTray() {
@@ -706,8 +707,8 @@ enum Backend {
         askDone = false
         askResult = nil
         var msg = MSG()
-        while !askDone && GetMessageW(&msg, nil, 0, 0).boolValue {
-            if !IsDialogMessageW(dlg, &msg).boolValue {                    // 回车 = 确定，Esc = 取消，Tab 换输入框
+        while !askDone && GetMessageW(&msg, nil, 0, 0) {
+            if !IsDialogMessageW(dlg, &msg) {                    // 回车 = 确定，Esc = 取消，Tab 换输入框
                 TranslateMessage(&msg)
                 DispatchMessageW(&msg)
             }
