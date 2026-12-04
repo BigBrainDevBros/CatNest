@@ -1,5 +1,53 @@
-.build/
-build/
+# ==============================================================================
+# SECTION 1: WORKING & PRESERVED FILES (Explicit Whitelists)
+# ==============================================================================
+!Package.swift
+!Sources/
+!docs/
+!scripts/
+!install.sh
+!readme*.md
+!changelog.md
+!security.md
+!license
+!.gitignore
+
+# ==============================================================================
+# SECTION 2: HIDDEN & IGNORED ARTIFACTS
+# ==============================================================================
+# 2.1 System Metadata
 .DS_Store
-*.xcodeproj
+._*
+Thumbs.db
+
+# 2.2 IDEs & Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.xcuserdatad/
+xcuserdata/
+*.xcuserstate
+
+# 2.3 Build Products, Caches & Output Directories
+.build/
 .swiftpm/
+build/
+DerivedData/
+*.xcodeproj
+*.xcworkspace
+*.app/
+*.zip
+*.dmg
+
+# 2.4 Secrets, Environment Profiles & Diagnostics
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.log
+scratch/
+tmp/
+.local/
