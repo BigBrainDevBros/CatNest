@@ -146,7 +146,13 @@ final class SaveStore {
     let fileURL: URL
 
     init() {
+        #if os(Windows)
+        // Windows：放在 %APPDATA%\CatNest\（就是 C:\Users\你\AppData\Roaming）
+        let support = ProcessInfo.processInfo.environment["APPDATA"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        #else
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        #endif
         folder = support.appendingPathComponent("CatNest", isDirectory: true)
         fileURL = folder.appendingPathComponent("save.json")
     }

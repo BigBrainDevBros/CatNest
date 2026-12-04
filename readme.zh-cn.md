@@ -25,6 +25,19 @@ curl -fsSL https://raw.githubusercontent.com/BigBrainDevBros/CatNest/main/instal
 
 不想用终端？也可以在 [Releases](https://github.com/BigBrainDevBros/CatNest/releases/latest) 下载 `CatNest.zip` 手动安装，第一次打开时要按[下面的说明](#朋友第一次打开会被-macos-拦住)放行一次。
 
+## Windows 版（测试中）
+
+Windows 版还在 `windows` 分支上测试，没有正式发布。每次往这个分支推代码，GitHub 会自动在 Windows 上编译一次：
+
+1. 打开 [Actions → Windows build](https://github.com/BigBrainDevBros/CatNest/actions/workflows/windows.yml)，点最新一次绿色的运行
+2. 页面最下面 Artifacts 里下载 `CatNest-windows`（要登录 GitHub），解压
+3. 双击 `CatNest.exe`。第一次会弹出蓝色的"Windows 已保护你的电脑"，点"更多信息" → "仍要运行"
+
+- 需要 64 位 Windows 10 或 11。文件夹里的 `.dll` 是 Swift 运行库，要和 exe 放在一起
+- 猫走在任务栏上方（任务栏不在底部或者自动隐藏时，走在屏幕底边）
+- 没有菜单栏：右下角通知区域有一个猫爪图标，点它弹出菜单；右键猫一样能打开面板
+- 存档在 `%APPDATA%\CatNest\`
+
 ## 从源代码运行
 
 ```bash
@@ -302,13 +315,25 @@ Dock 最左端有一个小橱柜：**单击**打开，上方会弹出置物架�
 | `CatNeeds.swift` | 饱食度、精力、心情、亲密度的规则，以及它们带来的行为：去吃饭喝水、讨食讨水、闷闷不乐、疯跑、找你、迎接、送玩具 |
 | `CatPlay.swift` | 猫怎么玩每一种玩具：走过去、拍、扑、叼、钻箱子、跳起来够东西…… |
 | `StatusBarController.swift` | 菜单栏图标和菜单 |
+| `MenuInfo.swift` | 菜单里要显示的那些字（名字、毛色、陪伴时长、日记……），Mac 菜单栏和 Windows 托盘共用 |
 | `CatTree.swift` | 猫爬架：每一层的位置和种类、像素画、荡来荡去的毛线球、拖动爬架、点门点球 |
 | `CatTreeBehavior.swift` | 猫在爬架上的行为：一层层跳、抢位置、进出猫窝、磨爪、拍球、往下拍、跳下来 |
 | `ShopPanel.swift` | 小鱼干商店的窗口：六张卡片、价格、按钮状态，全部用代码画 |
 | `AppShop.swift` | 商店的规则：价格表、买了每样东西之后发生什么、撒猫薄荷 |
 | `InfoPanel.swift` | 右键弹出的信息面板：全部用代码画（像素木框、进度条、按钮），自己处理悬停和点击 |
 | `AppDelegate.swift` | 总管：启动时装配一切，管理每只猫的存档、领养、出生、大小，监听睡眠 / 切换桌面 / 显示器变化 |
-| `CatNestApp.swift` | 程序入口（`@main`），解析命令行参数 |
+| `CatNestApp.swift` | Mac 版程序入口（`@main`） |
+| `AppDelegateMac.swift` | 只有 Mac 才有的部分：监听睡眠、切换桌面、显示器变化，弹出改名的对话框 |
+| `LaunchOptions.swift` | 解析命令行参数（`--debug` 那些），两个系统共用 |
+| `Platform.swift` | 计时器、延时、读键盘鼠标空闲时间：Mac 和 Windows 各有一份实现，共用代码只调这里 |
+| `Log.swift` | 调试日志（`--debug` 时打印） |
+| `WindowInfo.swift` | "别的程序的一个窗口"的数据结构 |
+| `PixelInput.swift` | 鼠标事件协议，以及窗口什么时候让鼠标穿过去 |
+| `WinKit.swift` | Windows 版第一部分：模仿 AppKit 的颜色、字体、文字、图片和画布，让共用代码在 Windows 上也能画东西 |
+| `WinWindows.swift` | Windows 版第二部分：模仿 AppKit 的屏幕、鼠标事件、视图和窗口，把画好的东西交给后端显示 |
+| `WinSystem.swift` | Windows 版第三部分：找别的窗口、托盘图标和菜单、Windows 版程序入口 |
+| `WinBackend.swift` | 真正调用 Win32 的那一层：透明分层窗口、托盘、任务栏位置、键盘计数、文字渲染、主循环 |
+| `WinStub.swift` | `WinBackend` 的空壳：只在 Mac 上跑 `scripts/check-windows.sh` 做类型检查时用 |
 | `DevTools.swift` | 调试日志、导出精灵图和图标 |
 
 ### 关于 Dock 的位置

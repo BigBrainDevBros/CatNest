@@ -22,10 +22,12 @@ All notable changes, features, and fixes for this project are documented in this
 - **Cat Tree**: A seven-piece draggable cat tree with platforms, condo, hammock, lookout, bed, top throne, scratching post, and swinging pom-pom; cats climb, bump each other, hide in the condo, nap, scratch, bat the ball, swat down, and can be dropped onto any spot by mouse (`Sources/CatNest/CatTree.swift`, `Sources/CatNest/CatTreeBehavior.swift`).
 - **Catnip**: Sprinkling catnip from the shop makes every cat roll, spin, hop, and purr, with a three-minute cooldown (`Sources/CatNest/AppShop.swift`).
 
+- **Windows Port (Testing)**: Shared gameplay code now builds on Windows through a small AppKit look-alike layer (`WinKit.swift`, `WinWindows.swift`, `WinSystem.swift`) over a Win32 backend with layered windows, a tray icon menu, taskbar ground, and raw-input key counting (`WinBackend.swift`). GitHub Actions builds `CatNest-windows.zip` on the `windows` branch, and `scripts/check-windows.sh` typechecks the Windows code on a Mac.
 - **Hand Feeding**: Drag kibble out of the food bowl and drop it on a cat to hand-feed it, or toss it on the floor for the nearest cat; hungry cats gain bond from hand feeding (`Sources/CatNest/Feeder.swift`, `Sources/CatNest/Treats.swift`, `Sources/CatNest/CatActs.swift`).
 
 ### Changed
 
+- **Platform Neutral Core**: Timers, delays, idle time, logging, launch options, and window info moved out of AppKit-only code so both platforms share them (`Platform.swift`, `LaunchOptions.swift`, `Log.swift`, `WindowInfo.swift`, `PixelInput.swift`, `MenuInfo.swift`, `AppDelegateMac.swift`).
 - **Standardized `.gitignore` Architecture**: Organized `.gitignore` into explicit whitelist and ignored artifact sections aligned with workspace standards (`.gitignore`).
 - **Breeding Pacing And Litter Limits**: Adjusted kitten breeding cooldowns and capped each cat at two kittens over its lifetime while updating build packaging metadata to `0.5.2` (`Sources/CatNest/CatInteract.swift`, `scripts/build-app.sh`).
 - **Version 0.5.3**: Build packaging metadata updated to `0.5.3` (`scripts/build-app.sh`).
