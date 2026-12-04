@@ -52,6 +52,23 @@ enum TreatArt {
         return g
     }
 
+    /// 一小撮猫粮（从碗里抓出来的）。step 0 = 满满一撮，1 = 吃了一半，2 = 只剩两粒
+    static func kibble(step: Int) -> PixelGrid {
+        let (w, h) = stickSize
+        var g = PixelGrid(width: w, height: h)
+        var p = Part()
+        let y = ToyArtist.foot, cx = w / 2
+        // 每一粒是 (x, y, 亮不亮)，按"吃的顺序"倒着排：最后几粒最后才被吃掉
+        let grains: [(Int, Int, Bool)] = [(-1, 0, false), (1, 0, true), (-3, 0, true), (3, 0, false),
+                                          (0, 1, true), (-2, 1, false), (2, 1, true)]
+        let keep = [7, 4, 2][min(max(step, 0), 2)]
+        for (dx, dy, light) in grains.prefix(keep) {
+            p.add(cx + dx, y + dy, light ? .foodLight : .food)
+        }
+        g.stamp(p, outline: .full)
+        return g
+    }
+
     /// 猫嘴边的那一截：越吃越短（step 0 最长）。从左上（嘴）斜着往右下
     static func mouthStick(step: Int, facingLeft: Bool) -> PixelGrid {
         let len = [7, 5, 3][min(max(step, 0), 2)]
@@ -69,9 +86,16 @@ enum TreatArt {
 }
 
 /// 一根离开了架子的猫条：被你拎着、正在掉、或者躺在地上等猫来吃。
+/// 从碗里抓出来的一小撮猫粮也用它（isKibble = true），玩法一样：拎着、扔、猫跑来吃。
 @MainActor
 final class TreatStick: PixelMouseHandler {
-    enum State { case held, falling, resting, gone }
+    /// served = 放在猫嘴边、正在被吃（只有猫粮会这样，猫条是叼起来吃的）
+    enum State { case held, falling, resting, served, gone }
+
+    /// true = 这是一小撮猫粮，不是猫条
+    let isKibble: Bool
+    /// 这撮猫粮有多少（1 = 正好一顿的量）
+    var amount: Double = 1
 
     unowned let room: Playroom
     private(set) var state: State
@@ -83,16 +107,17 @@ final class TreatStick: PixelMouseHandler {
     private let panel: PetPanel
     private let view: PixelView
     private var box: GridBox?
-    private var shownLying: Bool?
+    private var shownKey: Int?
     private var drag = DragTracker()
 
-    /// 有猫正跑过来吃它
-    var isClaimed: Bool { claimedBy?.pendingTreat === self }
+    /// 有猫正跑过来吃它（或者正在吃）
+    var isClaimed: Bool { claimedBy?.pendingTreat === self || claimedBy?.kibble === self }
     var isMoving: Bool { state == .held || state == .falling }
 
-    init(room: Playroom, at p: CGPoint, state: State) {
+    init(room: Playroom, at p: CGPoint, state: State, kibble: Bool = false) {
         self.room = room
         self.state = state
+        isKibble = kibble
         pos = p
         let size = NSSize(width: CGFloat(TreatArt.stickSize.w) * ps, height: CGFloat(TreatArt.stickSize.h) * ps)
         panel = PetPanel(size: size, level: state == .held ? PetPanel.Layer.held : PetPanel.Layer.toys)
@@ -115,9 +140,32 @@ final class TreatStick: PixelMouseHandler {
             }
         case .resting:
             if pos.y > ground.y + 0.5 { state = .falling } else { pos.y = ground.y }   // 地面变了（进出全屏）
-        case .held, .gone:
+        case .held, .served, .gone:
             break
         }
+    }
+
+    /// 放到猫嘴边，开始被吃
+    func serve(at p: CGPoint, by cat: CatController) {
+        state = .served
+        pos = p
+        vel = .zero
+        claimedBy = cat
+        panel.level = PetPanel.Layer.toys
+    }
+
+    /// 吃到一半猫被叫走了：剩下的留在原地，谁都可以来吃（在高处的话掉下去）
+    func abandon() {
+        guard state == .served else { return }
+        claimedBy = nil
+        state = .falling
+    }
+
+    /// 猫粮吃到第几口了（0 满，2 快吃完）
+    private var eatStep: Int {
+        guard state == .served, let c = claimedBy else { return 0 }
+        let p = (CACurrentMediaTime() - c.activityStart) / max(0.1, c.activityEnd - c.activityStart)
+        return min(2, max(0, Int(p * 3)))
     }
 
     func render(hidden: Bool) {
@@ -126,9 +174,10 @@ final class TreatStick: PixelMouseHandler {
             return
         }
         let lying = state == .resting
-        if lying != shownLying {
-            shownLying = lying
-            let grid = TreatArt.stick(lying: lying)
+        let key = isKibble ? eatStep : (lying ? 1 : 0)
+        if key != shownKey {
+            shownKey = key
+            let grid = isKibble ? TreatArt.kibble(step: key) : TreatArt.stick(lying: lying)
             box = grid.boundingBox
             view.items = [DrawItem(image: grid.makeImage(palette: room.art.palette), x: 0, y: 0)]
             view.needsDisplay = true
@@ -157,7 +206,7 @@ final class TreatStick: PixelMouseHandler {
     }
 
     func moveHeld(to p: CGPoint) {
-        pos = CGPoint(x: p.x, y: p.y - 6 * ps)          // 鼠标捏在猫条中间
+        pos = CGPoint(x: p.x, y: p.y - (isKibble ? 3 : 6) * ps)   // 鼠标捏在猫条中间 / 猫粮上面
         drag.add(p, CACurrentMediaTime())
         render(hidden: room.hidden)
     }
@@ -245,7 +294,7 @@ final class TreatShelf: PixelMouseHandler {
     /// 架子在屏幕上的位置
     var frame: CGRect { panel.frame }
     /// 存档里记的数量：地上没吃的也算，下次打开它们回到架子上
-    var savedCount: Int { count + sticks.count }
+    var savedCount: Int { count + sticks.filter { !$0.isKibble }.count }
     var heldStick: TreatStick? { sticks.first { $0.state == .held } }
     /// 躺在地上、还没有猫来吃的猫条
     var freeStick: TreatStick? { sticks.first { $0.state == .resting && !$0.isClaimed } }
@@ -344,9 +393,29 @@ final class TreatShelf: PixelMouseHandler {
         room.requestFrame()
     }
 
+    /// 从碗里抓出一小撮猫粮，拿在手上（amount = 是一顿的几分之几）
+    func scoopKibble(at p: CGPoint, amount: Double) -> TreatStick {
+        let k = TreatStick(room: room, at: p, state: .held, kibble: true)
+        k.amount = amount
+        sticks.append(k)
+        k.beginHeld(at: p)
+        Log.debug("从碗里抓了一撮猫粮（\(Int((amount * 100).rounded()))% 顿）")
+        room.requestFrame()
+        return k
+    }
+
     /// 你松手了：落在猫身上就直接开吃，否则掉到地上
     func release(_ stick: TreatStick, at p: CGPoint) {
         let now = CACurrentMediaTime()
+        if stick.isKibble {
+            if let cat = room.cats.first(where: { $0.isUnder(p) && $0.canTakeKibble }) {
+                cat.startKibble(stick, now)
+            } else {
+                stick.letGo()
+            }
+            room.requestFrame()
+            return
+        }
         if let cat = room.cats.first(where: { $0.isUnder(p) && $0.canTakeTreat }) {
             stick.remove()
             cat.startTreat(now)
@@ -402,6 +471,33 @@ final class TreatShelf: PixelMouseHandler {
 
     func pixelRightMouseDown(_ view: PixelView, with event: NSEvent) {
         room.onRightClick?(panel.frame)
+    }
+
+    /// --debug-kibble：自动演示手喂猫粮。先抓一撮直接喂到猫身上，再抓一撮扔到地上
+    func runKibbleDemo() {
+        Task { @MainActor in
+            func wait(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            @MainActor func scoop(at p: CGPoint) -> TreatStick {
+                let bowl: Station = room.bowl
+                let take = min(bowl.portion, max(bowl.level, 0.05))
+                bowl.level = max(0, bowl.level - take)
+                return scoopKibble(at: p, amount: take / bowl.portion)
+            }
+            await wait(4)
+            if let cat = room.cats.first(where: \.canTakeKibble) {
+                let p = CGPoint(x: cat.pos.x, y: cat.pos.y + cat.catHeight * 0.5)
+                Log.debug("[演示] 把一撮猫粮放到 \(cat.name) 身上（饱食 \(Int(cat.needs.fullness * 100))%）")
+                let k = scoop(at: p)
+                release(k, at: p)
+            }
+            await wait(9)
+            let p = CGPoint(x: room.bowl.pos.x - 160, y: room.bowl.pos.y + 120)
+            Log.debug("[演示] 把一撮猫粮扔到地上")
+            let k = scoop(at: p)
+            release(k, at: p)
+            await wait(16)
+            Log.debug("[演示] 结束：碗里 \(Int(room.bowl.level * 100))%，地上还有 \(sticks.filter(\.isKibble).count) 撮猫粮")
+        }
     }
 
     /// --debug-treat：自动演示。先让一根掉到地上，再把一根直接喂到猫嘴边

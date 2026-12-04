@@ -155,6 +155,9 @@ extension AppDelegate {
         case .ateTreat:
             addFish(3)
             writeDiary(L10n.tr("\(n) had a treat and bounced with joy", "\(n)吃了一根猫条，开心得直蹦", "\(n)吃了一根貓條，開心得直蹦"))
+        case .handFed:                                     // 不发小鱼干：碗是免费加满的
+            writeDiary(L10n.tr("\(n) ate kibble right out of your hand", "\(n)从你手里吃了一撮猫粮", "\(n)從你手裡吃了一撮貓糧"),
+                       key: "handfed-\(cat.id)", every: hour)
         case .bondUp(let level):
             addFish(5)
             writeDiary(L10n.tr("\(n)'s bond with you reached level \(level)", "\(n)和你的亲密度升到了 \(level) 级", "\(n)和你的親密度升到了 \(level) 級"))

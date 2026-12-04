@@ -22,6 +22,8 @@ All notable changes, features, and fixes for this project are documented in this
 - **Cat Tree**: A seven-piece draggable cat tree with platforms, condo, hammock, lookout, bed, top throne, scratching post, and swinging pom-pom; cats climb, bump each other, hide in the condo, nap, scratch, bat the ball, swat down, and can be dropped onto any spot by mouse (`Sources/CatNest/CatTree.swift`, `Sources/CatNest/CatTreeBehavior.swift`).
 - **Catnip**: Sprinkling catnip from the shop makes every cat roll, spin, hop, and purr, with a three-minute cooldown (`Sources/CatNest/AppShop.swift`).
 
+- **Hand Feeding**: Drag kibble out of the food bowl and drop it on a cat to hand-feed it, or toss it on the floor for the nearest cat; hungry cats gain bond from hand feeding (`Sources/CatNest/Feeder.swift`, `Sources/CatNest/Treats.swift`, `Sources/CatNest/CatActs.swift`).
+
 ### Changed
 
 - **Standardized `.gitignore` Architecture**: Organized `.gitignore` into explicit whitelist and ignored artifact sections aligned with workspace standards (`.gitignore`).

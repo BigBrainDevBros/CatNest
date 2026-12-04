@@ -70,6 +70,7 @@ final class CatController: NSObject, PixelMouseHandler {
     weak var pendingStation: Station?   // 正走向的碗 / 饮水机
     weak var usingStation: Station?     // 正在吃 / 喝的碗 / 饮水机
     weak var pendingTreat: TreatStick?  // 正跑过去要吃的猫条
+    weak var kibble: TreatStick?        // 正在吃的那撮猫粮（你从碗里抓给它的）
     var actQueue: [Act] = []            // 排着队要做的小动作（吃完猫条的庆祝、睡醒后的哈欠）
     var nextActFxAt: CFTimeInterval = 0 // 下一次冒爱心 / 音符的时间
     var onEvent: (@MainActor (CatEvent) -> Void)?   // 发生了值得记一笔的事（记日记、发小鱼干）

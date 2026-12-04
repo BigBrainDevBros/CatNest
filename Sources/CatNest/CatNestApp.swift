@@ -64,6 +64,7 @@ enum CatNestApp {
         options.debugFast = arguments.contains("--debug-fast")
         options.debugCabinet = arguments.contains("--debug-cabinet")
         options.debugTreat = arguments.contains("--debug-treat")
+        options.debugKibble = arguments.contains("--debug-kibble")
         options.debugTree = arguments.contains("--debug-tree")
         options.debugShop = arguments.contains("--debug-shop")
         options.debugDepart = arguments.contains("--debug-depart")

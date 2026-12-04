@@ -56,7 +56,13 @@ extension CatController {
     func setActivity(_ a: Activity, _ now: CFTimeInterval, duration: Double = 0) {
         if a != activity { Log.debug("\(activity) → \(a)") }
         activity = a
-        if a != .eating { usingStation = nil }        // 被打断了就不算吃完
+        if a != .eating {                             // 被打断了就不算吃完
+            usingStation = nil
+            if let k = kibble {                       // 手喂的猫粮没吃完：留在原地
+                kibble = nil
+                k.abandon()
+            }
+        }
         activityStart = now
         activityEnd = now + (debugFast ? duration * 0.2 : duration)
     }
@@ -190,7 +196,7 @@ extension CatController {
     /// 一件事的时间到了
     func finishActivity(_ now: CFTimeInterval) {
         if activity == .eating {
-            if let s = usingStation { finishUsing(s) }
+            if let s = usingStation { finishUsing(s) } else if let k = kibble { finishKibble(k, now) }
             spawnHearts(2)
             setActivity(.licking, now, duration: .random(in: 3...5))   // 吃完舔舔嘴
             return
