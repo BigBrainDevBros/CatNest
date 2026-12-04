@@ -15,11 +15,13 @@ final class InfoPanelController: NSObject {
     var onScale: (@MainActor (Int) -> Void)?        // -1 = 小一档，+1 = 大一档
     var onToggleHidden: (@MainActor () -> Void)?
     var onQuit: (@MainActor () -> Void)?
+    var onShop: (@MainActor (CGRect) -> Void)?     // 打开小鱼干商店（传入猫的位置，商店弹在猫上方）
 
     private let panel: PetPanel
     private let view: InfoPanelView
     private var timer: Timer?
     private var monitors: [Any] = []
+    private var lastAnchor: CGRect = .zero          // 上次弹出时猫在哪
 
     override init() {
         view = InfoPanelView(frame: NSRect(origin: .zero, size: InfoPanelView.size))
@@ -35,6 +37,7 @@ final class InfoPanelController: NSObject {
 
     /// 在 anchor（屏幕坐标里猫 / 玩具的位置）上方弹出；上面放不下就放下面
     func show(near anchor: CGRect) {
+        lastAnchor = anchor
         refresh()
         let size = InfoPanelView.size
         let vf = (NSScreen.screens.first { $0.frame.contains(CGPoint(x: anchor.midX, y: anchor.midY)) }
@@ -127,6 +130,9 @@ final class InfoPanelController: NSObject {
             onToggleHidden?()
         case .quit:
             onQuit?()
+        case .shop:
+            close()                                  // 先关面板，再开商店
+            onShop?(lastAnchor)
         case .close:
             close()
         }
@@ -138,9 +144,9 @@ final class InfoPanelController: NSObject {
 /// 面板本身：全部用代码画（像素风的木框、纸张、按钮），按钮的点击也自己判断。
 /// isFlipped = true：坐标原点在左上角、y 向下，排版文字更直观。
 final class InfoPanelView: NSView {
-    enum Button: CaseIterable { case feed, water, cabinet, adopt, hide, quit, rename, scaleDown, scaleUp, close }
+    enum Button: CaseIterable { case feed, water, cabinet, adopt, shop, hide, quit, rename, scaleDown, scaleUp, close }
 
-    static let size = NSSize(width: 288, height: 461)
+    static let size = NSSize(width: 288, height: 503)
     var info: MenuInfo? { didSet { needsDisplay = true } }
     var portrait: CGImage? { didSet { needsDisplay = true } }
     var onButton: ((Button) -> Void)?
@@ -186,11 +192,12 @@ final class InfoPanelView: NSView {
         case .water: return NSRect(x: pad + w + 8, y: top, width: w, height: h)
         case .cabinet: return NSRect(x: pad, y: top + h + 8, width: w, height: h)
         case .adopt: return NSRect(x: pad + w + 8, y: top + h + 8, width: w, height: h)
-        case .hide: return NSRect(x: pad, y: top + (h + 8) * 2, width: w, height: h)
-        case .quit: return NSRect(x: pad + w + 8, y: top + (h + 8) * 2, width: w, height: h)
+        case .shop: return NSRect(x: pad, y: top + (h + 8) * 2, width: w * 2 + 8, height: h)   // 整行宽
+        case .hide: return NSRect(x: pad, y: top + (h + 8) * 3, width: w, height: h)
+        case .quit: return NSRect(x: pad + w + 8, y: top + (h + 8) * 3, width: w, height: h)
         case .rename: return renameRect
-        case .scaleDown: return NSRect(x: bounds.width - pad - 126, y: top + (h + 8) * 3, width: 30, height: 26)
-        case .scaleUp: return NSRect(x: bounds.width - pad - 30, y: top + (h + 8) * 3, width: 30, height: 26)
+        case .scaleDown: return NSRect(x: bounds.width - pad - 126, y: top + (h + 8) * 4, width: 30, height: 26)
+        case .scaleUp: return NSRect(x: bounds.width - pad - 30, y: top + (h + 8) * 4, width: 30, height: 26)
         case .close: return NSRect(x: bounds.width - 33, y: 12, width: 21, height: 21)
         }
     }
@@ -216,6 +223,7 @@ final class InfoPanelView: NSView {
         case .rename: return L10n.tr("Rename", "改名", "改名")
         case .scaleDown: return "−"
         case .scaleUp: return "+"
+        case .shop: return L10n.tr("🛒 Fish Shop", "🛒 小鱼干商店", "🛒 小魚乾商店")
         case .hide: return L10n.tr("🙈 Hide Cat", "🙈 隐藏猫咪", "🙈 隱藏貓咪")
         case .quit: return L10n.tr("👋 Quit", "👋 退出", "👋 退出")
         case .close: return ""
@@ -319,7 +327,7 @@ final class InfoPanelView: NSView {
         draw(info.traitLine, at: NSPoint(x: pad, y: 260), font: Self.font(12, .bold), color: C.text)     // 性格和最爱的玩具
 
         // 按钮
-        for button in [Button.feed, .water, .cabinet, .adopt, .hide, .quit, .scaleDown, .scaleUp] { drawButton(button) }
+        for button in [Button.feed, .water, .cabinet, .adopt, .shop, .hide, .quit, .scaleDown, .scaleUp] { drawButton(button) }
         // 大小：− 100% +（换一档后 App 会自动重启一下）
         let down = rect(for: .scaleDown), up = rect(for: .scaleUp)
         draw(L10n.tr("Overall Size", "所有东西的大小", "所有東西的大小"), at: NSPoint(x: pad, y: down.minY + 5), font: Self.font(12, .medium), color: C.sub)

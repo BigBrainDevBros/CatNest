@@ -130,6 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         infoPanel.onScale = { [unowned self] step in self.changeScale(by: step) }
         infoPanel.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
         infoPanel.onQuit = { NSApp.terminate(nil) }
+        infoPanel.onShop = { [unowned self] anchor in self.openShop(near: anchor) }
         room.onRightClick = { [unowned self] rect in self.showPanel(for: self.cats[0], near: rect) }
 
         loop.start()
