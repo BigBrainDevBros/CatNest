@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// 猫在猫爬架上能做的事（挑选时用）
 enum TreeChoice {

@@ -1,16 +1,8 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
 
 /// 调试日志：用 --debug 启动时才打印
 @MainActor
-enum Log {
-    static var enabled = false
-
-    static func debug(_ message: @autoclosure () -> String) {
-        guard enabled else { return }
-        print("[CatNest] \(message())")
-        fflush(stdout)
-    }
-}
 
 /// 开发小工具：导出精灵图、导出 App 图标。不会启动桌面宠物。
 enum DevTools {
@@ -349,3 +341,4 @@ enum DevTools {
         try? data.write(to: url)
     }
 }
+#endif

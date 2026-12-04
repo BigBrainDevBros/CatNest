@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// 猫条的像素画
 enum TreatArt {

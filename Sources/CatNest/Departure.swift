@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// "去喵星"的动画：
 /// 告别（坐好、冒爱心）→ 飞碟从天上降下来 → 光柱亮起、猫被慢慢吸上去 → 飞碟带着它飞走。

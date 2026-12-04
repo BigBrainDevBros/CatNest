@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// 飘在空中的小东西（爱心、Zzz、音符、泡泡……）。坐标单位是像素格，相对所在窗口的左下角。
 struct Particle {

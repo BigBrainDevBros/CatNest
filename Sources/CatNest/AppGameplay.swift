@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// 玩法规则：性格、最爱的玩具、小鱼干、玩具解锁、猫日记、跟你的电脑互动、去喵星。
 /// 写成 AppDelegate 的 extension，因为这些都要读写存档。
@@ -19,7 +28,7 @@ extension AppDelegate {
             }
         }
         if save.fish == nil { save.fish = 0 }
-        lastKeyCount = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
+        lastKeyCount = SystemInput.keyDownCount()
         launchedAt = Date()
     }
 
@@ -200,7 +209,7 @@ extension AppDelegate {
 
         // 2. 你在飞快地打字：连续 6 秒都在敲，就有一只闲着的猫在旁边"踩键盘"
         //    （只读"按键总次数"，不知道你按了什么键，也不需要任何权限）
-        let keys = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
+        let keys = SystemInput.keyDownCount()
         let typed = keys &- lastKeyCount
         lastKeyCount = keys
         typingTicks = typed >= 6 ? typingTicks + 1 : max(0, typingTicks - 1)
@@ -211,14 +220,12 @@ extension AppDelegate {
         }
 
         // 3. 你发呆了一分多钟（还没到"离开"的 3 分钟）：一只猫走到鼠标旁边陪你
-        if let anyInput = CGEventType(rawValue: ~0) {
-            let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
-            if idle < 5 {
-                idleVisited = false
-            } else if idle > 75, idle < 170, !idleVisited, let cat = cats.filter(\.isIdle).randomElement() {
-                idleVisited = true
-                cat.keepCompany(now)
-            }
+        let idle = SystemInput.idleSeconds()
+        if idle < 5 {
+            idleVisited = false
+        } else if idle > 75, idle < 170, !idleVisited, let cat = cats.filter(\.isIdle).randomElement() {
+            idleVisited = true
+            cat.keepCompany(now)
         }
 
         // 4. 整点：闲着的猫伸个懒腰
@@ -248,8 +255,7 @@ extension AppDelegate {
 
     /// 主人是不是就在电脑前：最近 10 秒内有过鼠标或键盘操作（只读"多久没动"，不需要权限）
     private var ownerIsHere: Bool {
-        guard let anyInput = CGEventType(rawValue: ~0) else { return true }
-        return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput) < 10
+        SystemInput.idleSeconds() < 10
     }
 
     private func departureTick() {

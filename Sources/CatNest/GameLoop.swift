@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// 总循环：整个 App 只有这一个计时器，每一帧依次更新玩具、每只猫，然后把它们画出来。
 /// （以前是猫自己带着计时器，有了多只猫之后就得把循环拿出来。）
@@ -58,7 +67,7 @@ final class GameLoop: NSObject {
         if isRunning { tick() }
     }
 
-    @objc private func tick() {
+    private func tick() {
         let now = CACurrentMediaTime()
         let dt = CGFloat(min(max(now - lastTick, 0), 0.25))   // 卡顿后别一下子瞬移
         lastTick = now
@@ -96,14 +105,13 @@ final class GameLoop: NSObject {
         timerFPS = fps
         Log.debug(String(format: "帧率 → %.0f fps", fps))
         guard fps > 0 else { return }
-        let t = Timer(timeInterval: 1 / fps, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
-        t.tolerance = 0.1 / fps                    // 允许系统稍微合并唤醒，省电
-        RunLoop.main.add(t, forMode: .common)      // .common：菜单打开时动画也不停
-        timer = t
+        // tolerance：允许系统稍微合并唤醒，省电
+        timer = makeTimer(1 / fps, tolerance: 0.1 / fps) { [unowned self] in self.tick() }
     }
 
     /// 动画时告诉 macOS 别让我们"App Nap"（被节流），睡觉/隐藏时就放开
     private func updateNapPrevention(active: Bool) {
+        #if os(macOS)
         if active, napToken == nil {
             napToken = ProcessInfo.processInfo.beginActivity(
                 options: .userInitiatedAllowingIdleSystemSleep, reason: "CatNest 动画")
@@ -111,5 +119,6 @@ final class GameLoop: NSObject {
             ProcessInfo.processInfo.endActivity(token)
             napToken = nil
         }
+        #endif
     }
 }

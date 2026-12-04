@@ -1,4 +1,7 @@
+import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 /// 10 种玩具。rawValue 会写进存档。
 enum ToyKind: String, Codable, CaseIterable {

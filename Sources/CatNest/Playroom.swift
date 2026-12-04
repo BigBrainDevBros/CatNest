@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// "游戏室"：管着柜子和所有玩具。
 /// 它没有自己的计时器，由猫的主循环每帧调用 step / render（这样整个 App 只有一个主循环）。

@@ -1,4 +1,11 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
 
 /// 新手教程的一步：标题、说明，还有气泡要指着谁
 struct TutorialStep {
@@ -101,9 +108,7 @@ final class TutorialController: NSObject {
 
     private func startFollowing() {
         guard timer == nil else { return }
-        let t = Timer(timeInterval: 0.25, target: self, selector: #selector(follow), userInfo: nil, repeats: true)
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
+        timer = makeTimer(0.25) { [unowned self] in self.follow() }
     }
 
     func start(catName: String) {
@@ -153,7 +158,7 @@ final class TutorialController: NSObject {
         onFinish?()
     }
 
-    @objc private func follow() { place() }
+    private func follow() { place() }
 
     /// --debug-tutorial：每 2 秒自己点一次"下一步"，一直点到结束（测试用）
     func autoAdvance() {

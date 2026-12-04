@@ -1,4 +1,6 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 import Foundation
 
 /// 像素的"颜料编号"。真正的颜色由 Palette 决定。
@@ -182,6 +184,19 @@ struct PixelGrid {
 
     /// 生成一张 1 格 = 1 像素的小图。显示时再用"最近邻"放大，保持像素颗粒感。
     func makeImage(palette: Palette) -> CGImage {
+        #if !canImport(CoreGraphics)
+        // Windows：直接拼出 0xAARRGGBB 的像素（第 0 行在最上面）
+        var px = [UInt32](repeating: 0, count: width * height)
+        for y in 0..<height {
+            for x in 0..<width {
+                let ink = cells[y * width + x]
+                if ink == .clear { continue }
+                let (r, g, b) = palette.color(ink).bytes
+                px[(height - 1 - y) * width + x] = 0xFF00_0000 | UInt32(r) << 16 | UInt32(g) << 8 | UInt32(b)
+            }
+        }
+        return CGImage(width: width, height: height, pixels: px)
+        #else
         var bytes = [UInt8](repeating: 0, count: width * height * 4)
         for y in 0..<height {
             for x in 0..<width {
@@ -200,6 +215,7 @@ struct PixelGrid {
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: false,
                        intent: .defaultIntent)!
+        #endif
     }
 
     /// 只要有内容的那一块（比如把玩具缩小放进柜子格子里）

@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// 小鱼干商店：卖什么、多少钱、买了之后发生什么。面板的样子在 ShopPanel.swift。
 ///
@@ -105,7 +114,7 @@ extension AppDelegate {
     }
 
     /// --debug-shop：每样东西买一遍，再把碗清空，看喂食器会不会自己补
-    @objc func runShopDemo() {
+    func runShopDemo() {
         addFish(2000)
         openShop(near: nil)
         for id in ShopItem.ID.allCases {

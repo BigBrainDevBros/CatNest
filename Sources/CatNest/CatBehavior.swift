@@ -1,4 +1,11 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
 
 /// 猫此刻在做什么（状态机的"状态"）
 enum Activity: Equatable {

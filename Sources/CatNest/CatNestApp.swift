@@ -1,3 +1,4 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
 
 /// 程序入口。`@main` 标记的类型里的 static func main() 就是程序开始运行的地方。
@@ -51,38 +52,7 @@ enum CatNestApp {
             return
         }
 
-        var options = LaunchOptions()
-        if let v = value(after: "--preview-stage") {
-            guard let stage = LifeStage(argument: v) else {
-                print(L10n.tr("--preview-stage must be kitten / young / adult", "--preview-stage 只能是 kitten / young / adult"))
-                exit(1)
-            }
-            options.previewStage = stage
-        }
-        options.debugLog = arguments.contains("--debug")
-        options.debugSleep = arguments.contains("--debug-sleep")
-        options.debugFast = arguments.contains("--debug-fast")
-        options.debugCabinet = arguments.contains("--debug-cabinet")
-        options.debugTreat = arguments.contains("--debug-treat")
-        options.debugKibble = arguments.contains("--debug-kibble")
-        options.debugTree = arguments.contains("--debug-tree")
-        options.debugShop = arguments.contains("--debug-shop")
-        options.debugDepart = arguments.contains("--debug-depart")
-        options.debugTutorial = arguments.contains("--debug-tutorial")
-        options.debugPanel = arguments.contains("--debug-panel")
-        options.debugBreed = arguments.contains("--debug-breed")
-        options.debugRename = arguments.contains("--debug-rename")
-        if let v = value(after: "--debug-needs") {
-            options.debugNeeds = v.split(separator: ",").compactMap { Double($0) }
-        }
-        if let v = value(after: "--debug-play") {
-            guard let kind = ToyKind(rawValue: v) else {
-                let choices = ToyKind.allCases.map(\.rawValue).joined(separator: " / ")
-                print(L10n.tr("--debug-play options: \(choices)", "--debug-play 可选：\(choices)"))
-                exit(1)
-            }
-            options.debugPlay = kind
-        }
+        guard let options = LaunchOptions.parse(arguments) else { exit(1) }
 
         // 启动 AppKit。app.delegate 是弱引用，所以要用 withExtendedLifetime 保证 delegate 一直活着。
         let app = NSApplication.shared
@@ -93,3 +63,4 @@ enum CatNestApp {
         }
     }
 }
+#endif

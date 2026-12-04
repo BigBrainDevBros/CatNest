@@ -1,6 +1,16 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
+#if canImport(AppKit) && !WINSHIM
 /// 找 Dock 的真实位置。
 ///
 /// macOS 没有公开 API 能拿到 Dock 有多宽（Dock 的窗口是铺满整个屏幕的透明窗口）。
@@ -40,6 +50,25 @@ enum DockLocator {
         return cached
     }
 }
+#else
+/// Windows 版：没有 Dock，地面就是任务栏顶上。
+/// 任务栏在屏幕底边、而且没有设成"自动隐藏"时才算；在侧边、顶上或者自动隐藏，就落到屏幕最底边。
+@MainActor
+enum DockLocator {
+    private static var cached: CGRect?
+    private static var cachedAt: CFTimeInterval = -100
+
+    /// 任务栏的矩形（Mac 坐标）。每 2 秒重新查一次
+    static func dockFrame() -> CGRect? {
+        let now = CACurrentMediaTime()
+        if now - cachedAt < 2 { return cached }
+        cachedAt = now
+        cached = Backend.taskbarFrame()
+        return cached
+    }
+}
+
+#endif
 
 /// 桌面上所有猫共用的信息
 @MainActor

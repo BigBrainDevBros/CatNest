@@ -1,4 +1,7 @@
+import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 /// 猫窗口里那块画布的规格
 enum CatCanvas {

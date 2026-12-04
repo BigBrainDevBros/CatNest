@@ -1,4 +1,11 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
 
 /// 商店里的一件商品
 struct ShopItem {
@@ -93,7 +100,7 @@ final class ShopPanelController: NSObject {
 
     private func refresh() { view.info = infoProvider?() }
 
-    @objc private func tick() { refresh() }
+    private func tick() { refresh() }
 
     /// 买东西：先交给外面处理，再刷新，最后让那张卡片闪一下
     private func buy(_ id: ShopItem.ID) {
@@ -104,10 +111,7 @@ final class ShopPanelController: NSObject {
 
     private func startWatching() {
         if timer == nil {
-            let t = Timer(timeInterval: 1, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
-            t.tolerance = 0.2
-            RunLoop.main.add(t, forMode: .common)
-            timer = t
+            timer = makeTimer(1, tolerance: 0.2) { [unowned self] in self.tick() }
         }
         guard monitors.isEmpty else { return }
         // 点到别的 App 上
@@ -325,12 +329,10 @@ final class ShopPanelView: NSView {
         flashID = id
         needsDisplay = true
         flashTimer?.invalidate()
-        let t = Timer(timeInterval: 0.4, target: self, selector: #selector(endFlash), userInfo: nil, repeats: false)
-        RunLoop.main.add(t, forMode: .common)
-        flashTimer = t
+        flashTimer = makeTimer(0.4, repeats: false) { [weak self] in self?.endFlash() }
     }
 
-    @objc private func endFlash() {
+    private func endFlash() {
         flashID = nil
         flashTimer = nil
         needsDisplay = true
@@ -392,6 +394,7 @@ final class ShopPanelView: NSView {
     }
 }
 
+#if canImport(AppKit) && !WINSHIM
 extension ShopPanelView {
     /// 开发用：把面板画成一张 PNG（不弹窗），给预览用
     @MainActor static func exportPreview(info: ShopInfo, to path: String) {
@@ -408,3 +411,4 @@ extension ShopPanelView {
         }
     }
 }
+#endif

@@ -1,0 +1,64 @@
+import Foundation
+
+/// 命令行启动参数
+struct LaunchOptions {
+    var previewStage: LifeStage?    // --preview-stage：临时看看长大后的样子（不改存档，对所有猫生效）
+    var debugLog = false            // --debug：打印状态切换
+    var debugSleep = false          // --debug-sleep：落地就睡觉（测 CPU 用）
+    var debugFast = false           // --debug-fast：行为加速，方便测试
+    var debugPlay: ToyKind?         // --debug-play <玩具>：落地后马上去玩这个玩具
+    var debugTutorial = false       // --debug-tutorial：不管是不是第一次，都弹出新手教程
+    var debugDepart = false         // --debug-depart：启动几秒后让一只猫去喵星（不看年龄）
+    var debugTreat = false          // --debug-treat：自动演示喂猫条
+    var debugKibble = false         // --debug-kibble：自动演示手喂猫粮
+    var debugShop = false           // --debug-shop：临时多给 2000 条小鱼干，把商店里每样东西都买一遍（测试用）
+    var debugTree = false           // --debug-tree：临时搭满猫爬架（不存档），自动演示猫在上面的动作
+    var debugCabinet = false        // --debug-cabinet：自动演示开柜子、拖玩具
+    var debugPanel = false          // --debug-panel：启动 3 秒后自动弹出信息面板
+    var debugNeeds: [Double]?       // --debug-needs 饱食,精力,心情,亲密度：临时指定状态（测试用）
+    var debugRename = false         // --debug-rename：启动 3 秒后弹出改名输入框
+    var debugBreed = false          // --debug-breed：凑够两只猫（配合 --preview-stage adult --debug-fast 测繁殖）
+}
+
+extension LaunchOptions {
+    /// 读命令行参数。参数写错了就打印提示并返回 nil
+    static func parse(_ arguments: [String]) -> LaunchOptions? {
+        func value(after flag: String) -> String? {
+            guard let i = arguments.firstIndex(of: flag), i + 1 < arguments.count else { return nil }
+            return arguments[i + 1]
+        }
+        var options = LaunchOptions()
+        if let v = value(after: "--preview-stage") {
+            guard let stage = LifeStage(argument: v) else {
+                print(L10n.tr("--preview-stage must be kitten / young / adult", "--preview-stage 只能是 kitten / young / adult"))
+                return nil
+            }
+            options.previewStage = stage
+        }
+        options.debugLog = arguments.contains("--debug")
+        options.debugSleep = arguments.contains("--debug-sleep")
+        options.debugFast = arguments.contains("--debug-fast")
+        options.debugCabinet = arguments.contains("--debug-cabinet")
+        options.debugTreat = arguments.contains("--debug-treat")
+        options.debugKibble = arguments.contains("--debug-kibble")
+        options.debugTree = arguments.contains("--debug-tree")
+        options.debugShop = arguments.contains("--debug-shop")
+        options.debugDepart = arguments.contains("--debug-depart")
+        options.debugTutorial = arguments.contains("--debug-tutorial")
+        options.debugPanel = arguments.contains("--debug-panel")
+        options.debugBreed = arguments.contains("--debug-breed")
+        options.debugRename = arguments.contains("--debug-rename")
+        if let v = value(after: "--debug-needs") {
+            options.debugNeeds = v.split(separator: ",").compactMap { Double($0) }
+        }
+        if let v = value(after: "--debug-play") {
+            guard let kind = ToyKind(rawValue: v) else {
+                let choices = ToyKind.allCases.map(\.rawValue).joined(separator: " / ")
+                print(L10n.tr("--debug-play options: \(choices)", "--debug-play 可选：\(choices)"))
+                return nil
+            }
+            options.debugPlay = kind
+        }
+        return options
+    }
+}
