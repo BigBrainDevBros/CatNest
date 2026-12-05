@@ -32,9 +32,9 @@ struct MenuInfo {
     var nextToyPrice: Int?          // 下一个玩具要多少小鱼干（全解锁了就是 nil）
     var traitLine = ""              // "性格：贪吃、粘人 · 最爱：毛线球"
     var diaryLines: [String] = []   // 猫日记，最新的在前
-    var departedLine: String?       // "在喵星：团子、年糕"
     var treatsMissing = 0           // 猫条架上还差几根才满
     var treatsCost = 0              // 补满要多少小鱼干
+    var walkDogTitle: String?       // "带豆豆去散步"（没养狗、或者正在散步 = nil）
 }
 
 /// 把秒数变成"3 小时 12 分钟"或"3h 12m"这样的文字

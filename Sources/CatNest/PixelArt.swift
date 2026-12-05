@@ -24,6 +24,10 @@ enum Ink: UInt8, CaseIterable {
     case leaf, leafDark, cloth, clothDark
     case plastic, plasticDark, bubble, bubbleShine
     case shelf, shelfDark, slot, sparkle, note
+    // 小狗和遛狗的草地用的颜料
+    case fur, furShade, furCream, dogNose, collar, collarTag
+    case sky, skyLight, cloud, cloudShade, hill, hillDark, grass, grassDark, grassLight
+    case dirt, dirtDark, flowerY, flowerW, flowerP, trunk, trunkDark, ball, ballLine
 }
 
 /// 一个像素：位置 + 颜料

@@ -18,6 +18,7 @@ import QuartzCore
 /// - 猫条：补一根到架子上
 /// - 猫薄荷：撒一点，所有猫疯一阵（打滚、转圈、蹦、打呼噜、疯跑）
 /// - 新玩具：解锁柜子里下一个还没解锁的玩具
+/// - 领养小狗：每只的品种和毛色是随机的（规则在 AppDog.swift）
 extension AppDelegate {
 
     static let feederPrices = [80, 120, 180, 260, 360]     // 买喂食器、升到 2/3/4/5 级
@@ -99,6 +100,8 @@ extension AppDelegate {
                             levelText: nil, price: Self.catnipPrice,
                             buttonTitle: wait > 0 ? L10n.tr("Wait \(Int(wait.rounded(.up)))s", "等 \(Int(wait.rounded(.up))) 秒", "等 \(Int(wait.rounded(.up))) 秒") : L10n.tr("Sprinkle", "撒", "撒"),
                             available: wait <= 0 && !cats.isEmpty)
+        case .dog:
+            return dogShopItem()
         case .toy:
             let next = room.toys.filter(\.locked).min { ($0.slot ?? 99) < ($1.slot ?? 99) }
             let iconKind = next?.kind ?? .yarn
@@ -174,6 +177,8 @@ extension AppDelegate {
         case .toy:
             guard let toy = room.toys.filter(\.locked).min(by: { ($0.slot ?? 99) < ($1.slot ?? 99) }) else { return }
             room.tryUnlock(toy)                              // 扣小鱼干、记日记都在 unlock(_:) 里
+        case .dog:
+            adoptDog()                                       // 扣小鱼干、记日记都在 adoptDog() 里
         }
         Log.debug("商店：买了 \(id.rawValue)，还剩 \(save.fish ?? 0) 条小鱼干")
         persist()
@@ -187,7 +192,7 @@ extension AppDelegate {
         writeDiary(L10n.tr("Sprinkled catnip. Everyone went wild", "撒了猫薄荷，大家都疯了", "撒了貓薄荷，大家都瘋了"))
         for cat in cats where cat.isShowing {
             switch cat.activity {
-            case .airborne, .dragged, .leaving, .treating: continue
+            case .airborne, .dragged, .treating: continue
             default: break
             }
             if cat.inCondo { cat.leaveCondo(now) }

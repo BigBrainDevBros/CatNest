@@ -26,7 +26,10 @@ final class GameLoop: NSObject {
     var clockNow: (@MainActor () -> Double)?
     /// 生小猫了：(妈妈, 爸爸)
     var onBirth: (@MainActor (CatController, CatController) -> Void)?
-    static let maxCats = 6
+    /// 还能不能再生一只小猫：猫不到 4 只，而且猫狗加起来不到 6 只
+    var canHaveKitten: Bool {
+        cats.count < Household.maxPerKind && cats.count + room.dogs.count < Household.maxPets
+    }
 
     private var timer: Timer?
     private var timerFPS: Double = 0
@@ -49,7 +52,7 @@ final class GameLoop: NSObject {
         }
     }
 
-    /// 一只猫去喵星了：从循环里拿掉
+    /// 把一只猫从循环里拿掉
     func remove(_ cat: CatController) {
         cats.removeAll { $0 === cat }
         requestFrame()

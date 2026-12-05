@@ -54,9 +54,9 @@ struct TutorialStep {
                                        "在貓身上按右鍵打開牠的卡片：兩個性格、各種狀態，還能領養第二隻、改名、調大小。每隻貓還有一個最愛的玩具，等你自己發現。")),
             TutorialStep(target: .cat,
                          title: L10n.tr("Growing up", "长大以后", "長大以後"),
-                         body: L10n.tr("The longer you keep it company, the bigger it grows and the closer you get. A male and a female adult can have kittens. One day, a grown cat that has raised kittens may set off for Planet Meow, and its kittens stay with you.",
-                                       "陪得越久，它长得越大，也越亲你。一公一母两只成年猫会生小猫。长大了、有了孩子的猫，有一天可能会出发去喵星，它的孩子会留下来陪你。",
-                                       "陪得越久，牠長得越大，也越親你。一公一母兩隻成年貓會生小貓。長大了、有了孩子的貓，有一天可能會出發去喵星，牠的孩子會留下來陪你。")),
+                         body: L10n.tr("The longer you keep it company, the bigger it grows and the closer you get. A male and a female adult can have kittens.",
+                                       "陪得越久，它长得越大，也越亲你。一公一母两只成年猫会生小猫。",
+                                       "陪得越久，牠長得越大，也越親你。一公一母兩隻成年貓會生小貓。")),
         ]
     }
 }
@@ -90,7 +90,7 @@ final class TutorialController: NSObject {
     var isVisible: Bool { panel.isVisible }
     private var isNote = false
 
-    /// 弹一张只有一页的小纸条（小鱼干不够、有猫去了喵星……），用的是和教程一样的气泡
+    /// 弹一张只有一页的小纸条（小鱼干不够……），用的是和教程一样的气泡
     func showNote(title: String, body: String, target: TutorialStep.Target, button: String) {
         guard !panel.isVisible || isNote else { return }      // 教程正开着就不打扰
         isNote = true

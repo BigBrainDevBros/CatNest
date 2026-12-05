@@ -244,7 +244,7 @@ extension CatController {
     /// 别的猫跳到我这一层来了：让开
     func yieldTreeSpot(_ now: CFTimeInterval) {
         switch activity {
-        case .dragged, .airborne, .crouching, .leaving, .treating: return
+        case .dragged, .airborne, .crouching, .treating: return
         default: break
         }
         guard let tree, let s = treeSpot, !inCondo else { return }

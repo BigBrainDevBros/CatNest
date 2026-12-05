@@ -162,10 +162,25 @@ struct Palette {
             (.leaf, 0x6FBF5B), (.leafDark, 0x3E8A3A), (.cloth, 0xE8D7B0), (.clothDark, 0xB8A27A),
             (.plastic, 0x57A0D3), (.plasticDark, 0x3A73A0), (.bubble, 0xBFE9FF), (.bubbleShine, 0xFFFFFF),
             (.shelf, 0x4A3020), (.shelfDark, 0x2E1E14), (.slot, 0x5C3D26), (.sparkle, 0xFFE066), (.note, 0x6A5AD0),
+            // 小狗（白色博美）
+            (.fur, 0xFFFBF3), (.furShade, 0xEADCC6), (.furCream, 0xF6DDB8), (.dogNose, 0x4A3530),
+            (.collar, 0xE0414F), (.collarTag, 0xF2C14E),
+            // 遛狗的草地
+            (.sky, 0x9FD4F5), (.skyLight, 0xC9E8FA), (.cloud, 0xFFFFFF), (.cloudShade, 0xDCEEFA),
+            (.hill, 0x8CCB7A), (.hillDark, 0x6CB264), (.grass, 0x79C25B), (.grassDark, 0x58A447), (.grassLight, 0x9AD872),
+            (.dirt, 0xD8B98A), (.dirtDark, 0xBF9C6C), (.flowerY, 0xFFD447), (.flowerW, 0xFFF8F0), (.flowerP, 0xF59AC0),
+            (.trunk, 0x8A5A3B), (.trunkDark, 0x6A4129), (.ball, 0xD7F05A), (.ballLine, 0xF8FFE0),
         ]
         for (ink, hex) in fixed { set(ink, RGB(hex: hex)) }
         table = t
     }
 
     func color(_ ink: Ink) -> RGB { table[Int(ink.rawValue)] }
+
+    /// 复制一份，换掉其中几种颜料的颜色（每只小狗的毛色不一样，就是这样做出来的）
+    func with(_ changes: [(Ink, RGB)]) -> Palette {
+        var p = self
+        for (ink, c) in changes { p.table[Int(ink.rawValue)] = c }
+        return p
+    }
 }

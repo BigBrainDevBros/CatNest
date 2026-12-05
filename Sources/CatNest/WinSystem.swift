@@ -63,12 +63,13 @@ final class StatusBarController {
     var onFeed: (@MainActor () -> Void)?
     var onRefillTreats: (@MainActor () -> Void)?
     var onShop: (@MainActor () -> Void)?
+    var onWalkDog: (@MainActor () -> Void)?
     var onTutorial: (@MainActor () -> Void)?
     var onToggleHidden: (@MainActor () -> Void)?
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
 
     private enum Item: Int {
-        case feed = 1, treats, shop, tutorial, toggle, quit
+        case feed = 1, treats, shop, tutorial, toggle, quit, walk
         case language = 100           // 100 + 第几种语言
     }
 
@@ -99,7 +100,6 @@ final class StatusBarController {
                 + (info.nextToyPrice.map { L10n.tr(" (next toy: \($0))", "（下一个玩具要 \($0)）", "（下一個玩具要 \($0)）") } ?? ""),
                          enabled: false),
         ]
-        if let departed = info.departedLine { items.append(WinMenuEntry(id: -1, title: departed, enabled: false)) }
         items.append(.separator)
         items.append(WinMenuEntry(id: Item.feed.rawValue, title: L10n.tr("Refill Food & Water", "加满猫粮和水", "加滿貓糧和水")))
         if info.treatsMissing > 0 {
@@ -114,6 +114,7 @@ final class StatusBarController {
                                       enabled: false))
         }
         items.append(WinMenuEntry(id: Item.shop.rawValue, title: L10n.tr("Fish Shop…", "小鱼干商店…", "小魚乾商店…")))
+        if let walk = info.walkDogTitle { items.append(WinMenuEntry(id: Item.walk.rawValue, title: walk)) }
         let lines = info.diaryLines.isEmpty ? [L10n.tr("Nothing yet", "还没有什么事", "還沒有什麼事")] : info.diaryLines
         items.append(WinMenuEntry(id: -1, title: L10n.tr("Cat Diary", "猫日记", "貓日記"),
                                   children: lines.map { WinMenuEntry(id: -1, title: $0, enabled: false) }))
@@ -140,6 +141,7 @@ final class StatusBarController {
         case .feed: onFeed?()
         case .treats: onRefillTreats?()
         case .shop: onShop?()
+        case .walk: onWalkDog?()
         case .tutorial: onTutorial?()
         case .toggle: onToggleHidden?()
         case .quit: NSApp.terminate(nil)

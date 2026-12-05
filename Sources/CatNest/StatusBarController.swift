@@ -15,8 +15,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let feedItem = NSMenuItem()
     private let treatsItem = NSMenuItem()
     private let shopItem = NSMenuItem()
+    private let walkItem = NSMenuItem()
     private let fishItem = NSMenuItem()
-    private let departedItem = NSMenuItem()
     private let diaryItem = NSMenuItem()
     private let diaryMenu = NSMenu()
     private let tutorialItem = NSMenuItem()
@@ -30,6 +30,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     var onFeed: (@MainActor () -> Void)?
     var onRefillTreats: (@MainActor () -> Void)?    // 用小鱼干补满猫条
     var onShop: (@MainActor () -> Void)?            // 打开小鱼干商店
+    var onWalkDog: (@MainActor () -> Void)?         // 带最想出门的那只狗去散步
     var onTutorial: (@MainActor () -> Void)?        // 再看一遍新手教程
     var onToggleHidden: (@MainActor () -> Void)?
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
@@ -49,7 +50,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
 
         menu.autoenablesItems = false
-        for item in [titleItem, coatItem, companionItem, growthItem, fedItem, fishItem, departedItem] {
+        for item in [titleItem, coatItem, companionItem, growthItem, fedItem, fishItem] {
             item.isEnabled = false                // 只显示信息，不能点
             menu.addItem(item)
         }
@@ -64,6 +65,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         shopItem.image = NSImage(systemSymbolName: "cart", accessibilityDescription: nil)
         shopItem.target = self
         menu.addItem(shopItem)
+
+        walkItem.action = #selector(walkClicked)
+        walkItem.image = NSImage(systemSymbolName: "figure.walk", accessibilityDescription: nil)
+        walkItem.target = self
+        menu.addItem(walkItem)
 
         treatsItem.action = #selector(treatsClicked)
         treatsItem.image = NSImage(systemSymbolName: "fish", accessibilityDescription: nil)
@@ -112,8 +118,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         fedItem.title = info.fedLine
         fishItem.title = L10n.tr("Fish treats: \(info.fish)", "小鱼干：\(info.fish)", "小魚乾：\(info.fish)")
             + (info.nextToyPrice.map { L10n.tr(" (next toy: \($0))", "（下一个玩具要 \($0)）", "（下一個玩具要 \($0)）") } ?? "")
-        departedItem.title = info.departedLine ?? ""
         shopItem.title = L10n.tr("Fish Shop…", "小鱼干商店…", "小魚乾商店…")
+        walkItem.title = info.walkDogTitle ?? ""
+        walkItem.isHidden = info.walkDogTitle == nil
         if info.treatsMissing > 0 {
             let n = info.treatsMissing, c = info.treatsCost
             treatsItem.title = L10n.tr("Restock \(n) cat treat\(n == 1 ? "" : "s") (\(c) fish)",
@@ -124,7 +131,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             treatsItem.title = L10n.tr("Cat treat shelf is full", "猫条架是满的", "貓條架是滿的")
             treatsItem.isEnabled = false
         }
-        departedItem.isHidden = info.departedLine == nil
         diaryItem.title = L10n.tr("Cat Diary", "猫日记", "貓日記")
         diaryMenu.removeAllItems()
         let lines = info.diaryLines.isEmpty ? [L10n.tr("Nothing yet", "还没有什么事", "還沒有什麼事")] : info.diaryLines
@@ -162,6 +168,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func feedClicked() { onFeed?() }
     @objc private func treatsClicked() { onRefillTreats?() }
     @objc private func shopClicked() { onShop?() }
+    @objc private func walkClicked() { onWalkDog?() }
     @objc private func tutorialClicked() { onTutorial?() }
     @objc private func toggleClicked() { onToggleHidden?() }
     @objc private func languageSelected(_ sender: NSMenuItem) {

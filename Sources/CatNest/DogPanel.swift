@@ -1,0 +1,239 @@
+#if canImport(AppKit) && !WINSHIM
+import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+
+/// 小狗面板要显示的东西
+struct DogPanelInfo {
+    var name: String
+    var summary: String         // "柴犬 · 赤色"
+    var portrait: CGImage?
+    var walkNeed: Double        // 想出门（0...1）
+    var mood: Double
+    var bond: Double            // 0...100
+    var walksLine: String       // "散过 3 次步 · 上次：2 小时前"
+    var canWalk: Bool           // 不在散步中
+}
+
+/// 右键小狗弹出的面板：头像、名字、品种、三条状态、"去散步"和"改名"按钮。
+/// 样子和信息面板、商店一样（木框 + 纸张），点外面就关掉。
+@MainActor
+final class DogPanelController: NSObject {
+    var infoProvider: (@MainActor () -> DogPanelInfo?)?
+    var onWalk: (@MainActor () -> Void)?
+    var onRename: (@MainActor () -> Void)?
+
+    private let panel: PetPanel
+    private let view: DogPanelView
+    private var monitors: [Any] = []
+
+    override init() {
+        view = DogPanelView(frame: NSRect(origin: .zero, size: DogPanelView.size))
+        panel = PetPanel(size: DogPanelView.size, level: PetPanel.Layer.menu)
+        super.init()
+        panel.contentView = view
+        panel.ignoresMouseEvents = false
+        panel.hasShadow = true
+        view.onButton = { [unowned self] b in
+            switch b {
+            case .walk:
+                self.close()
+                self.onWalk?()
+            case .rename:
+                self.close()
+                self.onRename?()
+            case .close:
+                self.close()
+            }
+        }
+    }
+
+    var isVisible: Bool { panel.isVisible }
+
+    /// 弹在 anchor（屏幕坐标）的上方，放不下就放下面
+    func show(near anchor: CGRect) {
+        refresh()
+        let size = DogPanelView.size
+        let vf = (NSScreen.screens.first { $0.frame.contains(CGPoint(x: anchor.midX, y: anchor.midY)) }
+                  ?? NSScreen.screens.first)?.visibleFrame ?? .zero
+        var y = anchor.maxY + 8
+        if y + size.height > vf.maxY { y = anchor.minY - size.height - 8 }
+        let x = clamp(anchor.midX - size.width / 2, vf.minX + 8, vf.maxX - size.width - 8)
+        y = clamp(y, vf.minY + 8, vf.maxY - size.height - 8)
+        panel.setFrameOrigin(NSPoint(x: x.rounded(), y: y.rounded()))
+        if !panel.isVisible { panel.orderFrontRegardless() }
+        guard monitors.isEmpty else { return }
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.close() }
+        }) { monitors.append(m) }
+        if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
+            MainActor.assumeIsolated {
+                if event.window !== self?.panel { self?.close() }
+            }
+            return event
+        }) { monitors.append(m) }
+    }
+
+    func refresh() {
+        view.info = infoProvider?()
+        if view.info == nil { close() }
+    }
+
+    func close() {
+        guard panel.isVisible else { return }
+        panel.orderOut(nil)
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors.removeAll()
+    }
+
+    deinit { monitors.forEach(NSEvent.removeMonitor) }
+}
+
+/// 面板的样子。isFlipped = true：原点在左上角、y 向下
+final class DogPanelView: NSView {
+    enum Button { case walk, rename, close }
+
+    static let size = NSSize(width: 300, height: 262)
+    var info: DogPanelInfo? { didSet { needsDisplay = true } }
+    var onButton: ((Button) -> Void)?
+
+    private let u: CGFloat = 3
+    private let pad: CGFloat = 18
+    private var pressed: Button?
+
+    private enum C {
+        static let outline = NSColor(rgb: 0x2B2228)
+        static let wood = NSColor(rgb: 0xB07A4F)
+        static let woodLight = NSColor(rgb: 0xD29A68)
+        static let paper = NSColor(rgb: 0xFFF4DF)
+        static let paperDark = NSColor(rgb: 0xF1DDB9)
+        static let text = NSColor(rgb: 0x4A3020)
+        static let sub = NSColor(rgb: 0x93714F)
+        static let accentDark = NSColor(rgb: 0xC46F2A)
+        static let button = NSColor(rgb: 0xFFE2A8)
+        static let buttonDown = NSColor(rgb: 0xF2C97A)
+        static let buttonShade = NSColor(rgb: 0xE5B565)
+        static let muted = NSColor(rgb: 0xE4D3B6)
+        static let walk = NSColor(rgb: 0x79C25B)        // 想出门：绿色
+        static let mood = NSColor(rgb: 0xF0A04B)
+        static let bond = NSColor(rgb: 0xFF5C7C)
+        static let barBack = NSColor(rgb: 0xE9D6B4)
+    }
+
+    override var isFlipped: Bool { true }
+    override var isOpaque: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    private var closeRect: NSRect { NSRect(x: bounds.width - 33, y: 12, width: 21, height: 21) }
+    private var walkRect: NSRect { NSRect(x: pad, y: bounds.height - pad - 34, width: bounds.width - pad * 2 - 88, height: 34) }
+    private var renameRect: NSRect { NSRect(x: bounds.width - pad - 80, y: bounds.height - pad - 34, width: 80, height: 34) }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSGraphicsContext.current?.imageInterpolation = .none
+        let b = bounds
+        fillCut(b, C.outline)
+        fillCut(b.insetBy(dx: u, dy: u), C.wood)
+        NSRect(x: b.minX + 2 * u, y: b.minY + u, width: b.width - 4 * u, height: u).paint(C.woodLight)
+        fillCut(b.insetBy(dx: 3 * u, dy: 3 * u), C.paper)
+        drawClose()
+        guard let info else { return }
+
+        // 头像
+        let box = NSRect(x: pad, y: pad, width: 60, height: 60)
+        fillCut(box, C.outline)
+        fillCut(box.insetBy(dx: u, dy: u), C.paperDark)
+        if let img = info.portrait {
+            let w = CGFloat(img.width), h = CGFloat(img.height)
+            let k: CGFloat = (w * 2 <= 54 && h * 2 <= 54) ? 2 : 1
+            let r = NSRect(x: (box.midX - w * k / 2).rounded(), y: (box.maxY - u - 2 - h * k).rounded(), width: w * k, height: h * k)
+            NSImage(cgImage: img, size: r.size).draw(in: r, from: .zero, operation: .sourceOver, fraction: 1,
+                                                    respectFlipped: true, hints: [.interpolation: NSNumber(value: NSImageInterpolation.none.rawValue)])
+        }
+        text(info.name, x: box.maxX + 12, y: pad + 6, size: 19, weight: .bold, color: C.text)
+        text("🐶 " + info.summary, x: box.maxX + 12, y: pad + 34, size: 12, weight: .medium, color: C.sub)
+
+        // 三条状态
+        var y = box.maxY + 14
+        let rows: [(String, Double, NSColor)] = [
+            (L10n.tr("Wants a walk", "想出门", "想出門"), info.walkNeed, C.walk),
+            (L10n.tr("Mood", "心情", "心情"), info.mood, C.mood),
+            (L10n.tr("Bond", "亲密度", "親密度"), info.bond / 100, C.bond),
+        ]
+        for (label, value, color) in rows {
+            text(label, x: pad, y: y, size: 12, weight: .bold, color: C.text)
+            let bar = NSRect(x: pad + 70, y: y + 3, width: bounds.width - pad * 2 - 70, height: 12)
+            fillCut(bar, C.outline)
+            fillCut(bar.insetBy(dx: u, dy: u), C.barBack)
+            let inner = bar.insetBy(dx: u, dy: u)
+            let w = (inner.width * CGFloat(min(max(value, 0), 1)) / u).rounded() * u
+            if w > 0 { NSRect(x: inner.minX, y: inner.minY, width: w, height: inner.height).paint(color) }
+            y += 24
+        }
+        text(info.walksLine, x: pad, y: y + 2, size: 12, weight: .medium, color: C.sub)
+
+        // 按钮
+        drawButton(walkRect, info.canWalk ? L10n.tr("🐾 Go for a walk", "🐾 带它去散步", "🐾 帶牠去散步")
+                                          : L10n.tr("Out on a walk…", "正在散步…", "正在散步…"),
+                   enabled: info.canWalk, down: pressed == .walk)
+        drawButton(renameRect, L10n.tr("Rename", "改名", "改名"), enabled: true, down: pressed == .rename)
+    }
+
+    private func drawButton(_ r: NSRect, _ label: String, enabled: Bool, down: Bool) {
+        fillCut(r, C.outline)
+        let inner = r.insetBy(dx: u, dy: u)
+        inner.paint(!enabled ? C.muted : (down ? C.buttonDown : C.button))
+        if !down { NSRect(x: inner.minX, y: inner.maxY - u, width: inner.width, height: u).paint(C.buttonShade) }
+        let t = NSAttributedString(string: label, attributes: [.font: InfoPanelView.font(13, .bold), .foregroundColor: enabled ? C.text : C.sub])
+        let s = t.size()
+        t.draw(at: NSPoint(x: r.midX - s.width / 2, y: r.midY - s.height / 2 + (down ? 1 : -1.5)))
+    }
+
+    private func drawClose() {
+        let r = closeRect
+        let color = pressed == .close ? C.accentDark : C.sub
+        for i in 1...5 {
+            NSRect(x: r.minX + CGFloat(i) * u, y: r.minY + CGFloat(i) * u, width: u, height: u).paint(color)
+            NSRect(x: r.minX + CGFloat(6 - i) * u, y: r.minY + CGFloat(i) * u, width: u, height: u).paint(color)
+        }
+    }
+
+    private func text(_ s: String, x: CGFloat, y: CGFloat, size: CGFloat, weight: NSFont.Weight, color: NSColor) {
+        let one = NSMutableParagraphStyle()
+        one.lineBreakMode = .byTruncatingTail
+        NSAttributedString(string: s, attributes: [.font: InfoPanelView.font(size, weight), .foregroundColor: color, .paragraphStyle: one])
+            .draw(with: NSRect(x: x, y: y, width: bounds.width - x - 40, height: size + 8),
+                  options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+    }
+
+    private func fillCut(_ r: NSRect, _ color: NSColor) {
+        color.setFill()
+        NSRect(x: r.minX + u, y: r.minY, width: r.width - 2 * u, height: r.height).fill()
+        NSRect(x: r.minX, y: r.minY + u, width: r.width, height: r.height - 2 * u).fill()
+    }
+
+    private func button(at p: NSPoint) -> Button? {
+        if closeRect.insetBy(dx: -4, dy: -4).contains(p) { return .close }
+        if walkRect.contains(p), info?.canWalk == true { return .walk }
+        if renameRect.contains(p) { return .rename }
+        return nil
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        pressed = button(at: convert(event.locationInWindow, from: nil))
+        needsDisplay = true
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        let b = button(at: convert(event.locationInWindow, from: nil))
+        let was = pressed
+        pressed = nil
+        needsDisplay = true
+        if let b, b == was { onButton?(b) }
+    }
+
+    override func rightMouseDown(with event: NSEvent) {}
+}

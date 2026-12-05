@@ -43,6 +43,15 @@ enum CatNestApp {
             DevTools.exportShopPreview(to: path)
             return
         }
+        if let path = value(after: "--walk-preview") {
+            let secs = Double(value(after: "--walk-seconds") ?? "") ?? 6
+            WalkView.exportPreview(look: DogLook(breed: .pomeranian, color: 0), seconds: secs, to: path)
+            return
+        }
+        if let path = value(after: "--dog-sheet") {
+            DevTools.exportDogSheet(to: path)
+            return
+        }
         if let path = value(after: "--toy-sheet") {
             DevTools.exportToySheet(to: path)
             return

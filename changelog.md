@@ -22,8 +22,14 @@ All notable changes, features, and fixes for this project are documented in this
 - **Cat Tree**: A seven-piece draggable cat tree with platforms, condo, hammock, lookout, bed, top throne, scratching post, and swinging pom-pom; cats climb, bump each other, hide in the condo, nap, scratch, bat the ball, swat down, and can be dropped onto any spot by mouse (`Sources/CatNest/CatTree.swift`, `Sources/CatNest/CatTreeBehavior.swift`).
 - **Catnip**: Sprinkling catnip from the shop makes every cat roll, spin, hop, and purr, with a three-minute cooldown (`Sources/CatNest/AppShop.swift`).
 
+- **Dogs And Walks**: Six randomly rolled dog breeds with several coats each, adopted from the Fish Shop. Dogs wander the Dock, wait with their leash when they want to go out, and are walked in a scrolling meadow window where they sniff flowers, chase butterflies, fetch a thrown ball and find fish treats (`Sources/CatNest/DogArt.swift`, `Sources/CatNest/Dog.swift`, `Sources/CatNest/WalkPanel.swift`, `Sources/CatNest/DogPanel.swift`, `Sources/CatNest/AppDog.swift`).
+- **Household Limit**: Up to 6 pets in total and at most 4 of each kind; adoption and kittens stop when the home is full.
 - **Windows Port (Testing)**: Shared gameplay code now builds on Windows through a small AppKit look-alike layer (`WinKit.swift`, `WinWindows.swift`, `WinSystem.swift`) over a Win32 backend with layered windows, a tray icon menu, taskbar ground, and raw-input key counting (`WinBackend.swift`). GitHub Actions builds `CatNest-windows.zip` on the `windows` branch, and `scripts/check-windows.sh` typechecks the Windows code on a Mac.
 - **Hand Feeding**: Drag kibble out of the food bowl and drop it on a cat to hand-feed it, or toss it on the floor for the nearest cat; hungry cats gain bond from hand feeding (`Sources/CatNest/Feeder.swift`, `Sources/CatNest/Treats.swift`, `Sources/CatNest/CatActs.swift`).
+
+### Removed
+
+- **Planet Meow Departure**: Cats no longer leave for Planet Meow. Old saves that mention departed cats still load.
 
 ### Changed
 

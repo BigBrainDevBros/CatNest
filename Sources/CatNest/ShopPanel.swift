@@ -9,7 +9,7 @@ import CoreGraphics
 
 /// 商店里的一件商品
 struct ShopItem {
-    enum ID: String, CaseIterable { case feeder, tank, tree, treat, catnip, toy }
+    enum ID: String, CaseIterable { case feeder, tank, tree, treat, catnip, toy, dog }
     var id: ID
     var icon: CGImage?        // 像素小图标（已裁好边，1 像素 = 1 格），画的时候用最近邻放大
     var name: String          // "自动喂食器"
@@ -23,7 +23,7 @@ struct ShopItem {
 /// 商店面板要显示的全部信息
 struct ShopInfo {
     var fish: Int             // 现在有多少小鱼干
-    var items: [ShopItem]     // 按顺序摆成两列（最多 6 个）
+    var items: [ShopItem]     // 按顺序摆成两列（最多 8 个）
 }
 
 /// 小鱼干商店的弹出面板，样子和右键信息面板一样（木框 + 纸张）。
@@ -136,7 +136,7 @@ final class ShopPanelView: NSView {
     /// 鼠标能点的东西：第几件商品的按钮，或者右上角的 ×
     enum Target: Equatable { case buy(Int), close }
 
-    static let size = NSSize(width: 520, height: 440)
+    static let size = NSSize(width: 520, height: 564)
     var info: ShopInfo? { didSet { needsDisplay = true } }
     var onBuy: ((ShopItem.ID) -> Void)?
     var onClose: (() -> Void)?
@@ -201,7 +201,7 @@ final class ShopPanelView: NSView {
     private func target(at p: NSPoint) -> Target? {
         if closeRect.contains(p) { return .close }
         guard let items = info?.items else { return nil }
-        for (i, item) in items.prefix(6).enumerated() where buttonRect(i).contains(p) {
+        for (i, item) in items.prefix(8).enumerated() where buttonRect(i).contains(p) {
             return affordable(item) ? .buy(i) : nil
         }
         return nil
@@ -232,7 +232,7 @@ final class ShopPanelView: NSView {
             x += 2 * u
         }
 
-        for (i, item) in info.items.prefix(6).enumerated() { drawCard(item, index: i, fish: info.fish) }
+        for (i, item) in info.items.prefix(8).enumerated() { drawCard(item, index: i, fish: info.fish) }
     }
 
     private func drawCard(_ item: ShopItem, index i: Int, fish: Int) {

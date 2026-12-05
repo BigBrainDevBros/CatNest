@@ -21,7 +21,6 @@ enum Activity: Equatable {
     case playing        // 在玩玩具（具体步骤见 CatPlay.swift）
     case rolling        // 翻肚皮让你揉（滚轮）
     case treating       // 在舔猫条
-    case leaving        // 要去喵星了（动画见 Departure.swift）
     case acting(Act)    // 在做一个小动作（伸懒腰、打哈欠……见 CatActs.swift）
 }
 

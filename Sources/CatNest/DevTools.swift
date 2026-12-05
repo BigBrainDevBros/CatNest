@@ -325,8 +325,39 @@ enum DevTools {
                      name: L10n.tr("New Toy", "新玩具", "新玩具"),
                      detail: L10n.tr("Unlock: Laser pointer\nIt goes in the toy cabinet", "解锁：激光笔\n放进玩具柜里", "解鎖：激光筆\n放進玩具櫃裡"),
                      levelText: "7/10", price: 60, buttonTitle: L10n.tr("Unlock", "解锁", "解鎖"), available: true),
+            ShopItem(id: .dog, icon: DogArtBook(look: DogLook(breed: .shiba, color: 0), base: book.palette).portrait(),
+                     name: L10n.tr("Adopt a Puppy", "领养小狗", "領養小狗"),
+                     detail: L10n.tr("This one: Shiba Inu · Red\nTake it for walks!", "这一只：柴犬 · 赤色\n记得带它出去散步", "這一隻：柴犬 · 赤色\n記得帶牠出去散步"),
+                     levelText: "1/4", price: 200, buttonTitle: L10n.tr("Adopt", "领养", "領養"), available: true),
         ]
         ShopPanelView.exportPreview(info: ShopInfo(fish: 150, items: items), to: path)
+    }
+
+    /// 每个品种、每种毛色一行，横着排出主要姿势（最后一格朝左）
+    static func exportDogSheet(to path: String) {
+        let base = ToyArtBook().palette
+        let scale = ProcessInfo.processInfo.environment["DOG_SCALE"].flatMap(Int.init) ?? 4
+        let cw = DogArtist.width * scale, ch = DogArtist.height * scale
+        let keys: [DogKey] = [DogKey(pose: .stand), DogKey(pose: .walk, frame: 1), DogKey(pose: .run, frame: 3), DogKey(pose: .sit),
+                              DogKey(pose: .lie), DogKey(pose: .sleep), DogKey(pose: .sniff), DogKey(pose: .bark, frame: 1),
+                              DogKey(pose: .leash), DogKey(pose: .carry), DogKey(pose: .stand, facingLeft: true)]
+        var looks: [DogLook] = []
+        for breed in DogBreed.allCases {
+            for c in 0..<breed.colors.count { looks.append(DogLook(breed: breed, color: c)) }
+        }
+        let w = cw * keys.count, h = ch * looks.count
+        let ctx = makeContext(width: w, height: h)
+        ctx.interpolationQuality = .none
+        ctx.setFillColor(CGColor(red: 0.62, green: 0.83, blue: 0.96, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        for (r, look) in looks.enumerated() {
+            let book = DogArtBook(look: look, base: base)
+            for (i, key) in keys.enumerated() {
+                ctx.draw(book.sprite(key).image, in: CGRect(x: i * cw, y: h - (r + 1) * ch, width: cw, height: ch))
+            }
+        }
+        writePNG(ctx.makeImage()!, to: URL(fileURLWithPath: path))
+        print("小狗图已导出到 \(path)")
     }
 
     private static func makeContext(width: Int, height: Int) -> CGContext {

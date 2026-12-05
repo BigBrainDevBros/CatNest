@@ -186,7 +186,7 @@ extension CatController {
 
     private func courtship(with friend: CatController, _ now: CFTimeInterval) -> Bool {
         guard let loop, sex != friend.sex, stage == .adult, friend.stage == .adult,
-              loop.cats.count < GameLoop.maxCats else { return false }
+              loop.canHaveKitten else { return false }
         let clock = loop.clockNow?() ?? 0
         for cat in [self, friend] {
             guard clock >= cat.breedReadyAt, cat.kidCount < Self.maxKids, !cat.needs.isHungry, cat.needs.mood >= 0.4 else { return false }

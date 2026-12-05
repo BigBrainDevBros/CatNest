@@ -8,9 +8,9 @@ struct LaunchOptions {
     var debugFast = false           // --debug-fast：行为加速，方便测试
     var debugPlay: ToyKind?         // --debug-play <玩具>：落地后马上去玩这个玩具
     var debugTutorial = false       // --debug-tutorial：不管是不是第一次，都弹出新手教程
-    var debugDepart = false         // --debug-depart：启动几秒后让一只猫去喵星（不看年龄）
     var debugTreat = false          // --debug-treat：自动演示喂猫条
     var debugKibble = false         // --debug-kibble：自动演示手喂猫粮
+    var debugWalk = false           // --debug-walk：没有狗就送一只，3 秒后带它去散步，自动扔球、捡小鱼干
     var debugShop = false           // --debug-shop：临时多给 2000 条小鱼干，把商店里每样东西都买一遍（测试用）
     var debugTree = false           // --debug-tree：临时搭满猫爬架（不存档），自动演示猫在上面的动作
     var debugCabinet = false        // --debug-cabinet：自动演示开柜子、拖玩具
@@ -43,7 +43,7 @@ extension LaunchOptions {
         options.debugKibble = arguments.contains("--debug-kibble")
         options.debugTree = arguments.contains("--debug-tree")
         options.debugShop = arguments.contains("--debug-shop")
-        options.debugDepart = arguments.contains("--debug-depart")
+        options.debugWalk = arguments.contains("--debug-walk")
         options.debugTutorial = arguments.contains("--debug-tutorial")
         options.debugPanel = arguments.contains("--debug-panel")
         options.debugBreed = arguments.contains("--debug-breed")

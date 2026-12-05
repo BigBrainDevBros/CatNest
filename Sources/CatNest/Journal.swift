@@ -56,7 +56,7 @@ struct DiaryEntry: Codable {
     var text: String
 }
 
-/// 去了喵星的猫（留个纪念）
+/// 去了喵星的猫。"去喵星"已经删掉了，这个类型只是让老存档还能读
 struct DepartedCat: Codable {
     var name: String
     var sex: Sex
