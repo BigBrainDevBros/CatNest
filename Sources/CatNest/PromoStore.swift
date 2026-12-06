@@ -20,11 +20,11 @@ enum PromoStore {
 
     private static let catalog: [Entry] = [
         Entry(
-            id: "launch-gift",
-            salt: "d665915a79029c1c",
-            digestHex: "c502df6a89a8b8d72e3ccb2931ee532bfa7a4335d18ff03082bfa4b7b82ebedc",
-            fishReward: 150,
-            treatReward: 2
+            id: "promo-2026-01",
+            salt: "b3e272f1b3e5aedd",
+            digestHex: "fd65e5944093fb03836155a5e0074aa3c473159457046b87ac23531376e0f837",
+            fishReward: 2026,
+            treatReward: 0
         )
     ]
 
