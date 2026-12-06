@@ -185,29 +185,31 @@ extension CatController {
             keepInsideScreens(previousX: prev.x)
 
             guard vel.dy <= 0 else { continue }          // 还在往上飞，不会落地
-            if let (w, top) = landingWindow(from: prev, to: pos) {
-                pos.y = top
-                surface = .window(id: w.id, offsetX: pos.x - w.frame.minX)
-                Log.debug(String(format: "落在窗口 %d 的顶边上 (y=%.0f)", w.id, top))
-                didLand(now)
-                return
-            }
-            if let plat = room?.cabinetPlatform, prev.y >= plat.y - 0.01, pos.y <= plat.y,
-               pos.x >= plat.minX - 2, pos.x <= plat.maxX + 2 {
-                // 落在柜子顶上
-                Log.debug("站到柜子上了")
-                pos.y = plat.y
-                surface = .cabinet(offsetX: pos.x - plat.minX)
-                didLand(now)
-                return
-            }
-            if let (id, r) = room?.treeLanding(for: self, from: prev, to: pos) {
-                // 落在猫爬架的某一层上（或者钻进猫窝）
-                pos.y = r.y
-                surface = .tree(spot: id, offsetX: clamp(pos.x - r.minX, 0, r.maxX - r.minX))
-                Log.debug("落在猫爬架上（第 \(id) 个位置）")
-                didLand(now)
-                return
+            if !skipPerchesDuringFall {
+                if let (w, top) = landingWindow(from: prev, to: pos) {
+                    pos.y = top
+                    surface = .window(id: w.id, offsetX: pos.x - w.frame.minX)
+                    Log.debug(String(format: "落在窗口 %d 的顶边上 (y=%.0f)", w.id, top))
+                    didLand(now)
+                    return
+                }
+                if let plat = room?.cabinetPlatform, prev.y >= plat.y - 0.01, pos.y <= plat.y,
+                   pos.x >= plat.minX - 2, pos.x <= plat.maxX + 2 {
+                    // 落在柜子顶上
+                    Log.debug("站到柜子上了")
+                    pos.y = plat.y
+                    surface = .cabinet(offsetX: pos.x - plat.minX)
+                    didLand(now)
+                    return
+                }
+                if let (id, r) = room?.treeLanding(for: self, from: prev, to: pos) {
+                    // 落在猫爬架的某一层上（或者钻进猫窝）
+                    pos.y = r.y
+                    surface = .tree(spot: id, offsetX: clamp(pos.x - r.minX, 0, r.maxX - r.minX))
+                    Log.debug("落在猫爬架上（第 \(id) 个位置）")
+                    didLand(now)
+                    return
+                }
             }
             let t = currentTerrain
             let ground = t.groundY
@@ -218,12 +220,7 @@ extension CatController {
                 let fallTime = (vel.dy + sqrt(vel.dy * vel.dy + 2 * Physics.gravity * above)) / Physics.gravity
                 let targetX = t.landingX(near: pos.x, halfWidth: halfWidth)
                 let needed = (targetX - pos.x) / max(fallTime, 1.0 / 60)
-                if abs(needed) > 600 {
-                    // 离 Dock 太远又快落地了，空中来不及调整：蹬一下跳上 Dock
-                    launch(JumpPlan(target: CGPoint(x: targetX, y: ground), windowID: nil, apexExtra: 15), now)
-                    return
-                }
-                vel.dx = needed
+                vel.dx = clamp(needed, -600, 600)
             }
             if pos.y <= ground {
                 if prev.y < ground - 0.5 && ground - pos.y > 4 {

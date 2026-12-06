@@ -141,9 +141,8 @@ extension CatController {
         let target = friend.pos.x + side * (halfWidth + friend.halfWidth) * 0.8
         walk(to: target, now)
         // 对方坐下来等（不然它常常转头就去玩别的了）
-        friend.zoomiesLeft = 0
-        friend.pendingVisit = false
-        friend.pendingFriend = nil
+        friend.dropPlans()
+        friend.cleanupPlay()
         friend.facingLeft = pos.x < friend.pos.x
         friend.setActivity(.sitting, now, duration: 1)
         friend.activityEnd = now + Double(abs(target - pos.x) / stage.walkSpeed) + 1.5

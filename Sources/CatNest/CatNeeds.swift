@@ -174,10 +174,13 @@ extension CatController {
     /// 走到碗 / 饮水机旁边
     func goUse(_ s: Station, _ now: CFTimeInterval) {
         Log.debug("\(name) 去\(s.kind == .food ? "吃饭" : "喝水")")
-        zoomiesLeft = 0
-        pendingVisit = false
-        pendingFriend = nil
-        walk(to: s.pos.x - (halfWidth * 0.6 + s.halfWidth), now)
+        dropPlans()
+        let range = currentTerrain.walkRange(halfWidth: halfWidth)
+        let offset = halfWidth * 0.6 + s.halfWidth
+        let nearSide: CGFloat = pos.x <= s.pos.x ? -1 : 1
+        var tx = s.pos.x + nearSide * offset
+        if !range.contains(tx) { tx = s.pos.x - nearSide * offset }
+        walk(to: tx, now)
         pendingStation = s            // 要在 walk 之后设置：walk 一开始会把它清掉
         s.user = self
     }
@@ -262,9 +265,9 @@ extension CatController {
 
     /// 3 级：你离开电脑一阵子又回来了，跑过来迎接
     func greet() {
-        guard needs.level >= 3 else { return }
+        guard needs.level >= 3, isShowing, !retired else { return }
         switch activity {
-        case .dragged, .airborne, .eating, .treating, .playing, .crouching: return
+        case .dragged, .airborne, .eating, .treating, .playing, .crouching, .leaving: return
         default: break
         }
         let now = CACurrentMediaTime()
@@ -273,9 +276,11 @@ extension CatController {
         needs.cheer(0.05)
         spawnHearts(3)
         if case .ground = surface, let x = cursorTargetX() {
+            dropPlans()
+            cleanupPlay()
+            walk(to: x + (x > pos.x ? -40 : 40), now)
             zoomiesLeft = 1                       // 跑着过去
             pendingVisit = true
-            walk(to: x + (x > pos.x ? -40 : 40), now)
         } else {
             happyUntil = now + 1.5
             if activity == .sleeping { setActivity(.sitting, now, duration: 4) }

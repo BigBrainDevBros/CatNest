@@ -107,7 +107,10 @@ extension CatController {
 
     /// 走到爬架旁边了：开始往上蹦
     func arrivedAtTree(_ now: CFTimeInterval) {
-        guard let goal = treeGoal, let first = treePath(to: goal).first else {
+        guard let tree, let goal = treeGoal, let first = treePath(to: goal).first,
+              let r = tree.rect(of: first), abs((r.minX + r.maxX) / 2 - pos.x) <= 180 else {
+            treeGoal = nil
+            wantsCondo = false
             setActivity(.sitting, now, duration: 2)
             return
         }
@@ -228,6 +231,7 @@ extension CatController {
         if !range.contains(x) { x = facingLeft ? right : left }
         x = clamp(x, range.lowerBound, range.upperBound)
         treeGoal = nil
+        skipPerchesDuringFall = true
         Log.debug("\(name) 从猫爬架上跳下来")
         crouch(for: JumpPlan(target: CGPoint(x: x, y: t.groundY), windowID: nil, apexExtra: .random(in: 10...25)), now)
     }

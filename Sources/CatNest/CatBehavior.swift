@@ -56,7 +56,10 @@ extension CatController {
     func setActivity(_ a: Activity, _ now: CFTimeInterval, duration: Double = 0) {
         if a != activity { Log.debug("\(activity) → \(a)") }
         activity = a
-        if a != .eating { usingStation = nil }        // 被打断了就不算吃完
+        if a != .eating {
+            usingStation?.user = nil
+            usingStation = nil        // 被打断了就不算吃完
+        }
         activityStart = now
         activityEnd = now + (debugFast ? duration * 0.2 : duration)
     }
@@ -294,10 +297,16 @@ extension CatController {
     }
 
     func walk(to x: CGFloat, _ now: CFTimeInterval) {
+        pendingStation?.user = nil
         pendingStation = nil
         pendingTreat = nil
         pendingTreeWalk = false
         pendingScratch = false
+        pendingVisit = false
+        pendingFriend = nil
+        pendingClimb = false
+        pendingJumpWindow = nil
+        pendingLaunch = nil
         let range = currentTerrain.walkRange(halfWidth: halfWidth)
         let tx = clamp(x, range.lowerBound, range.upperBound)
         facingLeft = tx < pos.x
@@ -431,6 +440,7 @@ extension CatController {
     }
 
     func planJumpDown() -> JumpPlan {
+        skipPerchesDuringFall = true
         let t = currentTerrain
         let range = t.walkRange(halfWidth: halfWidth)
         var dir: CGFloat = facingLeft ? -1 : 1
@@ -449,6 +459,7 @@ extension CatController {
         vel = .zero
         ignoreWindowID = nil
         ignoreTreeSpot = nil
+        skipPerchesDuringFall = false
         if dizzy {                              // 被甩晕了：坐着冒星星
             dizzy = false
             Log.debug("被甩晕了")
@@ -490,6 +501,10 @@ extension CatController {
         wasPetted(now)
         zoomiesLeft = 0
         pendingVisit = false
+        pendingFriend = nil
+        pendingStation?.user = nil
+        pendingStation = nil
+        skipPerchesDuringFall = false
         happyUntil = now + 1.2              // 眯眼笑一下
         switch activity {
         case .sleeping, .walking, .crouching:
@@ -501,6 +516,8 @@ extension CatController {
             pendingTreeWalk = false
             pendingScratch = false
             wantsCondo = false
+            usingStation?.user = nil
+            usingStation = nil
             setActivity(.sitting, now, duration: .random(in: 3...6))
         case .airborne, .dragged:
             break
@@ -512,6 +529,12 @@ extension CatController {
     func beginDrag(_ now: CFTimeInterval) {
         zoomiesLeft = 0
         pendingVisit = false
+        pendingFriend = nil
+        pendingStation?.user = nil
+        pendingStation = nil
+        usingStation?.user = nil
+        usingStation = nil
+        skipPerchesDuringFall = false
         actQueue.removeAll()
         wasDragged = true
         ignoreTreeSpot = nil

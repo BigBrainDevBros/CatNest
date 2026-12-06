@@ -81,6 +81,7 @@ final class CatController: NSObject, PixelMouseHandler {
     var onAte: (@MainActor () -> Void)? // 吃了一顿（AppDelegate 用来记"喂过几次"）
     var nextJumpAllowed: CFTimeInterval = 0
     var ignoreWindowID: CGWindowID?     // 从这个窗口跳下/掉下时，别又落回它身上
+    var skipPerchesDuringFall = false   // 主动跳回地面时，别被下方窗口/柜子/爬架截胡
 
     // 状态和亲密度（见 CatNeeds.swift）
     var needs = Needs()
@@ -174,7 +175,12 @@ final class CatController: NSObject, PixelMouseHandler {
     /// 显示器插拔、分辨率变化
     func screensChanged() {
         let onSomeScreen = NSScreen.screens.contains { $0.frame.insetBy(dx: -2, dy: -2).contains(pos) }
-        if !onSomeScreen { spawn(CACurrentMediaTime()) }
+        if !onSomeScreen {
+            dropPlans()
+            cleanupPlay()
+            skipPerchesDuringFall = false
+            spawn(CACurrentMediaTime())
+        }
         requestFrame()
     }
 
@@ -426,7 +432,7 @@ final class CatController: NSObject, PixelMouseHandler {
     }
 
     func pixelMouseDragged(_ view: PixelView, to p: CGPoint) {
-        guard isPressing else { return }
+        guard isPressing, activity != .leaving else { isPressing = false; return }
         let now = CACurrentMediaTime()
         if activity != .dragged {
             guard hypot(p.x - pressPoint.x, p.y - pressPoint.y) > 4 else { return }   // 抖一下不算拖
@@ -444,7 +450,7 @@ final class CatController: NSObject, PixelMouseHandler {
     }
 
     func pixelMouseUp(_ view: PixelView, at p: CGPoint) {
-        guard isPressing else { return }
+        guard isPressing, activity != .leaving else { isPressing = false; return }
         isPressing = false
         let now = CACurrentMediaTime()
         if activity == .dragged {

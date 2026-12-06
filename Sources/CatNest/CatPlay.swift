@@ -57,6 +57,9 @@ extension CatController {
         pendingJumpWindow = nil
         pendingClimb = false
         pendingVisit = false
+        pendingFriend = nil
+        pendingStation?.user = nil
+        pendingStation = nil
         zoomiesLeft = 0
         let s = PlaySession(toy: toy, now: now)
         s.running = toy.isLively
