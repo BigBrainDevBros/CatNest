@@ -25,6 +25,7 @@ struct ShopInfo {
 final class ShopPanelController: NSObject {
     var infoProvider: (@MainActor () -> ShopInfo)?
     var onBuy: (@MainActor (ShopItem.ID) -> Void)?   // 点了某件商品的购买按钮（只在买得起时调用）
+    var onRedeem: (@MainActor () -> Void)?
 
     private let panel: PetPanel
     private let view: ShopPanelView
@@ -39,6 +40,10 @@ final class ShopPanelController: NSObject {
         panel.ignoresMouseEvents = false         // 面板整块都接收点击
         panel.hasShadow = true                   // 阴影贴着画出来的形状
         view.onBuy = { [unowned self] id in self.buy(id) }
+        view.onRedeem = { [unowned self] in
+            self.close()
+            self.onRedeem?()
+        }
         view.onClose = { [unowned self] in self.close() }
     }
 
@@ -129,12 +134,13 @@ final class ShopPanelController: NSObject {
 /// 商店面板：标题 + 小鱼干数量，下面两列商品卡片（最多 3 行）。全部用代码画。
 /// isFlipped = true：原点在左上角、y 向下。
 final class ShopPanelView: NSView {
-    /// 鼠标能点的东西：第几件商品的按钮，或者右上角的 ×
-    enum Target: Equatable { case buy(Int), close }
+    /// 鼠标能点的东西：第几件商品的按钮、兑换码按钮，或者右上角的 ×
+    enum Target: Equatable { case buy(Int), redeem, close }
 
     static let size = NSSize(width: 520, height: 440)
     var info: ShopInfo? { didSet { needsDisplay = true } }
     var onBuy: ((ShopItem.ID) -> Void)?
+    var onRedeem: (() -> Void)?
     var onClose: (() -> Void)?
 
     private let u: CGFloat = 3              // 一个像素格 = 3pt
@@ -189,6 +195,7 @@ final class ShopPanelView: NSView {
     }
 
     private var closeRect: NSRect { NSRect(x: bounds.width - 33, y: 12, width: 21, height: 21) }
+    private var redeemRect = NSRect.zero
 
     /// 买得起：能买（available）而且钱够（不要钱的也算）
     private func affordable(_ item: ShopItem) -> Bool { item.available && (item.price ?? 0) <= (info?.fish ?? 0) }
@@ -196,6 +203,7 @@ final class ShopPanelView: NSView {
     /// 鼠标下面的可点击目标（灰掉的、钱不够的按钮不算，所以它们不会有悬停效果）
     private func target(at p: NSPoint) -> Target? {
         if closeRect.contains(p) { return .close }
+        if redeemRect.contains(p) { return .redeem }
         guard let items = info?.items else { return nil }
         for (i, item) in items.prefix(6).enumerated() where buttonRect(i).contains(p) {
             return affordable(item) ? .buy(i) : nil
@@ -215,12 +223,28 @@ final class ShopPanelView: NSView {
         NSRect(x: b.minX + 2 * u, y: b.minY + u, width: b.width - 4 * u, height: u).paint(C.woodLight)   // 木框上沿的高光
         fillCut(b.insetBy(dx: 3 * u, dy: 3 * u), C.paper)
 
-        // 标题 + 右边的小鱼干数量
+        // 标题 + 右边的小鱼干数量 + 兑换码按钮
         draw(L10n.tr("Fish Shop", "小鱼干商店", "小魚乾商店"), at: NSPoint(x: pad, y: pad - 2), font: InfoPanelView.font(20, .bold), color: C.text)
         drawCloseButton()
         guard let info else { return }
         let fish = NSAttributedString(string: "🐟 \(info.fish)", attributes: [.font: InfoPanelView.font(16, .bold), .foregroundColor: C.accentDark])
-        fish.draw(at: NSPoint(x: closeRect.minX - 12 - fish.size().width, y: pad))
+        let fishX = closeRect.minX - 12 - fish.size().width
+        fish.draw(at: NSPoint(x: fishX, y: pad))
+        let redeemLabel = NSAttributedString(
+            string: L10n.tr("🎁 Redeem", "🎁 兑换码", "🎁 兌換碼"),
+            attributes: [.font: InfoPanelView.font(12, .bold), .foregroundColor: C.text]
+        )
+        let redeemW = max(78, redeemLabel.size().width + 18)
+        redeemRect = NSRect(x: fishX - 12 - redeemW, y: pad - 2, width: redeemW, height: 25)
+        let down = pressed == .redeem && hover == .redeem
+        fillCut(redeemRect, C.outline)
+        let rInner = redeemRect.insetBy(dx: u, dy: u)
+        rInner.paint(down ? C.buttonDown : (hover == .redeem ? C.buttonHover : C.button))
+        if !down {
+            NSRect(x: rInner.minX, y: rInner.maxY - u, width: rInner.width, height: u).paint(C.buttonShade)
+        }
+        let rs = redeemLabel.size()
+        redeemLabel.draw(at: NSPoint(x: redeemRect.midX - rs.width / 2, y: redeemRect.midY - rs.height / 2 - (down ? 0 : 1)))
         // 标题下面一条像素虚线，把头部和货架分开
         var x = pad
         while x + u <= b.width - pad {
@@ -377,6 +401,7 @@ final class ShopPanelView: NSView {
         guard let t, t == wasPressed else { return }
         switch t {
         case .close: onClose?()
+        case .redeem: onRedeem?()
         case .buy(let i):
             if let items = info?.items, i < items.count { onBuy?(items[i].id) }
         }

@@ -117,6 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shop = ShopPanelController()
         shop.infoProvider = { [unowned self] in self.shopInfo() }
         shop.onBuy = { [unowned self] id in self.buy(id) }
+        shop.onRedeem = { [unowned self] in self.redeemPromoCode() }
         statusBar.onChangeLanguage = { [unowned self] lang in self.setLanguage(lang) }
         statusBar.refresh()
 
