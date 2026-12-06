@@ -18,25 +18,29 @@ enum Act: Equatable {
     case batBall        // 站起来拍毛球
     case lookout        // 在高处左右张望
     case swatDown       // 趴在平台边，往下伸爪子逗下面的猫
+    case peek           // 在窗口/柜子边缘探头张望
+    case pawBat         // 挥爪逗玩（靠近鼠标或地上玩耍）
     case nap            // 不是动作本身：表示"接着睡觉"（软垫床上先踩奶再睡）
 
     var displayName: String {
         switch self {
-        case .stretch: return "伸懒腰"
-        case .yawn: return "打哈欠"
-        case .earScratch: return "挠耳朵"
-        case .spin: return "追尾巴转圈"
-        case .knead: return "踩奶"
-        case .hop: return "原地蹦"
-        case .wiggle: return "撅屁股准备扑"
-        case .beg: return "站起来作揖"
-        case .purr: return "打呼噜"
-        case .zoom: return "疯跑"
-        case .scratchPost: return "在剑麻柱上磨爪子"
-        case .batBall: return "拍毛球"
-        case .lookout: return "站在高处张望"
-        case .swatDown: return "往下伸爪子"
-        case .nap: return "睡觉"
+        case .stretch: return L10n.tr("Stretch", "伸懒腰", "伸懶腰")
+        case .yawn: return L10n.tr("Yawn", "打哈欠", "打哈欠")
+        case .earScratch: return L10n.tr("Ear Scratch", "挠耳朵", "撓耳朵")
+        case .spin: return L10n.tr("Tail Spin", "追尾巴转圈", "追尾巴轉圈")
+        case .knead: return L10n.tr("Knead", "踩奶", "踩奶")
+        case .hop: return L10n.tr("Hop", "原地蹦", "原地蹦")
+        case .wiggle: return L10n.tr("Wiggle Pounce", "撅屁股准备扑", "撅屁股準備撲")
+        case .beg: return L10n.tr("Beg", "站起来作揖", "站起來作揖")
+        case .purr: return L10n.tr("Purr", "打呼噜", "打呼嚕")
+        case .zoom: return L10n.tr("Zoomies", "疯跑", "瘋跑")
+        case .scratchPost: return L10n.tr("Scratch Post", "在剑麻柱上磨爪子", "在劍麻柱上磨爪子")
+        case .batBall: return L10n.tr("Bat Ball", "拍毛球", "拍毛球")
+        case .lookout: return L10n.tr("Lookout", "站在高处张望", "站在高處張望")
+        case .swatDown: return L10n.tr("Swat Down", "往下伸爪子", "往下伸爪子")
+        case .peek: return L10n.tr("Window Peek", "探头张望", "探頭張望")
+        case .pawBat: return L10n.tr("Paw Bat", "挥爪逗玩", "揮爪逗玩")
+        case .nap: return L10n.tr("Nap", "睡觉", "睡覺")
         }
     }
 
@@ -57,6 +61,8 @@ enum Act: Equatable {
         case .batBall: return 3.0
         case .lookout: return 5.0
         case .swatDown: return 2.2
+        case .peek: return 3.2
+        case .pawBat: return 1.6
         case .nap: return 0
         }
     }
@@ -89,6 +95,11 @@ extension CatController {
         if onGround {
             if !needs.isSleepy { list += [(4 * lively, .spin), (5 * lively, .wiggle)] }
             if needs.mood > 0.65 && !needs.isSleepy { list.append((3 * lively, .hop)) }
+            if (traits.contains(.playful) || traits.contains(.lively)) && !needs.isSleepy {
+                list.append((3 * lively, .pawBat))
+            }
+        } else {
+            list.append((4, .peek))
         }
         return list
     }
@@ -134,6 +145,13 @@ extension CatController {
             nextActFxAt = now + 0.3
             particles.append(Particle(kind: .sparkle, x: CGFloat(box.minX) + .random(in: 0...CGFloat(box.width)),
                                       y: CGFloat(box.maxY) - 2, vx: 0, vy: 5, age: 0, life: 0.8))
+        case .acting(.peek):
+            nextActFxAt = now + 1.0
+            facingLeft.toggle()
+        case .acting(.pawBat):
+            nextActFxAt = now + 0.45
+            particles.append(Particle(kind: .sparkle, x: facingLeft ? CGFloat(box.minX) - 2 : CGFloat(box.maxX) + 1,
+                                      y: CGFloat(box.minY) + 4, vx: facingLeft ? -2 : 2, vy: 3, age: 0, life: 0.6))
         default:
             break
         }
@@ -174,6 +192,10 @@ extension CatController {
             key.pose = .sit; key.frame = 0; key.eyesClosed = false
         case .swatDown:
             key.pose = Int(t * 4) % 2 == 0 ? .swat : .loaf; key.frame = 0; key.eyesClosed = false
+        case .peek:
+            key.pose = .sit; key.frame = Int(t * 1.5) % 2; key.eyesClosed = false
+        case .pawBat:
+            key.pose = .swat; key.frame = Int(t * 6) % 2; key.eyesClosed = false
         }
     }
 

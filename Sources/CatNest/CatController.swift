@@ -138,6 +138,7 @@ final class CatController: NSObject, PixelMouseHandler {
     var nextTeaseAt: CFTimeInterval = 0
     weak var pendingFriend: CatController?   // 正走向的另一只猫
     var thoughtEvery = 1.4
+    var recentChoices: [String] = []
 
     init(id: UUID, name: String, sex: Sex, coat: Coat, stage: LifeStage) {
         self.id = id

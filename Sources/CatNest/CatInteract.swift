@@ -50,7 +50,19 @@ extension CatController {
         }
         let speed = hypot(m.x - lastMouse.x, m.y - lastMouse.y) / dt
         let ground = currentTerrain.groundY
-        let near = abs(m.x - pos.x) < 170 && abs(m.x - pos.x) > 25 && m.y - ground > 0 && m.y - ground < maxJumpHeight
+        let dx = abs(m.x - pos.x)
+        // Gentle cursor curiosity: turn toward nearby cursor, or playfully bat if playful/lively
+        if dx < 110 && m.y - ground > 0 && m.y - ground < maxJumpHeight && speed > 40 && speed <= 700 {
+            if activity == .sitting || activity == .loafing {
+                facingLeft = m.x < pos.x
+                if (traits.contains(.playful) || traits.contains(.lively)), now >= nextTeaseAt, !needs.isSleepy, dx < 75, Double.random(in: 0..<1) < 0.08 {
+                    nextTeaseAt = now + 8
+                    startAct(.pawBat, now)
+                    return
+                }
+            }
+        }
+        let near = dx < 170 && dx > 25 && m.y - ground > 0 && m.y - ground < maxJumpHeight
         teaseTime = (near && speed > 700) ? teaseTime + Double(dt) : max(0, teaseTime - Double(dt) * 2)
         guard teaseTime > 0.5, now >= nextTeaseAt, !needs.isSleepy else { return }
         switch activity {
@@ -162,9 +174,13 @@ extension CatController {
             cat.setActivity(.sitting, now, duration: .random(in: 3...5))
         }
         if courtship(with: friend, now) { return }
-        if needs.isHyper && Bool.random() {
+        if (needs.isHyper || traits.contains(.lively) || traits.contains(.playful)) && Bool.random() {
             friend.startZoomies(now)
             startZoomies(now)
+        } else if Double.random(in: 0..<1) < 0.45 {
+            // Mutual grooming side-by-side
+            setActivity(.licking, now, duration: .random(in: 3...5))
+            friend.setActivity(.licking, now, duration: .random(in: 3...5))
         }
     }
 

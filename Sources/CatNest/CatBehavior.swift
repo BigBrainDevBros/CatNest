@@ -73,19 +73,51 @@ extension CatController {
 
     // MARK: - 挑下一件事
 
+    private func diurnalFactors() -> (sleepBias: Double, activeBias: Double) {
+        let hour = Calendar.current.component(.hour, from: Date())
+        if hour >= 22 || hour < 6 { return (1.45, 0.75) }
+        if hour >= 6 && hour < 11 { return (0.85, 1.25) }
+        return (1.0, 1.0)
+    }
+
+    private func choiceKey(for choice: Choice) -> String {
+        switch choice {
+        case .walk: return "walk"
+        case .sit: return "sit"
+        case .lick: return "lick"
+        case .loaf: return "loaf"
+        case .sleep: return "sleep"
+        case .jumpUp: return "jumpUp"
+        case .jumpDown: return "jumpDown"
+        case .play(let toy): return "play:\(toy.kind.rawValue)"
+        case .climbCabinet: return "climbCabinet"
+        case .beg: return "beg"
+        case .sulk: return "sulk"
+        case .zoomies: return "zoomies"
+        case .visitCursor: return "visitCursor"
+        case .gift: return "gift"
+        case .visitCat: return "visitCat"
+        case .use: return "use"
+        case .begWater: return "begWater"
+        case .act(let act): return "act:\(act)"
+        case .tree: return "tree"
+        }
+    }
+
     func chooseNextActivity(_ now: CFTimeInterval) {
         var options: [(Double, Choice)]
+        let diurnal = diurnalFactors()
         switch surface {
         case .ground:
             // 困了更想睡，精神好就不太睡
-            let sleepWeight = stage.sleepiness * (needs.isSleepy ? 4 : (needs.energy > 0.7 ? 0.4 : 1)) * (traits.contains(.sleepy) ? 2 : 1)
-            options = [(traits.contains(.lively) ? 42 : 30, .walk), (18, .sit), (12, .lick), (8, .loaf), (sleepWeight, .sleep)]
+            let sleepWeight = stage.sleepiness * (needs.isSleepy ? 4 : (needs.energy > 0.7 ? 0.4 : 1)) * (traits.contains(.sleepy) ? 2 : 1) * diurnal.sleepBias
+            options = [( (traits.contains(.lively) ? 42 : 30) * diurnal.activeBias, .walk), (18, .sit), (12, .lick), (8, .loaf), (sleepWeight, .sleep)]
             if now >= nextJumpAllowed || debugFast, let plan = planJumpToFrontWindow() {
                 options.append((debugFast ? 200 : (traits.contains(.timid) ? 7 : 18), .jumpUp(plan)))
             }
             if let room {
                 // 心情越好越爱玩；困的时候不太想玩
-                let playWeight = (0.5 + needs.mood) * (needs.isSleepy ? 0.2 : 1) * (traits.contains(.playful) ? 1.8 : 1)
+                let playWeight = (0.5 + needs.mood) * (needs.isSleepy ? 0.2 : 1) * (traits.contains(.playful) ? 1.8 : 1) * diurnal.activeBias
                 for toy in room.floorToys where toy.availableForCat && (toy.claimedBy == nil || toy.claimedBy === self) {
                     options.append((toy.kind.interest * 1.2 * playWeight * (toy.kind == favToy ? 2.5 : 1), .play(toy)))   // 最爱的玩具更常玩
                 }
@@ -106,7 +138,7 @@ extension CatController {
             }
             if needs.isGloomy { options.append((20, .sulk)) }
             let lively = traits.contains(.lively), clingy = traits.contains(.clingy)
-            if needs.isHyper || (lively && needs.energy > 0.55) { options.append((lively ? 16 : 8, .zoomies)) }
+            if needs.isHyper || (lively && needs.energy > 0.55) { options.append(((lively ? 16 : 8) * diurnal.activeBias, .zoomies)) }
             if needs.level >= 2 || clingy, cursorTargetX() != nil { options.append((clingy ? 18 : 8, .visitCursor)) }
             for (w, act) in idleActs(onGround: true) { options.append((w, .act(act))) }
             for (w, c) in treeOptionsOnGround() { options.append((w, .tree(c))) }
@@ -115,21 +147,35 @@ extension CatController {
                 options = treeOptionsOnTree().map { ($0.0, .tree($0.1)) }
             } else {
                 let cozy = id == CatTree.hammockID || treeSpot?.kind == .bed
-                options = [(14, .sit), (22, .loaf), (10, .lick), (stage.sleepiness * (cozy ? 8 : 2), .sleep)]
+                options = [(14, .sit), (22, .loaf), (10, .lick), (stage.sleepiness * (cozy ? 8 : 2) * diurnal.sleepBias, .sleep)]
                 for (w, act) in idleActs(onGround: false) { options.append((w, .act(act))) }
                 for (w, c) in treeOptionsOnTree() { options.append((w, .tree(c))) }
             }
         case .window:
-            options = [(20, .sit), (30, .loaf), (12, .lick), (stage.sleepiness * 2, .sleep), (16, .jumpDown)]
+            options = [(20, .sit), (30, .loaf), (12, .lick), (stage.sleepiness * 2 * diurnal.sleepBias, .sleep), (16, .jumpDown)]
             for (w, act) in idleActs(onGround: false) { options.append((w, .act(act))) }
             if room?.treats.freeStick != nil { options.append((300, .jumpDown)) }     // 地上有猫条：赶紧下去
         case .cabinet:
-            options = [(20, .sit), (30, .loaf), (12, .lick), (stage.sleepiness * 2, .sleep), (18, .jumpDown)]
+            options = [(20, .sit), (30, .loaf), (12, .lick), (stage.sleepiness * 2 * diurnal.sleepBias, .sleep), (18, .jumpDown)]
             for (w, act) in idleActs(onGround: false) { options.append((w, .act(act))) }
             if room?.treats.freeStick != nil { options.append((300, .jumpDown)) }
         }
 
-        switch pick(options) {
+        // Anti-repetition decay for non-urgent choices
+        let adjusted = options.map { (weight, choice) -> (Double, Choice) in
+            let key = choiceKey(for: choice)
+            switch choice {
+            case .beg, .begWater, .use: return (weight, choice)
+            default:
+                return (recentChoices.contains(key) ? weight * 0.25 : weight, choice)
+            }
+        }
+        let chosen = pick(adjusted)
+        let key = choiceKey(for: chosen)
+        recentChoices.append(key)
+        if recentChoices.count > 3 { recentChoices.removeFirst() }
+
+        switch chosen {
         case .walk:
             startWalking(now)
         case .sit:
