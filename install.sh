@@ -5,7 +5,20 @@
 set -euo pipefail
 
 REPO="BigBrainDevBros/CatNest"
-URL="https://github.com/$REPO/releases/latest/download/CatNest.zip"
+API_URL="https://api.github.com/repos/$REPO/releases/latest"
+URL="$(curl -fsSL "$API_URL" | python3 -c '
+import json, re, sys
+data = json.load(sys.stdin)
+for asset in data.get("assets", []):
+    url = asset.get("browser_download_url", "")
+    if re.search(r"/CatNest[^/]*\.zip$", url):
+        print(url)
+        break
+' 2>/dev/null || true)"
+if [ -z "$URL" ]; then
+  echo "error: could not resolve latest CatNest release zip from $API_URL" >&2
+  exit 1
+fi
 
 # 需要 macOS 13 或更新
 if [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 13 ]; then
