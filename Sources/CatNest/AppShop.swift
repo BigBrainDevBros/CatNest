@@ -200,4 +200,66 @@ extension AppDelegate {
         }
         Log.debug("撒了猫薄荷")
     }
+
+    func redeemPromoCode() {
+        NSApp.activate(ignoringOtherApps: true)
+        let prompt = NSAlert()
+        prompt.messageText = L10n.tr("Redeem Promo Code", "输入兑换码", "輸入兌換碼")
+        prompt.informativeText = L10n.tr(
+            "Enter a promo code to claim bonus fish treats.",
+            "输入兑换码领取小鱼干和猫条奖励。",
+            "輸入兌換碼領取小魚乾與貓條獎勵。"
+        )
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
+        field.placeholderString = L10n.tr("Promo code", "兑换码", "兌換碼")
+        prompt.accessoryView = field
+        prompt.addButton(withTitle: L10n.tr("Redeem", "兑换", "兌換"))
+        prompt.addButton(withTitle: L10n.tr("Cancel", "取消", "取消"))
+        prompt.window.initialFirstResponder = field
+        guard prompt.runModal() == .alertFirstButtonReturn else { return }
+
+        let redeemed = Set(save.redeemedPromos ?? [])
+        let result = PromoStore.redeem(field.stringValue, alreadyRedeemed: redeemed)
+        let notice = NSAlert()
+        switch result {
+        case .empty:
+            return
+        case .invalid:
+            notice.alertStyle = .warning
+            notice.messageText = L10n.tr("Invalid Code", "兑换码无效", "兌換碼無效")
+            notice.informativeText = L10n.tr(
+                "Please double-check the code and try again.",
+                "请检查兑换码是否正确后再试。",
+                "請檢查兌換碼是否正確後再試。"
+            )
+        case .alreadyRedeemed:
+            notice.messageText = L10n.tr("Already Redeemed", "已经兑换过啦", "已經兌換過啦")
+            notice.informativeText = L10n.tr(
+                "This promo code has already been claimed on this save.",
+                "这个兑换码已经在这个存档里领过奖励了。",
+                "這個兌換碼已經在這個存檔裡領過獎勵了。"
+            )
+        case .redeemed(let id, let fishReward, let treatReward):
+            var list = save.redeemedPromos ?? []
+            list.append(id)
+            save.redeemedPromos = list
+            addFish(fishReward)
+            if treatReward > 0 && room.treats.missing > 0 {
+                room.treats.restock(min(treatReward, room.treats.missing))
+            }
+            writeDiary(L10n.tr("Redeemed a secret gift (+\(fishReward) fish)", "兑换了神秘礼物（+\(fishReward) 小鱼干）", "兌換了神秘禮物（+\(fishReward) 小魚乾）"))
+            cats.forEach { $0.celebrate() }
+            statusBar.refresh()
+            infoPanel.refreshIfVisible()
+            shop.refreshIfVisible()
+            persist()
+            notice.messageText = L10n.tr("Code Redeemed!", "兑换成功！", "兌換成功！")
+            notice.informativeText = L10n.tr(
+                "Received +\(fishReward) fish treats.",
+                "已获得 +\(fishReward) 条小鱼干奖励。",
+                "已獲得 +\(fishReward) 條小魚乾獎勵。"
+            )
+        }
+        notice.runModal()
+    }
 }

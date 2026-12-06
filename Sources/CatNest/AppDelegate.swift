@@ -112,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusBar.onTutorial = { [unowned self] in self.startTutorial() }
         statusBar.onRefillTreats = { [unowned self] in self.refillTreats() }
         statusBar.onShop = { [unowned self] in self.openShop(near: nil) }
+        statusBar.onRedeemPromo = { [unowned self] in self.redeemPromoCode() }
         shop = ShopPanelController()
         shop.infoProvider = { [unowned self] in self.shopInfo() }
         shop.onBuy = { [unowned self] id in self.buy(id) }

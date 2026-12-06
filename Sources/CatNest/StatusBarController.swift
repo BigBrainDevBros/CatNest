@@ -54,6 +54,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let departedItem = NSMenuItem()
     private let diaryItem = NSMenuItem()
     private let diaryMenu = NSMenu()
+    private let redeemItem = NSMenuItem()
     private let tutorialItem = NSMenuItem()
     private let toggleItem = NSMenuItem()
     private let languageItem = NSMenuItem()
@@ -65,6 +66,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     var onFeed: (@MainActor () -> Void)?
     var onRefillTreats: (@MainActor () -> Void)?    // 用小鱼干补满猫条
     var onShop: (@MainActor () -> Void)?            // 打开小鱼干商店
+    var onRedeemPromo: (@MainActor () -> Void)?
     var onTutorial: (@MainActor () -> Void)?        // 再看一遍新手教程
     var onToggleHidden: (@MainActor () -> Void)?
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
@@ -116,6 +118,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         languageItem.submenu = languageMenu
         menu.addItem(languageItem)
+        redeemItem.action = #selector(redeemClicked)
+        redeemItem.image = NSImage(systemSymbolName: "gift", accessibilityDescription: nil)
+        redeemItem.target = self
+        menu.addItem(redeemItem)
         tutorialItem.action = #selector(tutorialClicked)
         tutorialItem.image = NSImage(systemSymbolName: "questionmark.circle", accessibilityDescription: nil)
         tutorialItem.target = self
@@ -175,6 +181,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         toggleItem.image = NSImage(systemSymbolName: info.isHidden ? "eye" : "eye.slash",
                                    accessibilityDescription: nil)
         languageItem.title = L10n.tr("Language", "语言", "語言")
+        redeemItem.title = L10n.tr("Redeem Code…", "兑换码…", "兌換碼…")
         tutorialItem.title = L10n.tr("Show Tutorial", "新手教程", "新手教學")
         rebuildLanguageMenu()
         quitItem.title = L10n.tr("Quit CatNest", "退出 CatNest", "退出 CatNest")
@@ -197,6 +204,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func feedClicked() { onFeed?() }
     @objc private func treatsClicked() { onRefillTreats?() }
     @objc private func shopClicked() { onShop?() }
+    @objc private func redeemClicked() { onRedeemPromo?() }
     @objc private func tutorialClicked() { onTutorial?() }
     @objc private func toggleClicked() { onToggleHidden?() }
     @objc private func languageSelected(_ sender: NSMenuItem) {
