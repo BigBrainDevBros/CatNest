@@ -247,7 +247,7 @@ final class CatController: NSObject, PixelMouseHandler {
         default: fps = 20
         }
         if now < followBoostUntil { fps = 60 }
-        if stroking || isPressing || particles.contains(where: { $0.kind == .heart }) { fps = max(fps, 30) }
+        if stroking || isPressing || !particles.isEmpty { fps = max(fps, 30) }
         return fps
     }
 
@@ -283,7 +283,7 @@ final class CatController: NSObject, PixelMouseHandler {
         case .eating:
             key.pose = .sniff; key.frame = Int(t * 4) % 2; key.eyesClosed = true     // 低头吃 / 喝
         case .crouching:
-            key.pose = .crouch
+            key.pose = .crouch; key.frame = Int(t * 6) % 2
         case .airborne:
             key.pose = .leap; key.eyesClosed = false
         case .dragged:

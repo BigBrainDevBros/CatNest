@@ -191,7 +191,7 @@ extension CatController {
         case .lookout:
             key.pose = .sit; key.frame = 0; key.eyesClosed = false
         case .swatDown:
-            key.pose = Int(t * 4) % 2 == 0 ? .swat : .loaf; key.frame = 0; key.eyesClosed = false
+            key.pose = .swat; key.frame = Int(t * 5) % 2; key.eyesClosed = false
         case .peek:
             key.pose = .sit; key.frame = Int(t * 1.5) % 2; key.eyesClosed = false
         case .pawBat:
@@ -206,7 +206,7 @@ extension CatController {
         let p = min(1, t / max(0.05, activityEnd - activityStart))
         switch act {
         case .hop: return (0, (abs(sin(p * 2 * .pi)) * 5).rounded())      // 连蹦两下
-        case .wiggle: return (Int(t * 12) % 2 == 0 ? 0 : 1, 0)
+        case .wiggle: return (Int(t * 12) % 2 == 0 ? -1 : 1, 0)
         default: return (0, 0)
         }
     }

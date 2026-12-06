@@ -103,7 +103,7 @@ extension CatController {
         case .use: return "use"
         case .begWater: return "begWater"
         case .act(let act): return "act:\(act)"
-        case .tree: return "tree"
+        case .tree(let tc): return "tree:\(tc)"
         }
     }
 
@@ -154,8 +154,11 @@ extension CatController {
                 for (w, act) in idleActs(onGround: false) { options.append((w, .act(act))) }
                 for (w, c) in treeOptionsOnTree() { options.append((w, .tree(c))) }
             }
-        case .window:
+        case .window(let wid, _):
             options = [(20, .sit), (30, .loaf), (12, .lick), (stage.sleepiness * 2 * diurnal.sleepBias, .sleep), (16, .jumpDown)]
+            if now >= nextJumpAllowed || debugFast, let hop = planJumpToOtherWindow(excluding: wid) {
+                options.append((10, .jumpUp(hop)))
+            }
             for (w, act) in idleActs(onGround: false) { options.append((w, .act(act))) }
             if room?.treats.freeStick != nil { options.append((300, .jumpDown)) }     // 地上有猫条：赶紧下去
         case .cabinet:
@@ -415,6 +418,18 @@ extension CatController {
         return planJump(to: list[i], index: i, in: list)
     }
 
+    func planJumpToOtherWindow(excluding currentID: CGWindowID) -> JumpPlan? {
+        let list = WindowScanner.visibleWindows()
+        for (i, w) in list.enumerated() where w.isNormal && w.canBePerch && w.id != currentID {
+            if let plan = planJump(to: w, index: i, in: list),
+               abs(plan.target.x - pos.x) <= 320,
+               abs(plan.target.y - pos.y) <= maxJumpHeight {
+                return plan
+            }
+        }
+        return nil
+    }
+
     func planJump(toWindowID id: CGWindowID) -> JumpPlan? {
         let list = WindowScanner.visibleWindows()
         guard let i = list.firstIndex(where: { $0.id == id }), list[i].canBePerch else { return nil }
@@ -507,7 +522,24 @@ extension CatController {
         skipPerchesDuringFall = false
         happyUntil = now + 1.2              // 眯眼笑一下
         switch activity {
-        case .sleeping, .walking, .crouching:
+        case .sleeping:
+            if needs.energy < 0.75 && Double.random(in: 0..<1) < 0.65 {
+                happyUntil = now + 1.5
+                activityEnd = max(activityEnd, now + 4)
+            } else {
+                cleanupPlay()
+                pendingClimb = false
+                pendingLaunch = nil
+                pendingJumpWindow = nil
+                treeGoal = nil
+                pendingTreeWalk = false
+                pendingScratch = false
+                wantsCondo = false
+                usingStation?.user = nil
+                usingStation = nil
+                setActivity(.sitting, now, duration: .random(in: 3...6))
+            }
+        case .walking, .crouching:
             cleanupPlay()
             pendingClimb = false
             pendingLaunch = nil

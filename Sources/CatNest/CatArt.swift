@@ -369,16 +369,18 @@ struct CatArtist {
             // 远侧前腿撑地
             drawLeg(&g, x: chestX1 - legWidth + 1, bottom: foot, top: foot + torsoH / 2, far: true)
             drawHead(&g, x0: hx0, y0: hy0, eyes: .closed)
-            // 近侧前爪抬到嘴边
+            // 近侧前爪抬到嘴边（4 帧有轻微高低起伏 + 舌头节奏）
+            let lf = lickFrame ?? 0
+            let pawLift = (lf == 2) ? 1 : 0
             var paw = Part()
-            let armBottom = max(foot + torsoH / 2, hy0 - 3)
-            for y in armBottom...hy0 {
+            let armBottom = max(foot + torsoH / 2, hy0 - 3 + pawLift)
+            for y in armBottom...(hy0 + pawLift) {
                 for x in (c + 1)...(c + legWidth) {
-                    paw.add(x, y, y >= hy0 - 1 ? fur(.paw) : fur(.leg))
+                    paw.add(x, y, y >= hy0 - 1 + pawLift ? fur(.paw) : fur(.leg))
                 }
             }
             g.stamp(paw, outline: .full)
-            if bob == -1 { g[c, hy0] = .tongue }
+            if lf == 0 || lf == 2 { g[c, hy0] = .tongue }
         } else {
             drawLeg(&g, x: chestX1 - legWidth + 1, bottom: foot, top: foot + torsoH / 2, far: false, outline: .full)
             drawHead(&g, x0: hx0, y0: hy0, eyes: eyes, mouth: mouth)

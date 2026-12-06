@@ -44,15 +44,17 @@ extension CatController {
     private func updateTease(_ now: CFTimeInterval, _ dt: CGFloat) {
         let m = NSEvent.mouseLocation
         defer { lastMouse = m }
-        guard dt > 0, !isPressing, case .ground = surface else {
+        guard dt > 0, !isPressing else {
             teaseTime = 0
             return
         }
         let speed = hypot(m.x - lastMouse.x, m.y - lastMouse.y) / dt
+        let onGround: Bool
+        if case .ground = surface { onGround = true } else { onGround = false }
         let ground = currentTerrain.groundY
         let dx = abs(m.x - pos.x)
         // Gentle cursor curiosity: turn toward nearby cursor, or playfully bat if playful/lively
-        if dx < 110 && m.y - ground > 0 && m.y - ground < maxJumpHeight && speed > 40 && speed <= 700 {
+        if dx < 110 && abs(m.y - pos.y) < maxJumpHeight && speed > 40 && speed <= 700 {
             if activity == .sitting || activity == .loafing {
                 facingLeft = m.x < pos.x
                 if (traits.contains(.playful) || traits.contains(.lively)), now >= nextTeaseAt, !needs.isSleepy, dx < 75, Double.random(in: 0..<1) < 0.08 {
@@ -61,6 +63,10 @@ extension CatController {
                     return
                 }
             }
+        }
+        guard onGround else {
+            teaseTime = 0
+            return
         }
         let near = dx < 170 && dx > 25 && m.y - ground > 0 && m.y - ground < maxJumpHeight
         teaseTime = (near && speed > 700) ? teaseTime + Double(dt) : max(0, teaseTime - Double(dt) * 2)
@@ -129,6 +135,7 @@ extension CatController {
             guard other !== self, other.pendingStation == nil, other.pendingTreat == nil, case .ground = other.surface else { return false }
             switch other.activity {
             case .sitting, .licking, .loafing, .walking: return true
+            case .sleeping: return needs.isSleepy || traits.contains(.clingy)
             default: return false
             }
         }.min { abs($0.pos.x - pos.x) < abs($1.pos.x - pos.x) }
@@ -140,18 +147,29 @@ extension CatController {
         let side: CGFloat = pos.x < friend.pos.x ? -1 : 1
         let target = friend.pos.x + side * (halfWidth + friend.halfWidth) * 0.8
         walk(to: target, now)
-        // 对方坐下来等（不然它常常转头就去玩别的了）
-        friend.dropPlans()
-        friend.cleanupPlay()
-        friend.facingLeft = pos.x < friend.pos.x
-        friend.setActivity(.sitting, now, duration: 1)
-        friend.activityEnd = now + Double(abs(target - pos.x) / stage.walkSpeed) + 1.5
+        // 对方坐下来等（如果正在睡觉就别吵醒它，过去挨着睡）
+        if friend.activity != .sleeping {
+            friend.dropPlans()
+            friend.cleanupPlay()
+            friend.facingLeft = pos.x < friend.pos.x
+            friend.setActivity(.sitting, now, duration: 1)
+            friend.activityEnd = now + Double(abs(target - pos.x) / stage.walkSpeed) + 1.5
+        }
     }
 
     /// 走到朋友旁边了：面对面蹭蹭；精力旺的话顺便追着跑一圈
     func nuzzle(_ friend: CatController, _ now: CFTimeInterval) {
         guard abs(friend.pos.x - pos.x) < 130, case .ground = friend.surface else {
             setActivity(.sitting, now, duration: 3)
+            return
+        }
+        if friend.activity == .sleeping {
+            pendingVisit = false
+            pendingFriend = nil
+            facingLeft = friend.pos.x < pos.x
+            spawnHearts(2)
+            needs.cheer(0.05)
+            setActivity(.sleeping, now, duration: .random(in: 12...25))
             return
         }
         switch friend.activity {

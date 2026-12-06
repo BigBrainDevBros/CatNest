@@ -123,9 +123,13 @@ extension CatController {
             startFalling(ignoring: id, now)
             return false
         }
-        if abs(p.x - pos.x) > 0.5 || abs(p.y - pos.y) > 0.5 {
+        let moved = hypot(p.x - pos.x, p.y - pos.y)
+        if moved > 0.5 {
             if now > followBoostUntil { Log.debug("窗口在移动，跟着走") }
             followBoostUntil = now + 1.0        // 窗口在被拖动：临时 60fps，跟得更顺
+            if moved > 18 && activity == .sleeping {
+                setActivity(.sitting, now, duration: 2)
+            }
         }
         pos = p
         surface = .window(id: id, offsetX: offset)
