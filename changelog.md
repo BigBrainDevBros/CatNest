@@ -8,6 +8,20 @@ All notable changes, features, and fixes for this project are documented in this
 
 ---
 
+## [0.6.2] - 2026-12-06
+
+### Fixed
+
+- **State Integrity & Physics (`Sources/CatNest/CatBehavior.swift`, `Sources/CatNest/CatNeeds.swift`, `Sources/CatNest/CatTreeBehavior.swift`, `Sources/CatNest/CatPhysics.swift`, `Sources/CatNest/CatController.swift`, `Sources/CatNest/CatInteract.swift`, `Sources/CatNest/CatPlay.swift`)**: Released `Station.user` on all interruptions, cleared stale pending flags across `walk(to:)`, `visitCat`, `greet`, and `screensChanged()`, added a distance guard to `arrivedAtTree`, approached bowls/fountains from the nearer side, prevented intentional downward jumps from being intercepted by lower windows, and guarded drag/release events during UFO departure.
+
+### Changed
+
+- **Performance & Battery Efficiency (`Sources/CatNest/AppDelegate.swift`, `Sources/CatNest/GameLoop.swift`, `Sources/CatNest/Playroom.swift`, `Sources/CatNest/AppShop.swift`, `Sources/CatNest/AppGameplay.swift`, `Sources/CatNest/Toy.swift`, `Sources/CatNest/SaveStore.swift`)**: Reduced `WindowScanner` polling when fullscreen auto-hide is disabled, lowered the idle FPS floor to `2` fps, allowed App Nap when treat sticks rest idle on the floor, cached static Fish Shop icons and `DateFormatter`s, made `Toy.bubbleSizes` static, and moved `SaveStore` JSON encoding and atomic writes to a background queue with `flush()` on quit.
+- **Animations, Desktop Awareness & Social Behaviours (`Sources/CatNest/CatArt.swift`, `Sources/CatNest/CatActs.swift`, `Sources/CatNest/CatBehavior.swift`, `Sources/CatNest/CatPhysics.swift`, `Sources/CatNest/CatInteract.swift`, `Sources/CatNest/CatController.swift`)**: Differentiated all 4 `.licking` frames, made `.wiggle` symmetrical, smoothed `.swatDown`, added `.crouching` tail-twitch anticipation, boosted FPS for all active particles, enabled window-to-window hops, startled reactions on rapid window drags, window-perched cursor curiosity, and curling up next to sleeping friends.
+- **UI & Quality-of-Life Polish (`Sources/CatNest/InfoPanel.swift`, `Sources/CatNest/ShopPanel.swift`, `Sources/CatNest/AppDelegate.swift`, `Sources/CatNest/Cabinet.swift`)**: Added `Esc` to close `InfoPanel` and `ShopPanel`, outside-click dismissal for the open `Cabinet`, bond-heart and text overflow clamping, muted styling for disabled/unaffordable buttons, menu bar sync with the selected cat, renaming at any life stage, and a restart confirmation before changing scale.
+
+---
+
 ## [0.6.1] - 2026-12-06
 
 ### Added
