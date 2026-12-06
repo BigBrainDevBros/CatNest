@@ -87,7 +87,7 @@ final class GameLoop: NSObject {
     func refreshTimer(_ now: CFTimeInterval = CACurrentMediaTime()) {
         var fps = 0.0
         if isRunning {
-            fps = max(4, room.wantsFPS)             // 至少 4 帧：状态值要一直走
+            fps = max(2, room.wantsFPS)             // 至少 2 帧：状态值要一直走，睡觉时更省电
             for cat in cats { fps = max(fps, cat.desiredFPS(now)) }
         }
         updateNapPrevention(active: fps >= 20)

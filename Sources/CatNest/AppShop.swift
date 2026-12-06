@@ -29,7 +29,12 @@ extension AppDelegate {
 
     private func shopItem(_ id: ShopItem.ID) -> ShopItem {
         let palette = room.art.palette
-        func icon(_ g: PixelGrid) -> CGImage? { g.makeCroppedImage(palette: palette)?.image }
+        func cachedIcon(_ key: String, _ make: () -> PixelGrid) -> CGImage? {
+            if let hit = shopIconCache[key] { return hit }
+            let img = make().makeCroppedImage(palette: palette)?.image
+            if let img { shopIconCache[key] = img }
+            return img
+        }
         switch id {
         case .feeder:
             let lv = room.bowl.upgrade, maxLv = Station.maxUpgrade(.food)
@@ -44,7 +49,7 @@ extension AppDelegate {
             } else {
                 detail = L10n.tr("Stores \(cap[lv]) bowls. Click the bowl\nto top it up.", "能存 \(cap[lv]) 碗。点一下碗\n就把粮仓也装满", "能存 \(cap[lv]) 碗。點一下碗\n就把糧倉也裝滿")
             }
-            return ShopItem(id: id, icon: icon(Station.draw(.food, step: 3, upgrade: max(1, lv), stockStep: 6)),
+            return ShopItem(id: id, icon: cachedIcon("feeder-\(max(1, lv))") { Station.draw(.food, step: 3, upgrade: max(1, lv), stockStep: 6) },
                             name: L10n.tr("Auto Feeder", "自动喂食器", "自動餵食器"), detail: detail,
                             levelText: lv > 0 ? "Lv \(lv)/\(maxLv)" : nil,
                             price: lv < maxLv ? Self.feederPrices[lv] : nil,
@@ -56,7 +61,7 @@ extension AppDelegate {
                 ? L10n.tr("Bigger water tank\n\(6 * (lv + 2)) drinks per fill", "饮水机的水箱变大\n一箱能喝 \(6 * (lv + 2)) 次", "飲水機的水箱變大\n一箱能喝 \(6 * (lv + 2)) 次")
                 : L10n.tr("\(6 * (lv + 1)) drinks per fill", "一箱能喝 \(6 * (lv + 1)) 次", "一箱能喝 \(6 * (lv + 1)) 次")
             let shown = min(maxLv, max(1, lv))
-            return ShopItem(id: id, icon: icon(Station.draw(.water, step: Station.tankRows(shown) - 3, upgrade: shown)),
+            return ShopItem(id: id, icon: cachedIcon("tank-\(shown)") { Station.draw(.water, step: Station.tankRows(shown) - 3, upgrade: shown) },
                             name: L10n.tr("Big Water Tank", "大水箱", "大水箱"), detail: detail,
                             levelText: lv > 0 ? "Lv \(lv)/\(maxLv)" : nil,
                             price: lv < maxLv ? Self.tankPrices[lv] : nil,
@@ -67,7 +72,7 @@ extension AppDelegate {
             let detail = n < CatTree.maxPieces
                 ? L10n.tr("Next piece: \(CatTree.pieceName(n))\nBuilt one piece at a time", "下一块：\(CatTree.pieceName(n))\n一块一块往上搭", "下一塊：\(CatTree.pieceName(n))\n一塊一塊往上搭")
                 : L10n.tr("All built! Drag it to move it.\nClick it to call a cat over.", "全搭好啦！按住能拖着挪\n点一下叫猫上来玩", "全搭好啦！按住能拖著挪\n點一下叫貓上來玩")
-            return ShopItem(id: id, icon: icon(CatTree.draw(pieces: 2)),
+            return ShopItem(id: id, icon: cachedIcon("tree") { CatTree.draw(pieces: 2) },
                             name: L10n.tr("Cat Tree", "猫爬架", "貓爬架"), detail: detail,
                             levelText: "\(n)/\(CatTree.maxPieces)",
                             price: room.tree.nextPrice,
@@ -76,7 +81,7 @@ extension AppDelegate {
         case .treat:
             let missing = room.treats.missing
             let left = TreatShelf.perDay - missing
-            return ShopItem(id: id, icon: icon(TreatArt.stick(lying: false)),
+            return ShopItem(id: id, icon: cachedIcon("treat") { TreatArt.stick(lying: false) },
                             name: L10n.tr("Cat Treat", "猫条", "貓條"),
                             detail: L10n.tr("Puts one on the shelf\nShelf: \(left)/\(TreatShelf.perDay)", "补一根到架子上\n架子上：\(left)/\(TreatShelf.perDay)", "補一根到架子上\n架子上：\(left)/\(TreatShelf.perDay)"),
                             levelText: nil, price: TreatShelf.price,

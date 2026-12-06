@@ -172,16 +172,26 @@ final class SaveStore {
         }
     }
 
+    func flush() {
+        ioQueue.sync {}
+    }
+
+    private let ioQueue = DispatchQueue(label: "com.catnest.savestore", qos: .utility)
+
     func save(_ data: SaveData) {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]   // 人类可读，方便你直接打开改
-        encoder.dateEncodingStrategy = .iso8601
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            // .atomic：先写临时文件再替换，写到一半断电也不会把存档写坏
-            try encoder.encode(data).write(to: fileURL, options: .atomic)
-        } catch {
-            NSLog("CatNest: 保存失败：%@", String(describing: error))
+        let folder = self.folder
+        let fileURL = self.fileURL
+        ioQueue.async {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]   // 人类可读，方便你直接打开改
+            encoder.dateEncodingStrategy = .iso8601
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                // .atomic：先写临时文件再替换，写到一半断电也不会把存档写坏
+                try encoder.encode(data).write(to: fileURL, options: .atomic)
+            } catch {
+                NSLog("CatNest: 保存失败：%@", String(describing: error))
+            }
         }
     }
 }

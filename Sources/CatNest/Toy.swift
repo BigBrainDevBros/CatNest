@@ -206,12 +206,12 @@ final class Toy: PixelMouseHandler {
 
     // MARK: - 泡泡
 
-    private var bubbleSizes: [Particle.Kind: CGFloat] { [.bubble: 5, .bigBubble: 7] }
+    private static let bubbleSizes: [Particle.Kind: CGFloat] = [.bubble: 5, .bigBubble: 7]
 
     /// 还飘着的泡泡（屏幕坐标的中心点）
     func bubbleCenters() -> [CGPoint] {
         particles.compactMap { p in
-            guard p.age >= 0, let size = bubbleSizes[p.kind] else { return nil }
+            guard p.age >= 0, let size = Self.bubbleSizes[p.kind] else { return nil }
             return CGPoint(x: origin.x + (p.x + size / 2) * ps, y: origin.y + (p.y + size / 2) * ps)
         }
     }
@@ -225,7 +225,7 @@ final class Toy: PixelMouseHandler {
     /// 猫碰到泡泡：啪！
     func popBubble(near p: CGPoint, radius: CGFloat) -> Bool {
         for i in particles.indices {
-            guard particles[i].age >= 0, let size = bubbleSizes[particles[i].kind] else { continue }
+            guard particles[i].age >= 0, let size = Self.bubbleSizes[particles[i].kind] else { continue }
             let c = CGPoint(x: origin.x + (particles[i].x + size / 2) * ps, y: origin.y + (particles[i].y + size / 2) * ps)
             if hypot(c.x - p.x, c.y - p.y) < radius + size * ps / 2 {
                 particles[i].kind = .pop
@@ -322,7 +322,7 @@ final class Toy: PixelMouseHandler {
         for i in particles.indices {
             particles[i].age += dt
             guard particles[i].age > 0 else { continue }
-            if bubbleSizes[particles[i].kind] != nil {     // 泡泡飘的时候左右晃
+            if Self.bubbleSizes[particles[i].kind] != nil {     // 泡泡飘的时候左右晃
                 particles[i].vx = clamp(particles[i].vx + .random(in: -4...4) * dt, -2.5, 2.5)
             }
             particles[i].x += particles[i].vx * dt

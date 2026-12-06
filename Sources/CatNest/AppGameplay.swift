@@ -45,10 +45,26 @@ extension AppDelegate {
         infoPanel?.refreshIfVisible()
     }
 
-    func awardDailyCareBonusIfNeeded() {
+    private static let dayFormatter: DateFormatter = {
         let fmt = DateFormatter()
         fmt.dateFormat = "yyyy-MM-dd"
-        let today = fmt.string(from: Date())
+        return fmt
+    }()
+
+    private static let diaryTodayFormatter: DateFormatter = {
+        let fmt = DateFormatter()
+        fmt.dateFormat = "HH:mm"
+        return fmt
+    }()
+
+    private static let diaryPastFormatter: DateFormatter = {
+        let fmt = DateFormatter()
+        fmt.dateFormat = "M/d HH:mm"
+        return fmt
+    }()
+
+    func awardDailyCareBonusIfNeeded() {
+        let today = Self.dayFormatter.string(from: Date())
         guard save.dailyBonusDay != today else { return }
         save.dailyBonusDay = today
         addFish(15)
@@ -129,11 +145,10 @@ extension AppDelegate {
 
     /// 菜单里显示的日记：最近 15 条，最新的在最上面
     func diaryLines() -> [String] {
-        let f = DateFormatter()
         let cal = Calendar.current
         return (save.diary ?? []).suffix(15).reversed().map { e in
-            f.dateFormat = cal.isDateInToday(e.at) ? "HH:mm" : "M/d HH:mm"
-            return "\(f.string(from: e.at))  \(e.text)"
+            let fmt = cal.isDateInToday(e.at) ? Self.diaryTodayFormatter : Self.diaryPastFormatter
+            return "\(fmt.string(from: e.at))  \(e.text)"
         }
     }
 

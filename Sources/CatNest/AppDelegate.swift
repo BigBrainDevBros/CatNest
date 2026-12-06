@@ -47,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var pendingDeparture: UUID?                 // 决定要去喵星、还在等合适时机的猫
     var departureWaitLogged = false             // "主人不在，先等着"只记一次日志
     var launchedAt = Date()
+    var shopIconCache: [String: CGImage] = [:]
+    private var slowTickCount = 0
 
     var cats: [CatController] { loop.cats }
     private var panelCat: CatController { cats.first { $0.id == panelCatID } ?? cats[0] }
@@ -165,6 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         persist()
+        store.flush()
     }
 
     // MARK: - 猫
@@ -331,7 +334,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 每 1.5 秒：检查全屏、你有没有回来、有没有猫长大
     @objc private func slowTick() {
-        checkFullscreen()
+        slowTickCount += 1
+        if save.hideInFullscreen == true || slowTickCount % 4 == 0 {
+            checkFullscreen()
+        }
         checkUserReturned()
         gameplayTick()
         for cat in cats {
@@ -569,6 +575,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func spaceOrAppChanged(_ note: Notification) {
         checkFullscreen()
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(checkFullscreen), object: nil)
         // 切换桌面有动画，等一会儿再检查一次
         perform(#selector(checkFullscreen), with: nil, afterDelay: 0.7)
     }

@@ -100,7 +100,8 @@ final class Playroom {
         if departure != nil { return 60 }
         if cabinet.isMoving || bowl.isMoving || fountain.isMoving || treats.isMoving || tree.isMoving || toys.contains(where: \.isMovingFast) { return 60 }
         if toys.contains(where: \.isAnimating) || bowl.isAnimating || fountain.isAnimating || tree.wantsFrames { return 30 }
-        return (cabinet.isOpen || treats.wantsIdleFrames) ? 20 : 0
+        if cabinet.isOpen { return 20 }
+        return treats.wantsIdleFrames ? 4 : 0
     }
 
     func saveStates() -> [ToyState] {
