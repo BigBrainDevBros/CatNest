@@ -6,7 +6,7 @@
 
 ![Platform](https://img.shields.io/badge/Platform-macOS%2013%2B-blue?style=flat-square)
 ![Swift](https://img.shields.io/badge/Swift-5.9%2B-orange?style=flat-square)
-![Release](https://img.shields.io/badge/Release-v0.5.5-blue?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v0.6.0-blue?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
 [中文文档](readme.zh-cn.md) · [Changelog](changelog.md) · [Security Policy](security.md) · [MIT License](license)
@@ -32,7 +32,7 @@
 Download verified release builds from [GitHub Releases](https://github.com/BigBrainDevBros/CatNest/releases) and verify the SHA-256 checksum before extracting:
 
 ```bash
-shasum -a 256 CatNest-0.5.5.zip
+shasum -a 256 CatNest-0.6.0.zip
 ```
 
 Because this is an unnotarized open-source build signed ad-hoc, macOS Gatekeeper quarantines downloaded bundles by default:

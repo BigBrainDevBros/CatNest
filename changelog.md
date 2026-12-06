@@ -6,6 +6,26 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+---
+
+## [0.6.0] - 2026-12-06
+
+### Added
+
+- **Expanded Cat Behaviours & Anti-Repetition (`Sources/CatNest/CatBehavior.swift`, `Sources/CatNest/CatActs.swift`, `Sources/CatNest/CatInteract.swift`)**: Added a 3-step recent-choice cooldown (`0.25x` weight decay), morning/day/night activity and sleep biases, `Window Peek` and `Paw Bat` micro-acts, gentle cursor curiosity, and mutual grooming and chases between cats.
+- **Hidden Promo Code Redemption (`Sources/CatNest/PromoStore.swift`, `Sources/CatNest/AppShop.swift`, `Sources/CatNest/SaveStore.swift`)**: Added salted `CryptoKit.SHA256` promo code redemption via the **Redeem Code…** (`兑换码…`) menu bar action with per-save duplicate protection.
+- **Daily Care Bonus (`Sources/CatNest/AppGameplay.swift`)**: Added a `+15` fish treat bonus on your first pet or play interaction each calendar day (`SaveData.dailyBonusDay`).
+- **Multi-Cat InfoPanel Switcher (`Sources/CatNest/InfoPanel.swift`, `Sources/CatNest/AppDelegate.swift`)**: Added `‹` / `›` switcher buttons on the `InfoPanel` portrait when multiple cats are active.
+- **Hide In Fullscreen Toggle (`Sources/CatNest/StatusBarController.swift`, `Sources/CatNest/GameLoop.swift`)**: Added a **Hide in Fullscreen** (`全屏时隐藏`) menu bar toggle persisted in `SaveData.hideInFullscreen`.
+
+### Changed
+
+- **Documentation Cleanup**: Removed remaining emojis from `README.md` and synchronized `changelog.md` and `readme.md` for `0.6.0`.
+
+---
+
+## [0.5.5] - 2026-12-04
+
 ### Added
 
 - **First-Run Interactive Tutorial**: Added a pixel bubble tutorial guiding new users through the cat, food bowl, water fountain, treat shelf, and toy cabinet with English, Simplified Chinese, and Traditional Chinese localization (`Sources/CatNest/Tutorial.swift`).
