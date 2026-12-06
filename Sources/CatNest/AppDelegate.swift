@@ -134,6 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         infoPanel.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
         infoPanel.onQuit = { NSApp.terminate(nil) }
         infoPanel.onShop = { [unowned self] anchor in self.openShop(near: anchor) }
+        infoPanel.onRedeem = { [unowned self] in self.redeemPromoCode() }
         infoPanel.onSwitchCat = { [unowned self] step in self.switchPanelCat(by: step) }
         room.onRightClick = { [unowned self] rect in self.showPanel(for: self.cats[0], near: rect) }
 

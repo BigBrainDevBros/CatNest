@@ -8,6 +8,19 @@ All notable changes, features, and fixes for this project are documented in this
 
 ---
 
+## [0.6.1] - 2026-12-06
+
+### Added
+
+- **Launch Promo Code Reward (`Sources/CatNest/PromoStore.swift`)**: Added the first hashed promo code entry (`promo-2026-01`, granting `+2,026` fish treats once per save) without storing any plaintext code in source or documentation.
+- **Right-Click Cat Panel Redeem Button (`Sources/CatNest/InfoPanel.swift`, `Sources/CatNest/AppDelegate.swift`)**: Added a dedicated **Redeem** (`兑换码`) button directly alongside **Fish Shop** (`小鱼干商店`) on the right-click cat info panel, in addition to the Fish Shop header button and menu bar **Redeem Code…** (`兑换码…`) item.
+
+### Changed
+
+- **Menu Bar & Installer Polish (`Sources/CatNest/StatusBarController.swift`, `install.sh`, `readme.zh-cn.md`)**: Moved **Redeem Code…** (`兑换码…`) directly beneath **Fish Shop…** in the menu bar for immediate visibility, and updated `install.sh` to dynamically resolve the latest `.zip` release asset.
+
+---
+
 ## [0.6.0] - 2026-12-06
 
 ### Added

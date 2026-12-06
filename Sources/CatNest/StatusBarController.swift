@@ -106,6 +106,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         shopItem.target = self
         menu.addItem(shopItem)
 
+        redeemItem.action = #selector(redeemClicked)
+        redeemItem.image = NSImage(systemSymbolName: "gift", accessibilityDescription: nil)
+        redeemItem.target = self
+        menu.addItem(redeemItem)
+
         treatsItem.action = #selector(treatsClicked)
         treatsItem.image = NSImage(systemSymbolName: "fish", accessibilityDescription: nil)
         treatsItem.target = self
@@ -126,10 +131,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         languageItem.submenu = languageMenu
         menu.addItem(languageItem)
-        redeemItem.action = #selector(redeemClicked)
-        redeemItem.image = NSImage(systemSymbolName: "gift", accessibilityDescription: nil)
-        redeemItem.target = self
-        menu.addItem(redeemItem)
         tutorialItem.action = #selector(tutorialClicked)
         tutorialItem.image = NSImage(systemSymbolName: "questionmark.circle", accessibilityDescription: nil)
         tutorialItem.target = self
