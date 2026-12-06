@@ -16,6 +16,7 @@ final class InfoPanelController: NSObject {
     var onToggleHidden: (@MainActor () -> Void)?
     var onQuit: (@MainActor () -> Void)?
     var onShop: (@MainActor (CGRect) -> Void)?     // 打开小鱼干商店（传入猫的位置，商店弹在猫上方）
+    var onSwitchCat: (@MainActor (Int) -> Void)?
 
     private let panel: PetPanel
     private let view: InfoPanelView
@@ -133,6 +134,12 @@ final class InfoPanelController: NSObject {
         case .shop:
             close()                                  // 先关面板，再开商店
             onShop?(lastAnchor)
+        case .prevCat:
+            onSwitchCat?(-1)
+            refresh()
+        case .nextCat:
+            onSwitchCat?(1)
+            refresh()
         case .close:
             close()
         }
@@ -144,7 +151,7 @@ final class InfoPanelController: NSObject {
 /// 面板本身：全部用代码画（像素风的木框、纸张、按钮），按钮的点击也自己判断。
 /// isFlipped = true：坐标原点在左上角、y 向下，排版文字更直观。
 final class InfoPanelView: NSView {
-    enum Button: CaseIterable { case feed, water, cabinet, adopt, shop, hide, quit, rename, scaleDown, scaleUp, close }
+    enum Button: CaseIterable { case feed, water, cabinet, adopt, shop, hide, quit, rename, scaleDown, scaleUp, prevCat, nextCat, close }
 
     static let size = NSSize(width: 288, height: 503)
     var info: MenuInfo? { didSet { needsDisplay = true } }
@@ -198,6 +205,8 @@ final class InfoPanelView: NSView {
         case .rename: return renameRect
         case .scaleDown: return NSRect(x: bounds.width - pad - 126, y: top + (h + 8) * 4, width: 30, height: 26)
         case .scaleUp: return NSRect(x: bounds.width - pad - 30, y: top + (h + 8) * 4, width: 30, height: 26)
+        case .prevCat: return (info?.catCount ?? 1) > 1 ? NSRect(x: pad + 3, y: pad + 72 - 21, width: 18, height: 18) : .zero
+        case .nextCat: return (info?.catCount ?? 1) > 1 ? NSRect(x: pad + 72 - 21, y: pad + 72 - 21, width: 18, height: 18) : .zero
         case .close: return NSRect(x: bounds.width - 33, y: 12, width: 21, height: 21)
         }
     }
@@ -223,6 +232,8 @@ final class InfoPanelView: NSView {
         case .rename: return L10n.tr("Rename", "改名", "改名")
         case .scaleDown: return "−"
         case .scaleUp: return "+"
+        case .prevCat: return "‹"
+        case .nextCat: return "›"
         case .shop: return L10n.tr("🛒 Fish Shop", "🛒 小鱼干商店", "🛒 小魚乾商店")
         case .hide: return L10n.tr("🙈 Hide Cat", "🙈 隐藏猫咪", "🙈 隱藏貓咪")
         case .quit: return L10n.tr("👋 Quit", "👋 退出", "👋 退出")
@@ -328,6 +339,10 @@ final class InfoPanelView: NSView {
 
         // 按钮
         for button in [Button.feed, .water, .cabinet, .adopt, .shop, .hide, .quit, .scaleDown, .scaleUp] { drawButton(button) }
+        if info.catCount > 1 {
+            drawButton(.prevCat)
+            drawButton(.nextCat)
+        }
         // 大小：− 100% +（换一档后 App 会自动重启一下）
         let down = rect(for: .scaleDown), up = rect(for: .scaleUp)
         draw(L10n.tr("Overall Size", "所有东西的大小", "所有東西的大小"), at: NSPoint(x: pad, y: down.minY + 5), font: Self.font(12, .medium), color: C.sub)

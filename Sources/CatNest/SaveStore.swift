@@ -59,11 +59,13 @@ struct SaveData: Codable {
     var treePieces: Int? = nil      // 猫爬架搭了几块
     var treeOffset: Double? = nil   // 猫爬架离柜子多远（你拖过的话）
     var redeemedPromos: [String]? = nil
+    var hideInFullscreen: Bool? = nil
+    var dailyBonusDay: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language, tutorialDone
         case fish, fishClock, unlockedToys, diary, departed, departCheckAt
-        case feederLevel, feederStock, tankLevel, treePieces, treeOffset, redeemedPromos
+        case feederLevel, feederStock, tankLevel, treePieces, treeOffset, redeemedPromos, hideInFullscreen, dailyBonusDay
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -139,6 +141,8 @@ extension SaveData {
         treePieces = try c.decodeIfPresent(Int.self, forKey: .treePieces)
         treeOffset = try c.decodeIfPresent(Double.self, forKey: .treeOffset)
         redeemedPromos = try c.decodeIfPresent([String].self, forKey: .redeemedPromos)
+        hideInFullscreen = try c.decodeIfPresent(Bool.self, forKey: .hideInFullscreen)
+        dailyBonusDay = try c.decodeIfPresent(String.self, forKey: .dailyBonusDay)
     }
 }
 

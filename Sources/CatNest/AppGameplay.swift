@@ -45,6 +45,18 @@ extension AppDelegate {
         infoPanel?.refreshIfVisible()
     }
 
+    func awardDailyCareBonusIfNeeded() {
+        let fmt = DateFormatter()
+        fmt.dateFormat = "yyyy-MM-dd"
+        let today = fmt.string(from: Date())
+        guard save.dailyBonusDay != today else { return }
+        save.dailyBonusDay = today
+        addFish(15)
+        writeDiary(L10n.tr("Daily care bonus (+15 fish)", "每日互动奖励（+15 小鱼干）", "每日互動獎勵（+15 小魚乾）"))
+        cats.forEach { $0.spawnHearts(3) }
+        persist()
+    }
+
     /// 你点了一个没解锁的玩具。够就扣小鱼干并返回 true
     func unlock(_ toy: Toy) -> Bool {
         guard let price = room.nextToyPrice else { return false }
@@ -139,9 +151,11 @@ extension AppDelegate {
         switch event {
         case .petted:
             addFish(1)
+            awardDailyCareBonusIfNeeded()
             writeDiary(L10n.tr("\(n) enjoyed being petted", "\(n)被你摸得很舒服", "\(n)被你摸得很舒服"), key: "pet-\(cat.id)", every: 2 * hour)
         case .played(let kind):
             addFish(2)
+            awardDailyCareBonusIfNeeded()
             writeDiary(L10n.tr("\(n) played with the \(kind.displayName)", "\(n)玩了\(kind.displayName)", "\(n)玩了\(kind.displayName)"),
                        key: "play-\(cat.id)-\(kind.rawValue)", every: hour / 2)
             guard let r = record(of: cat), r.favToy == kind.rawValue, !favKnown(r) else { break }

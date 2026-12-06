@@ -10,7 +10,8 @@ final class GameLoop: NSObject {
 
     var hiddenByUser = false { didSet { refresh() } }
     var pausedForDisplaySleep = false { didSet { refresh() } }
-    var isRunning: Bool { started && !hiddenByUser && !pausedForDisplaySleep }
+    var pausedForFullscreen = false { didSet { refresh() } }
+    var isRunning: Bool { started && !hiddenByUser && !pausedForDisplaySleep && !pausedForFullscreen }
     private var started = false
 
     /// 陪伴时钟现在的读数（秒），用来判断猫爸猫妈"休息够了没有"
@@ -76,7 +77,7 @@ final class GameLoop: NSObject {
         guard started else { return }
         let now = CACurrentMediaTime()
         lastTick = now
-        room.hidden = hiddenByUser
+        room.hidden = hiddenByUser || pausedForFullscreen
         room.render(now: now)
         cats.forEach { $0.render(now: now) }
         refreshTimer(now)

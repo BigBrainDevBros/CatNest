@@ -35,6 +35,8 @@ struct MenuInfo {
     var departedLine: String?       // "在喵星：团子、年糕"
     var treatsMissing = 0           // 猫条架上还差几根才满
     var treatsCost = 0              // 补满要多少小鱼干
+    var catCount = 1
+    var hideInFullscreen = false
 }
 
 /// 菜单栏上的猫爪图标 + 下拉菜单
@@ -57,6 +59,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let redeemItem = NSMenuItem()
     private let tutorialItem = NSMenuItem()
     private let toggleItem = NSMenuItem()
+    private let fullscreenItem = NSMenuItem()
     private let languageItem = NSMenuItem()
     private let languageMenu = NSMenu()
     private let quitItem = NSMenuItem()
@@ -69,6 +72,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     var onRedeemPromo: (@MainActor () -> Void)?
     var onTutorial: (@MainActor () -> Void)?        // 再看一遍新手教程
     var onToggleHidden: (@MainActor () -> Void)?
+    var onToggleFullscreen: (@MainActor () -> Void)?
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
 
     override init() {
@@ -114,6 +118,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         toggleItem.action = #selector(toggleClicked)
         toggleItem.target = self
         menu.addItem(toggleItem)
+
+        fullscreenItem.action = #selector(fullscreenClicked)
+        fullscreenItem.target = self
+        menu.addItem(fullscreenItem)
 
         menu.addItem(.separator())
         languageItem.submenu = languageMenu
@@ -180,6 +188,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             : L10n.tr("Hide Cat", "隐藏猫咪", "隱藏貓咪")
         toggleItem.image = NSImage(systemSymbolName: info.isHidden ? "eye" : "eye.slash",
                                    accessibilityDescription: nil)
+        fullscreenItem.title = L10n.tr("Hide in Fullscreen", "全屏时隐藏", "全螢幕時隱藏")
+        fullscreenItem.state = info.hideInFullscreen ? .on : .off
         languageItem.title = L10n.tr("Language", "语言", "語言")
         redeemItem.title = L10n.tr("Redeem Code…", "兑换码…", "兌換碼…")
         tutorialItem.title = L10n.tr("Show Tutorial", "新手教程", "新手教學")
@@ -207,6 +217,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func redeemClicked() { onRedeemPromo?() }
     @objc private func tutorialClicked() { onTutorial?() }
     @objc private func toggleClicked() { onToggleHidden?() }
+    @objc private func fullscreenClicked() { onToggleFullscreen?() }
     @objc private func languageSelected(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let lang = AppLanguage(rawValue: raw) else { return }
         onChangeLanguage?(lang)

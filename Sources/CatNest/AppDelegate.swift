@@ -109,6 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.room.refill(self.room.fountain)
         }
         statusBar.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
+        statusBar.onToggleFullscreen = { [unowned self] in self.toggleHideInFullscreen() }
         statusBar.onTutorial = { [unowned self] in self.startTutorial() }
         statusBar.onRefillTreats = { [unowned self] in self.refillTreats() }
         statusBar.onShop = { [unowned self] in self.openShop(near: nil) }
@@ -132,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         infoPanel.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
         infoPanel.onQuit = { NSApp.terminate(nil) }
         infoPanel.onShop = { [unowned self] anchor in self.openShop(near: anchor) }
+        infoPanel.onSwitchCat = { [unowned self] step in self.switchPanelCat(by: step) }
         room.onRightClick = { [unowned self] rect in self.showPanel(for: self.cats[0], near: rect) }
 
         loop.start()
@@ -363,6 +365,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Log.debug(frames.isEmpty ? "全屏结束，Dock 回来了" : "检测到全屏 App：这块屏幕没有 Dock 了")
             Desk.fullscreenFrames = frames
         }
+        let shouldHide = (save.hideInFullscreen == true) && !frames.isEmpty
+        if loop.pausedForFullscreen != shouldHide {
+            loop.pausedForFullscreen = shouldHide
+        }
     }
 
     @objc func persist() {
@@ -442,6 +448,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         persist()
     }
 
+    private func toggleHideInFullscreen() {
+        save.hideInFullscreen = !(save.hideInFullscreen ?? false)
+        checkFullscreen()
+        statusBar.refresh()
+        persist()
+    }
+
+    private func switchPanelCat(by step: Int) {
+        guard cats.count > 1 else { return }
+        let idx = cats.firstIndex { $0.id == panelCatID } ?? 0
+        let next = (idx + step + cats.count) % cats.count
+        panelCatID = cats[next].id
+    }
+
     private func setLanguage(_ language: AppLanguage) {
         L10n.override = language
         save.language = language.rawValue
@@ -506,7 +526,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         diaryLines: diaryLines(),
                         departedLine: departedLine(),
                         treatsMissing: room?.treats.missing ?? 0,
-                        treatsCost: (room?.treats.missing ?? 0) * TreatShelf.price)
+                        treatsCost: (room?.treats.missing ?? 0) * TreatShelf.price,
+                        catCount: cats.count,
+                        hideInFullscreen: save.hideInFullscreen ?? false)
     }
 
     // MARK: - 系统事件
