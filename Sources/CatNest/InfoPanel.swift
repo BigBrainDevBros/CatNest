@@ -104,6 +104,14 @@ final class InfoPanelController: NSObject {
             }
             return event
         }) { monitors.append(m) }
+        // Esc 键关闭
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            if event.keyCode == 53 {
+                MainActor.assumeIsolated { self?.close() }
+                return nil
+            }
+            return event
+        }) { monitors.append(m) }
     }
 
     private func handle(_ button: InfoPanelView.Button) {
@@ -185,6 +193,8 @@ final class InfoPanelView: NSView {
         static let buttonShade = NSColor(rgb: 0xE5B565)
         static let quit = NSColor(rgb: 0xF8CFC4)
         static let quitShade = NSColor(rgb: 0xE5A898)
+        static let muted = NSColor(rgb: 0xE4D3B6)
+        static let mutedShade = NSColor(rgb: 0xD2BE9C)
     }
 
     override var isFlipped: Bool { true }
@@ -292,10 +302,15 @@ final class InfoPanelView: NSView {
         fillCut(chip, C.accentDark)
         fillCut(chip.insetBy(dx: u, dy: u), C.accent)
         chipText.draw(at: NSPoint(x: chip.minX + 8, y: chip.minY + (chip.height - chipText.size().height) / 2))
-        draw(info.coatSummary, at: NSPoint(x: left, y: pad + 57), font: Self.font(12, .medium), color: C.sub)
-        // 亲密度：5 颗像素爱心，几级就亮几颗
+        let coatPara = NSMutableParagraphStyle()
+        coatPara.lineBreakMode = .byTruncatingTail
+        NSAttributedString(string: info.coatSummary, attributes: [.font: Self.font(12, .medium), .foregroundColor: C.sub, .paragraphStyle: coatPara])
+            .draw(with: NSRect(x: left, y: pad + 57, width: max(40, b.width - pad - left), height: 18),
+                  options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        // 亲密度：5 颗像素爱心，几级就亮几颗（夹紧右边界，避免长标签挤出面板）
+        let heartsX = min(chip.maxX + 10, b.width - pad - 5 * 18 + 4)
         for i in 0..<5 {
-            drawHeart(at: NSPoint(x: chip.maxX + 10 + CGFloat(i) * 18, y: chip.minY + 3), filled: i < info.bondLevel)
+            drawHeart(at: NSPoint(x: heartsX + CGFloat(i) * 18, y: chip.minY + 3), filled: i < info.bondLevel)
         }
 
         // 陪伴时长 + 成长进度条
@@ -340,8 +355,14 @@ final class InfoPanelView: NSView {
             let w = (inner.width * CGFloat(min(max(stat.1, 0), 1)) / u).rounded() * u
             if w > 0 { NSRect(x: inner.minX, y: inner.minY, width: w, height: inner.height).paint(stat.2) }
         }
-        draw(info.bondLine, at: NSPoint(x: pad, y: 240), font: Self.font(11, .medium), color: C.sub)
-        draw(info.traitLine, at: NSPoint(x: pad, y: 260), font: Self.font(12, .bold), color: C.text)     // 性格和最爱的玩具
+        let linePara = NSMutableParagraphStyle()
+        linePara.lineBreakMode = .byTruncatingTail
+        NSAttributedString(string: info.bondLine, attributes: [.font: Self.font(11, .medium), .foregroundColor: C.sub, .paragraphStyle: linePara])
+            .draw(with: NSRect(x: pad, y: 240, width: b.width - pad * 2, height: 16),
+                  options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        NSAttributedString(string: info.traitLine, attributes: [.font: Self.font(12, .bold), .foregroundColor: C.text, .paragraphStyle: linePara])
+            .draw(with: NSRect(x: pad, y: 260, width: b.width - pad * 2, height: 18),
+                  options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
         // 按钮
         for button in [Button.feed, .water, .cabinet, .adopt, .shop, .redeem, .hide, .quit, .scaleDown, .scaleUp] { drawButton(button) }
@@ -360,17 +381,18 @@ final class InfoPanelView: NSView {
     private func drawButton(_ button: Button) {
         let r = rect(for: button)
         let isQuit = button == .quit
-        let down = pressed == button && hover == button
-        let fill = down ? C.buttonDown : (hover == button ? C.buttonHover : (isQuit ? C.quit : C.button))
+        let disabled = button == .adopt && info?.canAdopt == false
+        let down = !disabled && pressed == button && hover == button
+        let fill = disabled ? C.muted : (down ? C.buttonDown : (hover == button ? C.buttonHover : (isQuit ? C.quit : C.button)))
         fillCut(r, C.outline)
         let inner = r.insetBy(dx: u, dy: u)
         inner.paint(fill)
         if !down {                                  // 底下一条深色，像按钮的厚度；按下去时消失
             NSRect(x: inner.minX, y: inner.maxY - u, width: inner.width, height: u)
-                .paint(isQuit && hover != button ? C.quitShade : C.buttonShade)
+                .paint(disabled ? C.mutedShade : (isQuit && hover != button ? C.quitShade : C.buttonShade))
         }
         let text = NSAttributedString(string: title(for: button),
-                                      attributes: [.font: Self.font(13, .bold), .foregroundColor: C.text])
+                                      attributes: [.font: Self.font(13, .bold), .foregroundColor: disabled ? C.sub : C.text])
         let s = text.size()
         text.draw(at: NSPoint(x: r.midX - s.width / 2, y: r.midY - s.height / 2 - (down ? 0 : 1.5) + (down ? 1 : 0)))
     }

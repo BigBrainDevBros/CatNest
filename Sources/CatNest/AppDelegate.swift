@@ -105,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         save.userHidden = false
 
         statusBar = StatusBarController()
-        statusBar.infoProvider = { [unowned self] in self.menuInfo(for: self.cats[0]) }
+        statusBar.infoProvider = { [unowned self] in self.menuInfo(for: self.panelCat) }
         statusBar.onFeed = { [unowned self] in                // 菜单栏：猫粮和水一起加满
             self.room.refill(self.room.bowl)
             self.room.refill(self.room.fountain)
@@ -259,9 +259,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         persist()
     }
 
-    /// 成年之前、还没改过名，才能改
+    /// 还没改过名就能改
     private func canRename(_ r: CatRecord) -> Bool {
-        r.renamed != true && stage(for: r) != .adult
+        r.renamed != true
     }
 
     /// 弹出一个输入框给猫改名。每只猫成年之前只能改一次
@@ -305,9 +305,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let i = steps.firstIndex(of: CatCanvas.pixelSize) ?? 3
         let j = min(max(i + step, 0), steps.count - 1)
         guard j != i else { return }
+        let pct = Int((steps[j] / 3 * 100).rounded())
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = L10n.tr("Change Size to \(pct)%?", "要将大小改为 \(pct)% 吗？", "要將大小改為 \(pct)% 嗎？")
+        alert.informativeText = L10n.tr(
+            "CatNest will restart to apply the new size. Your progress is saved.",
+            "更改大小需要重启 CatNest，你的猫咪和存档都会保留。",
+            "更改大小需要重啟 CatNest，你的貓咪和存檔都會保留。"
+        )
+        alert.addButton(withTitle: L10n.tr("Restart", "重启", "重啟"))
+        alert.addButton(withTitle: L10n.tr("Cancel", "取消", "取消"))
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
         save.scale = Double(steps[j])
         persist()
-        Log.debug("大小改成 \(Int((steps[j] / 3 * 100).rounded()))%，重启")
+        store.flush()
+        Log.debug("大小改成 \(pct)%，重启")
         let again = Process()
         guard let execURL = Bundle.main.executableURL else { return }
         again.executableURL = execURL

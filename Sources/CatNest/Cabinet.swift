@@ -113,9 +113,30 @@ final class Cabinet: PixelMouseHandler {
     /// 有玩具解锁了：重画置物架
     func refresh() { signature = "" }
 
+    private var outsideMonitors: [Any] = []
+
     func setOpen(_ open: Bool) {
         isOpen = open
         signature = ""
+        if open {
+            if outsideMonitors.isEmpty {
+                if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+                    MainActor.assumeIsolated { self?.setOpen(false) }
+                }) { outsideMonitors.append(m) }
+                if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
+                    MainActor.assumeIsolated {
+                        guard let self, self.isOpen else { return }
+                        if event.window !== self.panel && event.window !== self.shelfPanel {
+                            self.setOpen(false)
+                        }
+                    }
+                    return event
+                }) { outsideMonitors.append(m) }
+            }
+        } else {
+            outsideMonitors.forEach(NSEvent.removeMonitor)
+            outsideMonitors.removeAll()
+        }
     }
 
     // MARK: - 画出来

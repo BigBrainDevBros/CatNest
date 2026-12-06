@@ -126,6 +126,14 @@ final class ShopPanelController: NSObject {
             }
             return event
         }) { monitors.append(m) }
+        // Esc 键关闭
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            if event.keyCode == 53 {
+                MainActor.assumeIsolated { self?.close() }
+                return nil
+            }
+            return event
+        }) { monitors.append(m) }
     }
 }
 
@@ -316,7 +324,7 @@ final class ShopPanelView: NSView {
             (fill, shade, textColor, label) = (C.muted, C.mutedShade, C.sub, item.buttonTitle)
         } else if poor {
             let n = (item.price ?? 0) - fish
-            (fill, shade, textColor) = (C.quit, C.quitShade, C.text)
+            (fill, shade, textColor) = (C.muted, C.mutedShade, C.sub)
             label = L10n.tr("Need \(n) more", "还差 \(n) 条", "還差 \(n) 條")
         } else {
             fill = down ? C.buttonDown : (hover == me ? C.buttonHover : C.button)
