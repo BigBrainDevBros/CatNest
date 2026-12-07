@@ -73,34 +73,88 @@ enum FurColor: String, Codable, CaseIterable {
     }
 }
 
-/// 一只猫的毛色参数。v0.1 只有三个"基因"，以后做遗传时可以把每一项拆成一对等位基因。
+enum CoatPattern: String, Codable, CaseIterable {
+    case solid, tabby, spotted, tuxedo, calico, colorpoint
+
+    var displayName: String {
+        switch self {
+        case .solid: return L10n.tr("Solid", "纯色", "純色")
+        case .tabby: return L10n.tr("Tabby", "虎斑", "虎斑")
+        case .spotted: return L10n.tr("Spotted", "豹纹点点", "豹紋點點")
+        case .tuxedo: return L10n.tr("Tuxedo", "礼服", "禮服")
+        case .calico: return L10n.tr("Calico", "三花", "三花")
+        case .colorpoint: return L10n.tr("Colorpoint", "重点色", "重點色")
+        }
+    }
+}
+
+enum EyeColor: String, Codable, CaseIterable {
+    case standard, amber, emerald, sky, odd
+
+    var displayName: String {
+        switch self {
+        case .standard: return L10n.tr("Classic", "经典", "經典")
+        case .amber: return L10n.tr("Amber", "琥珀", "琥珀")
+        case .emerald: return L10n.tr("Emerald", "翡翠绿", "翡翠綠")
+        case .sky: return L10n.tr("Sky Blue", "天空蓝", "天空藍")
+        case .odd: return L10n.tr("Odd-Eyed", "异瞳", "異瞳")
+        }
+    }
+}
+
+enum EarStyle: String, Codable, CaseIterable {
+    case pointed, folded
+}
+
+enum TailStyle: String, Codable, CaseIterable {
+    case standard, fluffy, bobtail
+}
+
+/// 一只猫的毛色参数。v0.1 只有三个"基因"，现在支持可选的 Genetics 2.0 扩展字段（向后兼容老存档）。
 struct Coat: Codable, Equatable {
     var base: FurColor
     var tabby: Bool             // 是否虎斑
     var whiteSpotting: Double   // 白斑程度：0 = 没有，1 = 几乎全白
+    var pattern: CoatPattern? = nil
+    var eyeColor: EyeColor? = nil
+    var earStyle: EarStyle? = nil
+    var tailStyle: TailStyle? = nil
+
+    var effectivePattern: CoatPattern {
+        pattern ?? (tabby ? .tabby : .solid)
+    }
 
     static func random() -> Coat {
-        Coat(base: FurColor.allCases.randomElement()!,
-             tabby: Bool.random(),
-             whiteSpotting: [0, 0, 0, 0.15, 0.3, 0.5, 0.7, 0.9].randomElement()!)
+        let isTabby = Bool.random()
+        let pat: CoatPattern = isTabby ? ([.tabby, .spotted].randomElement() ?? .tabby) : ([.solid, .tuxedo, .calico, .colorpoint].randomElement() ?? .solid)
+        return Coat(base: FurColor.allCases.randomElement()!,
+                    tabby: isTabby,
+                    whiteSpotting: [0, 0, 0, 0.15, 0.3, 0.5, 0.7, 0.9].randomElement()!,
+                    pattern: pat,
+                    eyeColor: EyeColor.allCases.randomElement(),
+                    earStyle: Double.random(in: 0..<1) < 0.18 ? .folded : .pointed,
+                    tailStyle: Double.random(in: 0..<1) < 0.2 ? [.fluffy, .bobtail].randomElement() : .standard)
     }
 
     /// 遗传：小猫的毛色从爸爸妈妈那里来，带一点随机变异。
-    /// （现在是最简单的规则，以后可以换成真正的显性 / 隐性基因）
     static func inherit(_ a: Coat, _ b: Coat) -> Coat {
-        // 底色：各有一半机会随爸爸或妈妈，10% 的机会突变成别的颜色
         var base = Bool.random() ? a.base : b.base
         if Double.random(in: 0..<1) < 0.1 { base = FurColor.allCases.randomElement()! }
-        // 虎斑：父母都有 → 90%；一方有 → 50%；都没有 → 10%
         let tabbyChance = (a.tabby && b.tabby) ? 0.9 : ((a.tabby || b.tabby) ? 0.5 : 0.1)
-        // 白斑：取父母的平均，再随机偏一点
+        let isTabby = Double.random(in: 0..<1) < tabbyChance
         let white = min(1, max(0, (a.whiteSpotting + b.whiteSpotting) / 2 + .random(in: -0.15...0.15)))
-        return Coat(base: base, tabby: Double.random(in: 0..<1) < tabbyChance, whiteSpotting: (white * 100).rounded() / 100)
+        let pat = Bool.random() ? a.effectivePattern : b.effectivePattern
+        let eye = Bool.random() ? (a.eyeColor ?? .standard) : (b.eyeColor ?? .standard)
+        let ear = Bool.random() ? (a.earStyle ?? .pointed) : (b.earStyle ?? .pointed)
+        let tail = Bool.random() ? (a.tailStyle ?? .standard) : (b.tailStyle ?? .standard)
+        return Coat(base: base, tabby: isTabby, whiteSpotting: (white * 100).rounded() / 100,
+                    pattern: pat, eyeColor: eye, earStyle: ear, tailStyle: tail)
     }
 
     /// 给人看的描述，比如"橘色虎斑 · 少量白斑"
     var summary: String {
-        var s = base.displayName + (tabby ? L10n.tr(" Tabby", "虎斑", "虎斑") : "")
+        let pat = effectivePattern
+        var s = base.displayName + (pat == .solid ? "" : (L10n.isEnglish ? " \(pat.displayName)" : pat.displayName))
         let w = whiteSpotting
         if w >= 0.85 {
             s += L10n.tr(" · Almost White", " · 几乎全白", " · 幾乎全白")

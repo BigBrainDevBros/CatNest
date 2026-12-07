@@ -26,6 +26,7 @@ struct CatRecord: Codable {
     var renamed: Bool?              // 改过名了（每只猫成年前只能改一次）。用可选值，老存档没有这一项也能读
     var quirk: Quirk? = nil
     var affinities: [String: Double]? = nil
+    var equippedAccessory: Accessory? = nil
 }
 
 /// 存档内容。`Codable` 让它可以自动和 JSON 互相转换。
@@ -71,12 +72,19 @@ struct SaveData: Codable {
     var soundVolume: Double? = nil
     var launchAtLogin: Bool? = nil
     var ownerHabits: OwnerHabits? = nil
+    var unlockedAccessories: [String]? = nil
+    var unlockedThemes: [String]? = nil
+    var activeTheme: RoomTheme? = nil
+    var unlockedBadges: [String]? = nil
+    var wishDay: String? = nil
+    var completedWishes: [String]? = nil
 
     enum CodingKeys: String, CodingKey {
         case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language, tutorialDone
         case fish, fishClock, unlockedToys, diary, departed, departCheckAt
         case feederLevel, feederStock, tankLevel, treePieces, treeOffset, redeemedPromos, hideInFullscreen, dailyBonusDay, dogs
         case workflowConfig, calmModeManual, immortalMode, soundEnabled, soundVolume, launchAtLogin, ownerHabits
+        case unlockedAccessories, unlockedThemes, activeTheme, unlockedBadges, wishDay, completedWishes
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -162,6 +170,12 @@ extension SaveData {
         soundVolume = try c.decodeIfPresent(Double.self, forKey: .soundVolume)
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin)
         ownerHabits = try c.decodeIfPresent(OwnerHabits.self, forKey: .ownerHabits)
+        unlockedAccessories = try c.decodeIfPresent([String].self, forKey: .unlockedAccessories)
+        unlockedThemes = try c.decodeIfPresent([String].self, forKey: .unlockedThemes)
+        activeTheme = try c.decodeIfPresent(RoomTheme.self, forKey: .activeTheme)
+        unlockedBadges = try c.decodeIfPresent([String].self, forKey: .unlockedBadges)
+        wishDay = try c.decodeIfPresent(String.self, forKey: .wishDay)
+        completedWishes = try c.decodeIfPresent([String].self, forKey: .completedWishes)
     }
 }
 

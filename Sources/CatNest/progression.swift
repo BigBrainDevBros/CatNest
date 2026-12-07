@@ -1,0 +1,68 @@
+import Foundation
+
+enum BadgeID: String, Codable, CaseIterable {
+    case firstPurr
+    case windowAcrobat
+    case toyCollector
+    case fullTree
+    case hundredHours
+    case bestFriends
+    case firstLitter
+    case treatLover
+    case accessoryFan
+    case themeDesigner
+    case multiScreen
+    case catpediaMaster
+
+    var title: String {
+        switch self {
+        case .firstPurr: return L10n.tr("First Purr", "初次呼噜", "初次呼嚕")
+        case .windowAcrobat: return L10n.tr("Window Acrobat", "窗口飞檐", "視窗飛簷")
+        case .toyCollector: return L10n.tr("Toy Collector", "玩具收藏家", "玩具收藏家")
+        case .fullTree: return L10n.tr("Tree Architect", "爬架建筑师", "爬架建築師")
+        case .hundredHours: return L10n.tr("100 Hours Together", "百小时相伴", "百小時相伴")
+        case .bestFriends: return L10n.tr("Best Friends", "莫逆之交", "莫逆之交")
+        case .firstLitter: return L10n.tr("First Litter", "猫丁兴旺", "貓丁興旺")
+        case .treatLover: return L10n.tr("Treat Connoisseur", "猫条鉴赏家", "貓條鑑賞家")
+        case .accessoryFan: return L10n.tr("Stylist", "小小造型师", "小小造型師")
+        case .themeDesigner: return L10n.tr("Interior Designer", "软装设计师", "軟裝設計師")
+        case .multiScreen: return L10n.tr("Screen Explorer", "跨屏探险家", "跨屏探險家")
+        case .catpediaMaster: return L10n.tr("Catpedia Scholar", "猫猫图鉴通", "貓貓圖鑑通")
+        }
+    }
+
+    var rewardFish: Int {
+        switch self {
+        case .hundredHours, .toyCollector, .fullTree, .catpediaMaster: return 50
+        default: return 20
+        }
+    }
+}
+
+enum WishKind: String, Codable, CaseIterable {
+    case petCat
+    case playToy
+    case feedTreat
+    case refillBowl
+
+    var title: String {
+        switch self {
+        case .petCat: return L10n.tr("Pet a cat today", "今天摸摸猫咪", "今天摸摸貓咪")
+        case .playToy: return L10n.tr("Play with a toy", "陪猫咪玩一次玩具", "陪貓咪玩一次玩具")
+        case .feedTreat: return L10n.tr("Share a cat treat", "喂一根猫条", "餵一根貓條")
+        case .refillBowl: return L10n.tr("Top up food or water", "加满猫粮或饮水", "加滿貓糧或飲水")
+        }
+    }
+
+    var rewardFish: Int { 15 }
+}
+
+enum DailyWishPlanner {
+    static func wishes(forDay day: String) -> [WishKind] {
+        let all = WishKind.allCases
+        let seed = abs(day.hashValue)
+        let first = all[seed % all.count]
+        let second = all[(seed / all.count + 1) % all.count]
+        return first == second ? [first, all[(seed + 2) % all.count]] : [first, second]
+    }
+}

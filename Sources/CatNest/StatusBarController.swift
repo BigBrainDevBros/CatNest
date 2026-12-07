@@ -21,6 +21,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let diaryMenu = NSMenu()
     private let redeemItem = NSMenuItem()
     private let tutorialItem = NSMenuItem()
+    private let collectionItem = NSMenuItem()
     private let settingsItem = NSMenuItem()
     private let toggleItem = NSMenuItem()
     private let calmItem = NSMenuItem()
@@ -37,6 +38,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     var onRedeemPromo: (@MainActor () -> Void)?
     var onWalkDog: (@MainActor () -> Void)?         // 带最想出门的那只狗去散步
     var onTutorial: (@MainActor () -> Void)?        // 再看一遍新手教程
+    var onCollection: (@MainActor () -> Void)?
     var onSettings: (@MainActor () -> Void)?
     var onToggleHidden: (@MainActor () -> Void)?
     var onToggleCalm: (@MainActor () -> Void)?
@@ -113,6 +115,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         tutorialItem.target = self
         menu.addItem(tutorialItem)
 
+        collectionItem.action = #selector(collectionClicked)
+        collectionItem.image = NSImage(systemSymbolName: "sparkles.rectangle.stack", accessibilityDescription: nil)
+        collectionItem.target = self
+        menu.addItem(collectionItem)
+
         settingsItem.action = #selector(settingsClicked)
         settingsItem.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
         settingsItem.keyEquivalent = ","
@@ -181,6 +188,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         languageItem.title = L10n.tr("Language", "语言", "語言")
         redeemItem.title = L10n.tr("Redeem Code…", "兑换码…", "兌換碼…")
         tutorialItem.title = L10n.tr("Show Tutorial", "新手教程", "新手教學")
+        collectionItem.title = L10n.tr("Collection & Family Tree…", "图鉴与家族树…", "圖鑑與家族樹…")
         settingsItem.title = L10n.tr("Settings…", "设置…", "設定…")
         rebuildLanguageMenu()
         quitItem.title = L10n.tr("Quit CatNest", "退出 CatNest", "退出 CatNest")
@@ -206,6 +214,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func redeemClicked() { onRedeemPromo?() }
     @objc private func walkClicked() { onWalkDog?() }
     @objc private func tutorialClicked() { onTutorial?() }
+    @objc private func collectionClicked() { onCollection?() }
     @objc private func settingsClicked() { onSettings?() }
     @objc private func toggleClicked() { onToggleHidden?() }
     @objc private func calmClicked() { onToggleCalm?() }

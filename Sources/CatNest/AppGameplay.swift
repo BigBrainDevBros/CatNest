@@ -56,11 +56,39 @@ extension AppDelegate {
         infoPanel?.refreshIfVisible()
     }
 
-    private static let dayFormatter: DateFormatter = {
+    static let dayFormatter: DateFormatter = {
         let fmt = DateFormatter()
         fmt.dateFormat = "yyyy-MM-dd"
         return fmt
     }()
+
+    func awardBadge(_ badge: BadgeID) {
+        var list = Set(save.unlockedBadges ?? [])
+        guard !list.contains(badge.rawValue) else { return }
+        list.insert(badge.rawValue)
+        save.unlockedBadges = Array(list)
+        addFish(badge.rewardFish)
+        audioCues.play(.chime)
+        writeDiary(L10n.tr("Milestone unlocked: \(badge.title) (+\(badge.rewardFish) fish)", "解锁成就：\(badge.title)（+\(badge.rewardFish) 小鱼干）", "解鎖成就：\(badge.title)（+\(badge.rewardFish) 小魚乾）"))
+        persist()
+    }
+
+    func completeWish(_ wish: WishKind) {
+        let today = Self.dayFormatter.string(from: Date())
+        if save.wishDay != today {
+            save.wishDay = today
+            save.completedWishes = []
+        }
+        let active = DailyWishPlanner.wishes(forDay: today)
+        guard active.contains(wish) else { return }
+        var done = Set(save.completedWishes ?? [])
+        guard !done.contains(wish.rawValue) else { return }
+        done.insert(wish.rawValue)
+        save.completedWishes = Array(done)
+        addFish(wish.rewardFish)
+        writeDiary(L10n.tr("Daily wish fulfilled: \(wish.title) (+\(wish.rewardFish) fish)", "完成每日心愿：\(wish.title)（+\(wish.rewardFish) 小鱼干）", "完成每日心願：\(wish.title)（+\(wish.rewardFish) 小魚乾）"))
+        persist()
+    }
 
     private static let diaryTodayFormatter: DateFormatter = {
         let fmt = DateFormatter()
@@ -172,6 +200,8 @@ extension AppDelegate {
         case .petted:
             addFish(1)
             awardDailyCareBonusIfNeeded()
+            awardBadge(.firstPurr)
+            completeWish(.petCat)
             audioCues.play(.purr)
             var habits = save.ownerHabits ?? OwnerHabits()
             habits.recordHour(Calendar.current.component(.hour, from: Date()))
@@ -182,6 +212,7 @@ extension AppDelegate {
         case .played(let kind):
             addFish(2)
             awardDailyCareBonusIfNeeded()
+            completeWish(.playToy)
             audioCues.play(.bell)
             cat.lastPlayedToy = kind
             writeDiary(L10n.tr("\(n) played with the \(kind.displayName)", "\(n)玩了\(kind.displayName)", "\(n)玩了\(kind.displayName)"),
@@ -196,6 +227,8 @@ extension AppDelegate {
             }
         case .ateTreat:
             addFish(3)
+            completeWish(.feedTreat)
+            awardBadge(.treatLover)
             writeDiary(L10n.tr("\(n) had a treat and bounced with joy", "\(n)吃了一根猫条，开心得直蹦", "\(n)吃了一根貓條，開心得直蹦"))
         case .handFed:                                     // 不发小鱼干：碗是免费加满的
             writeDiary(L10n.tr("\(n) ate kibble right out of your hand", "\(n)从你手里吃了一撮猫粮", "\(n)從你手裡吃了一撮貓糧"),

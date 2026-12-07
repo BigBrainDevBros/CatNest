@@ -1,0 +1,34 @@
+import XCTest
+@testable import CatNestLib
+
+final class ProgressionTests: XCTestCase {
+    func testGenetics20InheritanceAndSummary() {
+        let a = Coat(base: .orange, tabby: true, whiteSpotting: 0.2, pattern: .calico, eyeColor: .emerald, earStyle: .folded, tailStyle: .fluffy)
+        let b = Coat(base: .black, tabby: false, whiteSpotting: 0.4, pattern: .tuxedo, eyeColor: .sky, earStyle: .pointed, tailStyle: .standard)
+        let child = Coat.inherit(a, b)
+        XCTAssertTrue([CoatPattern.calico, .tuxedo].contains(child.effectivePattern))
+        XCTAssertTrue([EyeColor.emerald, .sky].contains(child.eyeColor ?? .standard))
+        XCTAssertFalse(child.summary.isEmpty)
+    }
+
+    func testDailyWishPlannerDeterminism() {
+        let w1 = DailyWishPlanner.wishes(forDay: "2026-12-07")
+        let w2 = DailyWishPlanner.wishes(forDay: "2026-12-07")
+        XCTAssertEqual(w1, w2)
+        XCTAssertEqual(w1.count, 2)
+        XCTAssertNotEqual(w1[0], w1[1])
+    }
+
+    func testSpriteBookLRUCacheBound() {
+        let artist = CatArtist(coat: .random(), dims: LifeStage.adult.dims)
+        let book = SpriteBook(artist: artist)
+        for pose in Pose.allCases {
+            for frame in 0..<8 {
+                for closed in [false, true] {
+                    _ = book.sprite(SpriteKey(pose: pose, frame: frame, eyesClosed: closed, facingLeft: false))
+                }
+            }
+        }
+        XCTAssertLessThanOrEqual(book.cacheCount, SpriteBook.maxCacheEntries)
+    }
+}

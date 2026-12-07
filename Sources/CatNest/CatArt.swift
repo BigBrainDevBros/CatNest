@@ -641,9 +641,11 @@ struct Sprite {
     var anchor: CGPoint? = nil      // 锚点（像素格坐标，格子中心）
 }
 
-/// 画过的帧都存起来，下次直接用，不用重画。
+/// 画过的帧都存起来，下次直接用，不用重画（带容量上限的 LRU 缓存）。
 final class SpriteBook {
+    static let maxCacheEntries = 128
     private var cache: [SpriteKey: Sprite] = [:]
+    private var order: [SpriteKey] = []
     private(set) var artist: CatArtist
     private var palette: Palette
 
@@ -659,20 +661,34 @@ final class SpriteBook {
                                  main: .zzz, highlight: .zzz).makeImage(palette: palette)
     }
 
+    var cacheCount: Int { cache.count }
+
     /// 换毛色或长大时调用：清空缓存
     func update(artist: CatArtist) {
         self.artist = artist
         palette = Palette(coat: artist.coat)
         cache.removeAll()
+        order.removeAll()
     }
 
     func sprite(_ key: SpriteKey) -> Sprite {
-        if let s = cache[key] { return s }
+        if let s = cache[key] {
+            if let idx = order.firstIndex(of: key) {
+                order.remove(at: idx)
+                order.append(key)
+            }
+            return s
+        }
         let grid = artist.draw(key)
         let box = grid.boundingBox ?? GridBox(minX: 0, minY: 0, maxX: 0, maxY: 0)
         let anchor = grid.anchor.map { CGPoint(x: Double($0.x) + 0.5, y: Double($0.y) + 0.5) }
         let s = Sprite(image: grid.makeImage(palette: palette), box: box, anchor: anchor)
         cache[key] = s
+        order.append(key)
+        if order.count > Self.maxCacheEntries {
+            let evicted = order.removeFirst()
+            cache.removeValue(forKey: evicted)
+        }
         return s
     }
 }
