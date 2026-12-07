@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// 小鱼干商店：卖什么、多少钱、买了之后发生什么。面板的样子在 ShopPanel.swift。
 ///
@@ -9,6 +18,7 @@ import QuartzCore
 /// - 猫条：补一根到架子上
 /// - 猫薄荷：撒一点，所有猫疯一阵（打滚、转圈、蹦、打呼噜、疯跑）
 /// - 新玩具：解锁柜子里下一个还没解锁的玩具
+/// - 领养小狗：每只的品种和毛色是随机的（规则在 AppDog.swift）
 extension AppDelegate {
 
     static let feederPrices = [80, 120, 180, 260, 360]     // 买喂食器、升到 2/3/4/5 级
@@ -95,6 +105,8 @@ extension AppDelegate {
                             levelText: nil, price: Self.catnipPrice,
                             buttonTitle: wait > 0 ? L10n.tr("Wait \(Int(wait.rounded(.up)))s", "等 \(Int(wait.rounded(.up))) 秒", "等 \(Int(wait.rounded(.up))) 秒") : L10n.tr("Sprinkle", "撒", "撒"),
                             available: wait <= 0 && !cats.isEmpty)
+        case .dog:
+            return dogShopItem()
         case .toy:
             let next = room.toys.filter(\.locked).min { ($0.slot ?? 99) < ($1.slot ?? 99) }
             let iconKind = next?.kind ?? .yarn
@@ -110,7 +122,7 @@ extension AppDelegate {
     }
 
     /// --debug-shop：每样东西买一遍，再把碗清空，看喂食器会不会自己补
-    @objc func runShopDemo() {
+    func runShopDemo() {
         addFish(2000)
         openShop(near: nil)
         for id in ShopItem.ID.allCases {
@@ -170,6 +182,8 @@ extension AppDelegate {
         case .toy:
             guard let toy = room.toys.filter(\.locked).min(by: { ($0.slot ?? 99) < ($1.slot ?? 99) }) else { return }
             room.tryUnlock(toy)                              // 扣小鱼干、记日记都在 unlock(_:) 里
+        case .dog:
+            adoptDog()                                       // 扣小鱼干、记日记都在 adoptDog() 里
         }
         Log.debug("商店：买了 \(id.rawValue)，还剩 \(save.fish ?? 0) 条小鱼干")
         persist()
@@ -183,7 +197,7 @@ extension AppDelegate {
         writeDiary(L10n.tr("Sprinkled catnip. Everyone went wild", "撒了猫薄荷，大家都疯了", "撒了貓薄荷，大家都瘋了"))
         for cat in cats where cat.isShowing {
             switch cat.activity {
-            case .airborne, .dragged, .leaving, .treating: continue
+            case .airborne, .dragged, .treating: continue
             default: break
             }
             if cat.inCondo { cat.leaveCondo(now) }
@@ -207,43 +221,36 @@ extension AppDelegate {
     }
 
     func redeemPromoCode() {
-        NSApp.activate(ignoringOtherApps: true)
-        let prompt = NSAlert()
-        prompt.messageText = L10n.tr("Redeem Promo Code", "输入兑换码", "輸入兌換碼")
-        prompt.informativeText = L10n.tr(
-            "Enter a promo code to claim bonus fish treats.",
-            "输入兑换码领取小鱼干和猫条奖励。",
-            "輸入兌換碼領取小魚乾與貓條獎勵。"
-        )
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
-        field.placeholderString = L10n.tr("Promo code", "兑换码", "兌換碼")
-        prompt.accessoryView = field
-        prompt.addButton(withTitle: L10n.tr("Redeem", "兑换", "兌換"))
-        prompt.addButton(withTitle: L10n.tr("Cancel", "取消", "取消"))
-        prompt.window.initialFirstResponder = field
-        guard prompt.runModal() == .alertFirstButtonReturn else { return }
+        let typed = askText(
+            title: L10n.tr("Redeem Promo Code", "输入兑换码", "輸入兌換碼"),
+            message: L10n.tr(
+                "Enter a promo code to claim bonus fish treats.",
+                "输入兑换码领取小鱼干和猫条奖励。",
+                "輸入兌換碼領取小魚乾與貓條獎勵。"
+            ),
+            text: "",
+            ok: L10n.tr("Redeem", "兑换", "兌換"),
+            cancel: L10n.tr("Cancel", "取消", "取消"))
+        guard let typed else { return }
 
         let redeemed = Set(save.redeemedPromos ?? [])
-        let result = PromoStore.redeem(field.stringValue, alreadyRedeemed: redeemed)
-        let notice = NSAlert()
-        switch result {
+        switch PromoStore.redeem(typed, alreadyRedeemed: redeemed) {
         case .empty:
             return
         case .invalid:
-            notice.alertStyle = .warning
-            notice.messageText = L10n.tr("Invalid Code", "兑换码无效", "兌換碼無效")
-            notice.informativeText = L10n.tr(
-                "Please double-check the code and try again.",
-                "请检查兑换码是否正确后再试。",
-                "請檢查兌換碼是否正確後再試。"
-            )
+            notify(title: L10n.tr("Invalid Code", "兑换码无效", "兌換碼無效"),
+                   message: L10n.tr(
+                       "Please double-check the code and try again.",
+                       "请检查兑换码是否正确后再试。",
+                       "請檢查兌換碼是否正確後再試。"
+                   ), warning: true)
         case .alreadyRedeemed:
-            notice.messageText = L10n.tr("Already Redeemed", "已经兑换过啦", "已經兌換過啦")
-            notice.informativeText = L10n.tr(
-                "This promo code has already been claimed on this save.",
-                "这个兑换码已经在这个存档里领过奖励了。",
-                "這個兌換碼已經在這個存檔裡領過獎勵了。"
-            )
+            notify(title: L10n.tr("Already Redeemed", "已经兑换过啦", "已經兌換過啦"),
+                   message: L10n.tr(
+                       "This promo code has already been claimed on this save.",
+                       "这个兑换码已经在这个存档里领过奖励了。",
+                       "這個兌換碼已經在這個存檔裡領過獎勵了。"
+                   ))
         case .redeemed(let id, let fishReward, let treatReward):
             var list = save.redeemedPromos ?? []
             list.append(id)
@@ -258,13 +265,12 @@ extension AppDelegate {
             infoPanel.refreshIfVisible()
             shop.refreshIfVisible()
             persist()
-            notice.messageText = L10n.tr("Code Redeemed!", "兑换成功！", "兌換成功！")
-            notice.informativeText = L10n.tr(
-                "Received +\(fishReward) fish treats.",
-                "已获得 +\(fishReward) 条小鱼干奖励。",
-                "已獲得 +\(fishReward) 條小魚乾獎勵。"
-            )
+            notify(title: L10n.tr("Code Redeemed!", "兑换成功！", "兌換成功！"),
+                   message: L10n.tr(
+                       "Received +\(fishReward) fish treats.",
+                       "已获得 +\(fishReward) 条小鱼干奖励。",
+                       "已獲得 +\(fishReward) 條小魚乾獎勵。"
+                   ))
         }
-        notice.runModal()
     }
 }

@@ -9,10 +9,20 @@ All notable changes, features, and fixes for this project are documented in this
 ### Added
 
 - **CI And Release Workflows (`.github/workflows/ci.yml`, `.github/workflows/release.yml`)**: Added GitHub Actions workflows for documentation compliance checks, macOS Swift builds, and tagged release asset packaging.
+- **Dogs And Walks**: Six randomly rolled dog breeds with several coats each, adopted from the Fish Shop. Dogs wander the Dock, wait with their leash when they want to go out, and are walked in a scrolling meadow window where they sniff flowers, chase butterflies, fetch a thrown ball and find fish treats (`Sources/CatNest/DogArt.swift`, `Sources/CatNest/Dog.swift`, `Sources/CatNest/WalkPanel.swift`, `Sources/CatNest/DogPanel.swift`, `Sources/CatNest/AppDog.swift`).
+- **Household Limit**: Up to 6 pets in total and at most 4 of each kind; adoption and kittens stop when the home is full.
+- **Windows Port (Testing)**: Shared gameplay code now builds on Windows through a small AppKit look-alike layer (`WinKit.swift`, `WinWindows.swift`, `WinSystem.swift`) over a Win32 backend with layered windows, a tray icon menu, taskbar ground, and raw-input key counting (`WinBackend.swift`). GitHub Actions builds `CatNest-windows.zip` on the `windows` branch, and `scripts/check-windows.sh` typechecks the Windows code on a Mac.
+- **Hand Feeding**: Drag kibble out of the food bowl and drop it on a cat to hand-feed it, or toss it on the floor for the nearest cat; hungry cats gain bond from hand feeding (`Sources/CatNest/Feeder.swift`, `Sources/CatNest/Treats.swift`, `Sources/CatNest/CatActs.swift`).
 
 ### Changed
 
 - **Workflow Runner And Action Alignment (`.github/workflows/ci.yml`, `.github/workflows/release.yml`)**: Targeted `macos-15` runners, added read-only `contents` permissions to CI, and upgraded `actions/checkout` to `@v7`.
+- **Platform Neutral Core**: Timers, delays, idle time, logging, launch options, and window info moved out of AppKit-only code so both platforms share them (`Platform.swift`, `LaunchOptions.swift`, `Log.swift`, `WindowInfo.swift`, `PixelInput.swift`, `MenuInfo.swift`, `AppDelegateMac.swift`).
+- **Windows Build On Main (`.github/workflows/windows.yml`)**: The Windows test build now also runs on pushes to `main`.
+
+### Removed
+
+- **Planet Meow Departure**: Cats no longer leave for Planet Meow. Old saves that mention departed cats still load.
 
 ---
 

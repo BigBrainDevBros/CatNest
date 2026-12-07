@@ -51,6 +51,14 @@ Review [`install.sh`](install.sh) before running the automated release installer
 curl -fsSL https://raw.githubusercontent.com/BigBrainDevBros/CatNest/main/install.sh | bash
 ```
 
+### Dogs And Walks
+
+Adopt puppies from the Fish Shop. Each one has a random breed and coat: Pomeranian, Shiba Inu, Husky, Corgi, Bichon or Dachshund. Dogs live on the Dock beside the cats. When a dog wants to go out it sits holding its leash; click it to open a meadow window and walk it. While you walk, it sniffs flowers, chases butterflies and fetches the ball you throw, and you can pick up fish treats along the way. A home can have up to 6 pets, with at most 4 cats and at most 4 dogs.
+
+### Windows (Testing)
+
+A Windows build lives on the `windows` branch and is not released yet. Every push to that branch is compiled on Windows by GitHub Actions: open [Actions → Windows build](https://github.com/BigBrainDevBros/CatNest/actions/workflows/windows.yml), pick the latest green run, and download the `CatNest-windows` artifact. Unzip it and run `CatNest.exe` (SmartScreen: **More info → Run anyway**). Requires 64-bit Windows 10 or 11. The cat walks on the taskbar, and a paw icon in the notification area opens the menu.
+
 ---
 
 ## Building From Source

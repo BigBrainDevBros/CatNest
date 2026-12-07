@@ -1,23 +1,12 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
 
-/// 命令行启动参数
-struct LaunchOptions {
-    var previewStage: LifeStage?    // --preview-stage：临时看看长大后的样子（不改存档，对所有猫生效）
-    var debugLog = false            // --debug：打印状态切换
-    var debugSleep = false          // --debug-sleep：落地就睡觉（测 CPU 用）
-    var debugFast = false           // --debug-fast：行为加速，方便测试
-    var debugPlay: ToyKind?         // --debug-play <玩具>：落地后马上去玩这个玩具
-    var debugTutorial = false       // --debug-tutorial：不管是不是第一次，都弹出新手教程
-    var debugDepart = false         // --debug-depart：启动几秒后让一只猫去喵星（不看年龄）
-    var debugTreat = false          // --debug-treat：自动演示喂猫条
-    var debugShop = false           // --debug-shop：临时多给 2000 条小鱼干，把商店里每样东西都买一遍（测试用）
-    var debugTree = false           // --debug-tree：临时搭满猫爬架（不存档），自动演示猫在上面的动作
-    var debugCabinet = false        // --debug-cabinet：自动演示开柜子、拖玩具
-    var debugPanel = false          // --debug-panel：启动 3 秒后自动弹出信息面板
-    var debugNeeds: [Double]?       // --debug-needs 饱食,精力,心情,亲密度：临时指定状态（测试用）
-    var debugRename = false         // --debug-rename：启动 3 秒后弹出改名输入框
-    var debugBreed = false          // --debug-breed：凑够两只猫（配合 --preview-stage adult --debug-fast 测繁殖）
-}
 
 /// App 的"总管"：启动时把存档、计时器、猫、玩具、菜单栏都装配好，并监听系统事件。
 @MainActor
@@ -36,6 +25,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var tutorial: TutorialController!
     var statusBar: StatusBarController!
     var panelCatID: UUID?               // 信息面板现在显示的是哪只猫
+    // 小狗（见 AppDog.swift）
+    var dogRecords: [DogRecord] = []            // 每只狗的存档记录，和 room.dogs 一一对应（用 id 找）
+    var dogPanel: DogPanelController!           // 右键小狗弹出的面板
+    var panelDogID: UUID?                       // 小狗面板现在显示的是哪只狗
+    var walk: WalkController?                   // 正在散步的窗口
+    var walkNeedAtStart = 0.0                   // 出门时它有多想出门（决定有没有额外奖励）
+    var nextDogLook = DogLook.random()          // 商店里下一只能领养的狗长什么样
     private var userWasAway = false
     // 下面这些给 AppGameplay.swift 里的玩法逻辑用
     var diaryThrottle: [String: Date] = [:]     // 同一类事多久才再记一次日记
@@ -44,11 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var nextTypeAlongAt = Date.distantPast
     var idleVisited = false                     // 这次发呆期间已经有猫来陪过了
     var lastHour = -1
-    var pendingDeparture: UUID?                 // 决定要去喵星、还在等合适时机的猫
-    var departureWaitLogged = false             // "主人不在，先等着"只记一次日志
     var launchedAt = Date()
     var shopIconCache: [String: CGImage] = [:]
     private var slowTickCount = 0
+    private var fullscreenRecheck: Timer?
 
     var cats: [CatController] { loop.cats }
     private var panelCat: CatController { cats.first { $0.id == panelCatID } ?? cats[0] }
@@ -100,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if i == 0 { cat.debugPlayKind = options.debugPlay }
             loop.add(cat)
         }
+        setupDogs()
         // "隐藏猫咪"只在这一次运行里有效：每次打开 App 都把猫显示出来。
         // 不然上次隐藏过、这次打开就什么都看不到，像是没打开一样。
         save.userHidden = false
@@ -116,6 +112,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusBar.onRefillTreats = { [unowned self] in self.refillTreats() }
         statusBar.onShop = { [unowned self] in self.openShop(near: nil) }
         statusBar.onRedeemPromo = { [unowned self] in self.redeemPromoCode() }
+        statusBar.onWalkDog = { [unowned self] in
+            if let dog = self.dogMostWantingWalk { self.startWalk(dog) }
+        }
         shop = ShopPanelController()
         shop.infoProvider = { [unowned self] in self.shopInfo() }
         shop.onBuy = { [unowned self] id in self.buy(id) }
@@ -143,8 +142,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         loop.start()
         if options.debugCabinet { room.runCabinetDemo() }
         if options.debugTreat { room.treats.runDemo() }
+        if options.debugKibble { room.treats.runKibbleDemo() }
         if options.debugTree { room.runTreeDemo() }
-        if options.debugShop { perform(#selector(runShopDemo), with: nil, afterDelay: 4) }
+        if options.debugShop { after(4) { [unowned self] in self.runShopDemo() } }
+        if options.debugWalk { runWalkDemo() }
 
         // 新手教程：只有全新的存档（tutorialDone == false）才自动弹；等猫落地了再出来
         tutorial = TutorialController()
@@ -154,11 +155,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.persist()
         }
         if save.tutorialDone == false || options.debugTutorial {
-            perform(#selector(startTutorial), with: nil, afterDelay: 2.5)
+            after(2.5) { [unowned self] in self.startTutorial() }
         }
-        if options.debugPanel { perform(#selector(debugShowPanel), with: nil, afterDelay: 3) }
-        if options.debugRename { perform(#selector(debugRename), with: nil, afterDelay: 3) }
-        if options.debugBreed { perform(#selector(debugBreed), with: nil, afterDelay: 2.5) }
+        if options.debugPanel { after(3) { [unowned self] in self.debugShowPanel() } }
+        if options.debugRename { after(3) { [unowned self] in self.debugRename() } }
+        if options.debugBreed { after(2.5) { [unowned self] in self.debugBreed() } }
         observeSystemEvents()
         startTimers()
         checkFullscreen()
@@ -166,6 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        walk?.close()                       // 正在散步：算它散完了这一段，再存档
         persist()
         store.flush()
     }
@@ -210,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func freshName() -> String {
-        let used = Set(records.map(\.name))
+        let used = Set(records.map(\.name) + dogRecords.map(\.name))
         let pool = SaveData.localizedNames
         return pool.filter { !used.contains($0) }.randomElement()
             ?? L10n.tr("Cat \(records.count + 1)", "小猫\(records.count + 1)", "小貓\(records.count + 1)")
@@ -218,7 +220,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 领养第二只猫（性别和第一只相反，这样以后能生小猫）
     private func adopt() {
-        guard records.count < 2 else { return }
+        guard records.count < 2, hasRoom(forCat: true) else { return }
         var r = CatRecord(name: freshName(), coat: .random(), sex: records[0].sex.other)
         r.bornAt = clock.total
         fillPersonality(&r)
@@ -232,7 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 生小猫了
     private func birth(_ mother: CatController, _ father: CatController) {
-        guard records.count < GameLoop.maxCats else { return }
+        guard hasRoom(forCat: true) else { return }
         let rest: Double = options.debugFast ? 20 : 12 * 3600       // 爸爸妈妈要休息 12 个陪伴小时才能再生
         mother.breedReadyAt = clock.total + rest
         father.breedReadyAt = clock.total + rest
@@ -267,23 +269,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 弹出一个输入框给猫改名。每只猫成年之前只能改一次
     private func rename(_ cat: CatController) {
         guard let r = record(of: cat), canRename(r) else { return }
-        NSApp.activate(ignoringOtherApps: true)         // 要打字，得先把我们的 App 切到前台
-        let alert = NSAlert()
-        alert.messageText = L10n.tr("Rename \(r.name)", "给 \(r.name) 改名", "給 \(r.name) 改名")
-        alert.informativeText = L10n.tr(
-            "Each cat can be renamed once before becoming an adult (up to 12 characters). This cannot be undone.",
-            "每只猫在成年之前只能改一次名，最多 8 个字。改了就不能再改了哦。",
-            "每隻貓在成年之前只能改一次名，最多 8 個字。改了就不能再改了哦。"
-        )
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
-        field.stringValue = r.name
-        alert.accessoryView = field
-        alert.addButton(withTitle: L10n.tr("Rename", "改名", "改名"))
-        alert.addButton(withTitle: L10n.tr("Cancel", "取消", "取消"))
-        alert.window.initialFirstResponder = field
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let typed = askText(
+            title: L10n.tr("Rename \(r.name)", "给 \(r.name) 改名", "給 \(r.name) 改名"),
+            message: L10n.tr(
+                "Each cat can be renamed once before becoming an adult (up to 12 characters). This cannot be undone.",
+                "每只猫在成年之前只能改一次名，最多 8 个字。改了就不能再改了哦。",
+                "每隻貓在成年之前只能改一次名，最多 8 個字。改了就不能再改了哦。"),
+            text: r.name,
+            ok: L10n.tr("Rename", "改名", "改名"),
+            cancel: L10n.tr("Cancel", "取消", "取消"))
+        guard let typed else { return }
         let maxLen = L10n.isEnglish ? 12 : 8
-        let name = String(field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxLen))
+        let name = String(typed.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxLen))
         guard !name.isEmpty, name != r.name else { return }     // 没填或者没变：不算改过
         Log.debug("\(r.name) 改名叫 \(name)")
         cat.name = name
@@ -306,17 +303,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let j = min(max(i + step, 0), steps.count - 1)
         guard j != i else { return }
         let pct = Int((steps[j] / 3 * 100).rounded())
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = L10n.tr("Change Size to \(pct)%?", "要将大小改为 \(pct)% 吗？", "要將大小改為 \(pct)% 嗎？")
-        alert.informativeText = L10n.tr(
-            "CatNest will restart to apply the new size. Your progress is saved.",
-            "更改大小需要重启 CatNest，你的猫咪和存档都会保留。",
-            "更改大小需要重啟 CatNest，你的貓咪和存檔都會保留。"
-        )
-        alert.addButton(withTitle: L10n.tr("Restart", "重启", "重啟"))
-        alert.addButton(withTitle: L10n.tr("Cancel", "取消", "取消"))
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard confirm(
+            title: L10n.tr("Change Size to \(pct)%?", "要将大小改为 \(pct)% 吗？", "要將大小改為 \(pct)% 嗎？"),
+            message: L10n.tr(
+                "CatNest will restart to apply the new size. Your progress is saved.",
+                "更改大小需要重启 CatNest，你的猫咪和存档都会保留。",
+                "更改大小需要重啟 CatNest，你的貓咪和存檔都會保留。"
+            ),
+            ok: L10n.tr("Restart", "重启", "重啟"),
+            cancel: L10n.tr("Cancel", "取消", "取消")) else { return }
         save.scale = Double(steps[j])
         persist()
         store.flush()
@@ -336,17 +331,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - 定时任务
 
     private func startTimers() {
-        let slow = Timer(timeInterval: 1.5, target: self, selector: #selector(slowTick), userInfo: nil, repeats: true)
-        slow.tolerance = 0.3
-        RunLoop.main.add(slow, forMode: .common)
-
-        let saver = Timer(timeInterval: 60, target: self, selector: #selector(persist), userInfo: nil, repeats: true)
-        saver.tolerance = 5
-        RunLoop.main.add(saver, forMode: .common)
+        makeTimer(1.5, tolerance: 0.3) { [unowned self] in self.slowTick() }
+        makeTimer(60, tolerance: 5) { [unowned self] in self.persist() }
     }
 
     /// 每 1.5 秒：检查全屏、你有没有回来、有没有猫长大
-    @objc private func slowTick() {
+    private func slowTick() {
         slowTickCount += 1
         if save.hideInFullscreen == true || slowTickCount % 4 == 0 {
             checkFullscreen()
@@ -369,8 +359,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 多久没碰鼠标键盘了。离开 3 分钟以上再回来，猫会迎接你（不需要任何系统权限）
     private func checkUserReturned() {
-        guard let anyInput = CGEventType(rawValue: ~0) else { return }
-        let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
+        let idle = SystemInput.idleSeconds()
         if idle > (options.debugFast ? 8 : 180) {
             userWasAway = true
         } else if userWasAway && idle < 3 {
@@ -380,7 +369,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// 全屏时猫不躲起来，但那块屏幕上没有 Dock 了 —— 记下来，地形会按"没有 Dock"算
-    @objc private func checkFullscreen() {
+    func checkFullscreen() {
         let frames = WindowScanner.fullscreenScreens().map(\.frame)
         if frames != Desk.fullscreenFrames {
             Log.debug(frames.isEmpty ? "全屏结束，Dock 回来了" : "检测到全屏 App：这块屏幕没有 Dock 了")
@@ -392,7 +381,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    @objc func persist() {
+    func persist() {
         for cat in cats {
             updateRecord(of: cat) {
                 $0.needs = cat.needs
@@ -414,6 +403,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         save.treatDay = room?.treats.day
         if let room { save.unlockedToys = room.unlockedKinds.map(\.rawValue) }
         save.cats = records
+        if room != nil { syncDogRecords() }
         if let first = records.first {              // 外层这几项留着，万一换回旧版本还能读
             save.name = first.name
             save.coat = first.coat
@@ -425,7 +415,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// 开始新手教程（第一次启动，或者从菜单栏点"新手教程"）
-    @objc private func startTutorial() {
+    func startTutorial() {
         guard let first = cats.first else { return }
         infoPanel.close()
         if save.userHidden { setUserHidden(false) }         // 猫藏着就没法指给你看了
@@ -445,13 +435,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    @objc private func debugShowPanel() {
+    private func debugShowPanel() {
         showPanel(for: cats[0], near: cats[0].spriteFrame)
     }
 
-    @objc private func debugRename() { rename(cats[0]) }
+    private func debugRename() { rename(cats[0]) }
 
-    @objc private func debugBreed() {
+    private func debugBreed() {
         if records.count < 2 { adopt() }
         Log.debug("[调试] 现在有 \(records.count) 只猫")
     }
@@ -535,7 +525,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             L10n.tr("Next: \($0)", "下一级：\($0)", "下一級：\($0)")
                         } ?? L10n.tr("Max bond level reached", "亲密度已经满级啦", "親密度已經滿級啦"),
                         sexSymbol: r.sex.symbol,
-                        canAdopt: records.count < 2,
+                        canAdopt: records.count < 2 && hasRoom(forCat: true),
                         canRename: canRename(r),
                         hydration: cat.needs.hydration,
                         foodLevel: room?.bowl.level ?? 0,
@@ -545,55 +535,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         nextToyPrice: room?.nextToyPrice,
                         traitLine: traitLine(for: r),
                         diaryLines: diaryLines(),
-                        departedLine: departedLine(),
                         treatsMissing: room?.treats.missing ?? 0,
                         treatsCost: (room?.treats.missing ?? 0) * TreatShelf.price,
                         catCount: cats.count,
-                        hideInFullscreen: save.hideInFullscreen ?? false)
+                        hideInFullscreen: save.hideInFullscreen ?? false,
+                        walkDogTitle: walk == nil ? dogMostWantingWalk.map {
+                            L10n.tr("Walk \($0.name)", "带\($0.name)去散步", "帶\($0.name)去散步")
+                        } : nil)
     }
 
     // MARK: - 系统事件
+    // 在哪里"听"这些事，Mac 和 Windows 不一样：见 AppDelegateMac.swift 和 WinApp.swift。
 
-    private func observeSystemEvents() {
-        // 注意：睡眠、切换桌面这些通知在 NSWorkspace 自己的通知中心里，不在 NotificationCenter.default
-        let ws = NSWorkspace.shared.notificationCenter
-        ws.addObserver(self, selector: #selector(systemWillSleep), name: NSWorkspace.willSleepNotification, object: nil)
-        ws.addObserver(self, selector: #selector(systemDidWake), name: NSWorkspace.didWakeNotification, object: nil)
-        ws.addObserver(self, selector: #selector(displaysDidSleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
-        ws.addObserver(self, selector: #selector(displaysDidWake), name: NSWorkspace.screensDidWakeNotification, object: nil)
-        ws.addObserver(self, selector: #selector(spaceOrAppChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
-        ws.addObserver(self, selector: #selector(spaceOrAppChanged), name: NSWorkspace.didActivateApplicationNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
-                                               name: NSApplication.didChangeScreenParametersNotification, object: nil)
-    }
-
-    @objc private func systemWillSleep(_ note: Notification) {
-        clock.pause()                       // Mac 睡眠：陪伴时长停止计时
+    func systemWillSleep() {
+        clock.pause()                       // 电脑睡眠：陪伴时长停止计时
         persist()
-        Log.debug("Mac 要睡了，暂停计时")
+        Log.debug("电脑要睡了，暂停计时")
     }
 
-    @objc private func systemDidWake(_ note: Notification) {
+    func systemDidWake() {
         clock.resume()
-        Log.debug("Mac 醒了，继续计时")
+        Log.debug("电脑醒了，继续计时")
     }
 
-    @objc private func displaysDidSleep(_ note: Notification) {
+    func displaysDidSleep() {
         loop.pausedForDisplaySleep = true   // 屏幕黑了就别画了
     }
 
-    @objc private func displaysDidWake(_ note: Notification) {
+    func displaysDidWake() {
         loop.pausedForDisplaySleep = false
     }
 
-    @objc private func spaceOrAppChanged(_ note: Notification) {
+    func spaceOrAppChanged() {
         checkFullscreen()
-        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(checkFullscreen), object: nil)
-        // 切换桌面有动画，等一会儿再检查一次
-        perform(#selector(checkFullscreen), with: nil, afterDelay: 0.7)
+        // 切换桌面有动画，等一会儿再检查一次（连着切好几次只算最后一次）
+        fullscreenRecheck?.invalidate()
+        fullscreenRecheck = makeTimer(0.7, repeats: false) { [weak self] in self?.checkFullscreen() }
     }
 
-    @objc private func screensChanged(_ note: Notification) {
+    func screensChanged() {
         guard !NSScreen.screens.isEmpty else { return }
         cats.forEach { $0.screensChanged() }
         checkFullscreen()

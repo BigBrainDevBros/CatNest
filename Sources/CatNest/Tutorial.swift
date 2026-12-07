@@ -1,4 +1,11 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
 
 /// 新手教程的一步：标题、说明，还有气泡要指着谁
 struct TutorialStep {
@@ -22,9 +29,9 @@ struct TutorialStep {
                                        "點一下：冒愛心。\n按住不動：順毛。\n在牠身上滾滾輪：揉肚皮。\n按住拖曳：把牠拎起來，放到哪都行。")),
             TutorialStep(target: .feeders,
                          title: L10n.tr("Food and water", "吃饭喝水", "吃飯喝水"),
-                         body: L10n.tr("When hungry or thirsty it comes here on its own. If the bowl or the fountain runs low, click it to refill.",
-                                       "饿了、渴了，它会自己走过来吃喝。碗或饮水机快空了，点一下就加满。",
-                                       "餓了、渴了，牠會自己走過來吃喝。碗或飲水機快空了，點一下就加滿。")),
+                         body: L10n.tr("When hungry or thirsty it comes here on its own. Click the bowl or the fountain to refill it. Drag kibble out of the bowl to hand-feed your cat.",
+                                       "饿了、渴了，它会自己走过来吃喝。点一下碗或饮水机就加满。按住碗往外拖，能抓一撮猫粮亲手喂它。",
+                                       "餓了、渴了，牠會自己走過來吃喝。點一下碗或飲水機就加滿。按住碗往外拖，能抓一撮貓糧親手餵牠。")),
             TutorialStep(target: .treats,
                          title: L10n.tr("Treats", "猫条", "貓條"),
                          body: L10n.tr("Three treat sticks arrive on this shelf every day. Click the shelf to drop one, or drag one onto the cat. When it's empty, click again to buy one for 30 fish treats.",
@@ -47,9 +54,9 @@ struct TutorialStep {
                                        "在貓身上按右鍵打開牠的卡片：兩個性格、各種狀態，還能領養第二隻、改名、調大小。每隻貓還有一個最愛的玩具，等你自己發現。")),
             TutorialStep(target: .cat,
                          title: L10n.tr("Growing up", "长大以后", "長大以後"),
-                         body: L10n.tr("The longer you keep it company, the bigger it grows and the closer you get. A male and a female adult can have kittens. One day, a grown cat that has raised kittens may set off for Planet Meow, and its kittens stay with you.",
-                                       "陪得越久，它长得越大，也越亲你。一公一母两只成年猫会生小猫。长大了、有了孩子的猫，有一天可能会出发去喵星，它的孩子会留下来陪你。",
-                                       "陪得越久，牠長得越大，也越親你。一公一母兩隻成年貓會生小貓。長大了、有了孩子的貓，有一天可能會出發去喵星，牠的孩子會留下來陪你。")),
+                         body: L10n.tr("The longer you keep it company, the bigger it grows and the closer you get. A male and a female adult can have kittens.",
+                                       "陪得越久，它长得越大，也越亲你。一公一母两只成年猫会生小猫。",
+                                       "陪得越久，牠長得越大，也越親你。一公一母兩隻成年貓會生小貓。")),
         ]
     }
 }
@@ -83,7 +90,7 @@ final class TutorialController: NSObject {
     var isVisible: Bool { panel.isVisible }
     private var isNote = false
 
-    /// 弹一张只有一页的小纸条（小鱼干不够、有猫去了喵星……），用的是和教程一样的气泡
+    /// 弹一张只有一页的小纸条（小鱼干不够……），用的是和教程一样的气泡
     func showNote(title: String, body: String, target: TutorialStep.Target, button: String) {
         guard !panel.isVisible || isNote else { return }      // 教程正开着就不打扰
         isNote = true
@@ -101,9 +108,7 @@ final class TutorialController: NSObject {
 
     private func startFollowing() {
         guard timer == nil else { return }
-        let t = Timer(timeInterval: 0.25, target: self, selector: #selector(follow), userInfo: nil, repeats: true)
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
+        timer = makeTimer(0.25) { [unowned self] in self.follow() }
     }
 
     func start(catName: String) {
@@ -153,7 +158,7 @@ final class TutorialController: NSObject {
         onFinish?()
     }
 
-    @objc private func follow() { place() }
+    private func follow() { place() }
 
     /// --debug-tutorial：每 2 秒自己点一次"下一步"，一直点到结束（测试用）
     func autoAdvance() {

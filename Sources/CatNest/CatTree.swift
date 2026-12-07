@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// 猫爬架上猫能待的一个地方（平台、猫窝、吊床……）。坐标单位是像素格，相对爬架画布的左下角。
 struct TreeSpot {

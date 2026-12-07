@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// 小橱柜：放在地面最左边。单击开 / 关门；打开时上方弹出置物架，可以把玩具拖进拖出。
 /// 猫可以站在柜子顶上。

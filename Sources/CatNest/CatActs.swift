@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// 小动作：不走也不跳，就在原地做的那些事。
 enum Act: Equatable {
@@ -302,7 +311,7 @@ extension CatController {
 
     /// 地上有猫条：跑过去
     func fetchTreat(_ stick: TreatStick, _ now: CFTimeInterval) {
-        Log.debug("\(name) 发现猫条，跑过去")
+        Log.debug("\(name) 发现\(stick.isKibble ? "猫粮" : "猫条")，跑过去")
         dropPlans()
         let side: CGFloat = pos.x < stick.pos.x ? -1 : 1
         walk(to: stick.pos.x + side * halfWidth * 0.7, now)
@@ -318,8 +327,53 @@ extension CatController {
             return
         }
         facingLeft = stick.pos.x < pos.x
+        if stick.isKibble {
+            startKibble(stick, now)
+            return
+        }
         stick.remove()
         startTreat(now)
+    }
+
+    // MARK: - 你手喂的猫粮
+
+    /// 现在能不能接你手里的猫粮（放到它身上）
+    var canTakeKibble: Bool { kibble == nil && !inCondo && canTakeTreat }
+
+    /// 猫粮放到嘴边（或者跑到地上那撮猫粮跟前了）：低头开吃
+    func startKibble(_ k: TreatStick, _ now: CFTimeInterval) {
+        Log.debug("\(name) 吃你喂的猫粮")
+        dropPlans()
+        pendingTreat = nil
+        cleanupPlay()
+        usingStation?.user = nil
+        usingStation = nil
+        if k.state != .resting {                    // 直接放到猫身上的：摆到它嘴前面
+            let side: CGFloat = facingLeft ? -1 : 1
+            k.serve(at: CGPoint(x: pos.x + side * (halfWidth * 0.6 + 3 * ps), y: pos.y), by: self)
+        } else {                                    // 地上那撮：脸朝着它
+            facingLeft = k.pos.x < pos.x
+            k.serve(at: k.pos, by: self)
+        }
+        setActivity(.eating, now, duration: 3.5)
+        kibble = k                                  // 要在 setActivity 之后设置：它会清掉旧的
+        spawnHearts(1)
+        requestFrame()
+    }
+
+    /// 吃完手喂的猫粮：跟吃一顿差不多饱，而且是你亲手喂的，更开心。
+    /// 饿着的时候喂才加亲密度（碗是免费加满的，不然一直喂就能刷亲密度了）
+    func finishKibble(_ k: TreatStick, _ now: CFTimeInterval) {
+        kibble = nil
+        k.remove()
+        let wasHungry = needs.fullness < 0.85
+        needs.fullness = min(1, needs.fullness + 0.5 * k.amount)
+        needs.cheer(wasHungry ? 0.12 : 0.04)
+        if wasHungry { gainBond(2) }
+        spawnHearts(wasHungry ? 4 : 2)
+        onAte?()
+        onEvent?(.handFed)
+        Log.debug("\(name) 吃完你喂的猫粮（饱食 \(Int(needs.fullness * 100))%）")
     }
 
     /// 开吃

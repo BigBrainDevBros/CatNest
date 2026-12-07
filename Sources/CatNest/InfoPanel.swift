@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// 右键猫咪弹出的信息面板，像游戏里的"角色卡"。
 /// 点面板外面任何地方就会关掉；开着的时候每秒刷新一次（陪伴时长会走）。
@@ -83,14 +92,11 @@ final class InfoPanelController: NSObject {
         view.portrait = portraitProvider?()
     }
 
-    @objc private func tick() { refresh() }
+    private func tick() { refresh() }
 
     private func startWatching() {
         if timer == nil {
-            let t = Timer(timeInterval: 1, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
-            t.tolerance = 0.2
-            RunLoop.main.add(t, forMode: .common)
-            timer = t
+            timer = makeTimer(1, tolerance: 0.2) { [unowned self] in self.tick() }
         }
         guard monitors.isEmpty else { return }
         // 点到别的 App 上（global monitor，监听鼠标不需要额外权限）

@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// 更多互动：顺毛、揉肚皮、甩晕、扑鼠标、猫和猫之间、进出猫笼。
 extension CatController {
@@ -210,7 +219,7 @@ extension CatController {
 
     private func courtship(with friend: CatController, _ now: CFTimeInterval) -> Bool {
         guard let loop, sex != friend.sex, stage == .adult, friend.stage == .adult,
-              loop.cats.count < GameLoop.maxCats else { return false }
+              loop.canHaveKitten else { return false }
         let clock = loop.clockNow?() ?? 0
         for cat in [self, friend] {
             guard clock >= cat.breedReadyAt, cat.kidCount < Self.maxKids, !cat.needs.isHungry, cat.needs.mood >= 0.4 else { return false }

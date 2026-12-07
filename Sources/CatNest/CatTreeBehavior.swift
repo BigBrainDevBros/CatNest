@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// 猫在猫爬架上能做的事（挑选时用）
 enum TreeChoice {
@@ -239,7 +248,7 @@ extension CatController {
     /// 别的猫跳到我这一层来了：让开
     func yieldTreeSpot(_ now: CFTimeInterval) {
         switch activity {
-        case .dragged, .airborne, .crouching, .leaving, .treating: return
+        case .dragged, .airborne, .crouching, .treating: return
         default: break
         }
         guard let tree, let s = treeSpot, !inCondo else { return }

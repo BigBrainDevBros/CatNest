@@ -1,5 +1,14 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// "游戏室"：管着柜子和所有玩具。
 /// 它没有自己的计时器，由猫的主循环每帧调用 step / render（这样整个 App 只有一个主循环）。
@@ -15,7 +24,7 @@ final class Playroom {
     private(set) var fountain: Station!         // 自动饮水机
     private(set) var treats: TreatShelf!        // 猫条架子
     private(set) var tree: CatTree!             // 猫爬架（在商店里一块一块买）
-    var departure: Departure?                   // 正在播放的"去喵星"动画
+    var dogs: [Dog] = []                        // 小狗（见 Dog.swift），也在 Dock 上活动
     /// 你点了一个没解锁的玩具：AppDelegate 看小鱼干够不够，够就扣掉并返回 true
     var onUnlockRequest: (@MainActor (Toy) -> Bool)?
     private var lastRightX: CGFloat?
@@ -97,7 +106,11 @@ final class Playroom {
     /// 需要的帧率：有东西在快速移动就 60，只有特效在飘就 30，柜子开着 20（让鼠标反应快一点），否则不需要
     var wantsFPS: Double {
         if hidden { return 0 }
-        if departure != nil { return 60 }
+        let dogFPS = dogs.map { $0.desiredFPS(hidden: hidden) }.max() ?? 0
+        return max(dogFPS, thingsFPS)
+    }
+
+    private var thingsFPS: Double {
         if cabinet.isMoving || bowl.isMoving || fountain.isMoving || treats.isMoving || tree.isMoving || toys.contains(where: \.isMovingFast) { return 60 }
         if toys.contains(where: \.isAnimating) || bowl.isAnimating || fountain.isAnimating || tree.wantsFrames { return 30 }
         if cabinet.isOpen { return 20 }
@@ -151,7 +164,7 @@ final class Playroom {
             }
             toy.step(now: now, dt: dt, ground: ground)
         }
-        departure?.step(now: now, dt: dt)
+        for dog in dogs { dog.step(now: now, dt: dt, floor: ground) }
         ready = true
     }
 
@@ -162,8 +175,8 @@ final class Playroom {
         bowl.render(now: now, hidden: hidden)
         fountain.render(now: now, hidden: hidden)
         treats.render(now: now, hidden: hidden)
-        departure?.render(hidden: hidden)
         for toy in toys { toy.render(now: now, hidden: hidden) }
+        for dog in dogs { dog.render(now: now, hidden: hidden) }
     }
 
     // MARK: - 加粮加水

@@ -1,7 +1,16 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
-/// 玩法规则：性格、最爱的玩具、小鱼干、玩具解锁、猫日记、跟你的电脑互动、去喵星。
+/// 玩法规则：性格、最爱的玩具、小鱼干、玩具解锁、猫日记、跟你的电脑互动。
 /// 写成 AppDelegate 的 extension，因为这些都要读写存档。
 extension AppDelegate {
 
@@ -19,7 +28,7 @@ extension AppDelegate {
             }
         }
         if save.fish == nil { save.fish = 0 }
-        lastKeyCount = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
+        lastKeyCount = SystemInput.keyDownCount()
         launchedAt = Date()
     }
 
@@ -152,12 +161,6 @@ extension AppDelegate {
         }
     }
 
-    func departedLine() -> String? {
-        guard let gone = save.departed, !gone.isEmpty else { return nil }
-        let names = gone.map(\.name).joined(separator: L10n.isEnglish ? ", " : "、")
-        return L10n.tr("On Planet Meow: \(names)", "在喵星：\(names)", "在喵星：\(names)")
-    }
-
     // MARK: - 猫身上发生的事
 
     func handle(_ event: CatEvent, from cat: CatController) {
@@ -184,6 +187,9 @@ extension AppDelegate {
         case .ateTreat:
             addFish(3)
             writeDiary(L10n.tr("\(n) had a treat and bounced with joy", "\(n)吃了一根猫条，开心得直蹦", "\(n)吃了一根貓條，開心得直蹦"))
+        case .handFed:                                     // 不发小鱼干：碗是免费加满的
+            writeDiary(L10n.tr("\(n) ate kibble right out of your hand", "\(n)从你手里吃了一撮猫粮", "\(n)從你手裡吃了一撮貓糧"),
+                       key: "handfed-\(cat.id)", every: hour)
         case .bondUp(let level):
             addFish(5)
             writeDiary(L10n.tr("\(n)'s bond with you reached level \(level)", "\(n)和你的亲密度升到了 \(level) 级", "\(n)和你的親密度升到了 \(level) 級"))
@@ -226,7 +232,7 @@ extension AppDelegate {
 
         // 2. 你在飞快地打字：连续 6 秒都在敲，就有一只闲着的猫在旁边"踩键盘"
         //    （只读"按键总次数"，不知道你按了什么键，也不需要任何权限）
-        let keys = CGEventSource.counterForEventType(.combinedSessionState, eventType: .keyDown)
+        let keys = SystemInput.keyDownCount()
         let typed = keys &- lastKeyCount
         lastKeyCount = keys
         typingTicks = typed >= 6 ? typingTicks + 1 : max(0, typingTicks - 1)
@@ -237,14 +243,12 @@ extension AppDelegate {
         }
 
         // 3. 你发呆了一分多钟（还没到"离开"的 3 分钟）：一只猫走到鼠标旁边陪你
-        if let anyInput = CGEventType(rawValue: ~0) {
-            let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
-            if idle < 5 {
-                idleVisited = false
-            } else if idle > 75, idle < 170, !idleVisited, let cat = cats.filter(\.isIdle).randomElement() {
-                idleVisited = true
-                cat.keepCompany(now)
-            }
+        let idle = SystemInput.idleSeconds()
+        if idle < 5 {
+            idleVisited = false
+        } else if idle > 75, idle < 170, !idleVisited, let cat = cats.filter(\.isIdle).randomElement() {
+            idleVisited = true
+            cat.keepCompany(now)
         }
 
         // 4. 整点：闲着的猫伸个懒腰
@@ -254,118 +258,5 @@ extension AppDelegate {
             cats.filter(\.isIdle).forEach { $0.hourlyStretch(now) }
         }
 
-        departureTick()
-    }
-
-    // MARK: - 去喵星
-
-    /// 一只猫够不够条件去喵星：真的成年了、生过孩子、而且家里不止它一只
-    private func mayDepart(_ r: CatRecord) -> Bool {
-        records.count >= 2 && (r.kids ?? 0) > 0 && LifeStage(companionSeconds: age(of: r)) == .adult
-    }
-
-    /// 每陪伴 1 小时掷一次骰子。年龄（陪伴小时数）越大概率越高：
-    /// 120 小时以前不会走；之后从 0.5% 慢慢涨，最高每小时 4%。
-    private func departChance(_ r: CatRecord) -> Double {
-        let hours = age(of: r) / 3600
-        guard hours >= 120 else { return 0 }
-        return min(0.04, 0.005 + (hours - 120) / 2500)
-    }
-
-    /// 主人是不是就在电脑前：最近 10 秒内有过鼠标或键盘操作（只读"多久没动"，不需要权限）
-    private var ownerIsHere: Bool {
-        guard let anyInput = CGEventType(rawValue: ~0) else { return true }
-        return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput) < 10
-    }
-
-    private func departureTick() {
-        guard room.departure == nil, !tutorial.isVisible else { return }
-
-        // 已经决定要走的：等它不在空中、没被拎着的时候开始
-        if let id = pendingDeparture {
-            guard let cat = cats.first(where: { $0.id == id }) else {
-                pendingDeparture = nil
-                return
-            }
-            switch cat.activity {
-            case .dragged, .airborne, .crouching: return
-            default: break
-            }
-            // 只在主人就在电脑前的时候才走：最近 10 秒动过鼠标或键盘，而且这只猫正显示在屏幕上。
-            // 你不在的时候它会一直等着，等你回来再跟你告别（--debug-depart 测试时不用等）
-            if !options.debugDepart {
-                guard cat.isShowing, ownerIsHere else {
-                    if !departureWaitLogged {
-                        departureWaitLogged = true
-                        Log.debug("\(cat.name) 想去喵星，但主人不在，先等着")
-                    }
-                    return
-                }
-            }
-            options.debugDepart = false
-            departureWaitLogged = false
-            pendingDeparture = nil
-            startDeparture(of: cat)
-            return
-        }
-
-        if options.debugDepart {                    // 测试：启动 6 秒后，挑一只有孩子的（没有就最后一只）
-            guard Date().timeIntervalSince(launchedAt) > 6, records.count >= 2 else { return }
-            let r = records.first { ($0.kids ?? 0) > 0 } ?? records[records.count - 1]
-            pendingDeparture = r.id
-            return
-        }
-
-        let next = save.departCheckAt ?? (clock.total + 3600)
-        if save.departCheckAt == nil { save.departCheckAt = next }
-        guard clock.total >= next else { return }
-        save.departCheckAt = clock.total + 3600
-        // 一天最多走一只
-        if let last = save.departed?.last, Calendar.current.isDateInToday(last.leftAt) { return }
-        for r in records where mayDepart(r) {
-            let p = departChance(r)
-            Log.debug(String(format: "喵星骰子：%@ %.1f%%", r.name, p * 100))
-            if Double.random(in: 0..<1) < p {
-                pendingDeparture = r.id
-                return
-            }
-        }
-    }
-
-    private func startDeparture(of cat: CatController) {
-        infoPanel.close()
-        let d = Departure(cat: cat, room: room, now: CACurrentMediaTime())
-        d.onDone = { [unowned self, unowned cat] in self.finishDeparture(cat) }
-        room.departure = d
-        loop.requestFrame()
-    }
-
-    /// 动画播完了：从家里除名，记进"在喵星"的名单，写日记，给你留一张纸条
-    private func finishDeparture(_ cat: CatController) {
-        room.departure = nil
-        guard let r = record(of: cat) else { return }
-        let hours = age(of: r) / 3600
-        loop.remove(cat)
-        records.removeAll { $0.id == cat.id }
-        if panelCatID == cat.id { panelCatID = nil }
-        save.departed = (save.departed ?? []) + [DepartedCat(name: r.name, sex: r.sex, coat: r.coat, hours: hours, leftAt: Date())]
-        let h = Int(hours.rounded())
-        writeDiary(L10n.tr("\(r.name) left for Planet Meow after \(h) hours with you",
-                           "\(r.name)去喵星了。它陪了你 \(h) 小时", "\(r.name)去喵星了。牠陪了你 \(h) 小時"))
-        Log.debug("\(r.name) 去喵星了，家里还有 \(records.count) 只猫")
-        // 它的孩子（还在家里的）
-        let kids = records.filter { $0.parents?.contains(r.name) == true }.map(\.name)
-        let sep = L10n.isEnglish ? ", " : "、"
-        let kidsLine = kids.isEmpty ? "" : L10n.tr("\nIts kitten \(kids.joined(separator: sep)) is still here with you.",
-                                                   "\n它的孩子\(kids.joined(separator: sep))还在这里陪你。",
-                                                   "\n牠的孩子\(kids.joined(separator: sep))還在這裡陪你。")
-        tutorial.showNote(
-            title: L10n.tr("\(r.name) went to Planet Meow", "\(r.name)去喵星了", "\(r.name)去喵星了"),
-            body: L10n.tr("It kept you company for \(h) hours. Grown-up cats who have raised kittens sometimes set off for Planet Meow, where they live happily.",
-                          "它陪了你 \(h) 小时。长大了、有了孩子的猫，有时会出发去喵星，在那里过得很好。",
-                          "牠陪了你 \(h) 小時。長大了、有了孩子的貓，有時會出發去喵星，在那裡過得很好。") + kidsLine,
-            target: .cat, button: L10n.tr("Goodbye", "再见啦", "再見啦"))
-        statusBar.refresh()
-        persist()
     }
 }

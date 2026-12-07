@@ -22,7 +22,7 @@ struct CatRecord: Codable {
     var traits: [Trait]?            // 两个性格（老存档没有，第一次读到时随机补上）
     var favToy: String?             // 最爱的玩具（ToyKind 的名字）
     var favPlays: Int?              // 玩过几次最爱的玩具；满 3 次你就"发现"了
-    var kids: Int?                  // 生过几个孩子（有孩子的成年猫才可能去喵星）
+    var kids: Int?                  // 生过几个孩子
     var renamed: Bool?              // 改过名了（每只猫成年前只能改一次）。用可选值，老存档没有这一项也能读
 }
 
@@ -48,8 +48,8 @@ struct SaveData: Codable {
     var fishClock: Double?          // 上次按陪伴时长发小鱼干时，陪伴时钟的读数
     var unlockedToys: [String]?     // 已经解锁的玩具（老存档没有这一项 = 全部解锁）
     var diary: [DiaryEntry]?        // 猫日记（只留最近 80 条）
-    var departed: [DepartedCat]?    // 去了喵星的猫
-    var departCheckAt: Double?      // 陪伴时钟走到这个读数时，再掷一次"去不去喵星"的骰子
+    var departed: [DepartedCat]?    // （以前"去喵星"系统用的，已经删掉了；留着只为了老存档能读）
+    var departCheckAt: Double?      // （同上，不再使用）
     var tutorialDone: Bool?         // 新手教程看过了没有。老存档没有这一项（nil），当作看过
     var language: String?           // 手动语言设置（"auto" / "en" / "zh-Hans" / "zh-Hant"）
     // 商店里买的东西（老存档没有这几项 = 都没买）
@@ -61,11 +61,12 @@ struct SaveData: Codable {
     var redeemedPromos: [String]? = nil
     var hideInFullscreen: Bool? = nil
     var dailyBonusDay: String? = nil
+    var dogs: [DogRecord]? = nil    // 小狗（老存档没有 = 没养狗）
 
     enum CodingKeys: String, CodingKey {
         case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language, tutorialDone
         case fish, fishClock, unlockedToys, diary, departed, departCheckAt
-        case feederLevel, feederStock, tankLevel, treePieces, treeOffset, redeemedPromos, hideInFullscreen, dailyBonusDay
+        case feederLevel, feederStock, tankLevel, treePieces, treeOffset, redeemedPromos, hideInFullscreen, dailyBonusDay, dogs
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -143,6 +144,7 @@ extension SaveData {
         redeemedPromos = try c.decodeIfPresent([String].self, forKey: .redeemedPromos)
         hideInFullscreen = try c.decodeIfPresent(Bool.self, forKey: .hideInFullscreen)
         dailyBonusDay = try c.decodeIfPresent(String.self, forKey: .dailyBonusDay)
+        dogs = try c.decodeIfPresent([DogRecord].self, forKey: .dogs)
     }
 }
 
@@ -152,7 +154,13 @@ final class SaveStore {
     let fileURL: URL
 
     init() {
+        #if os(Windows)
+        // Windows：放在 %APPDATA%\CatNest\（就是 C:\Users\你\AppData\Roaming）
+        let support = ProcessInfo.processInfo.environment["APPDATA"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        #else
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        #endif
         folder = support.appendingPathComponent("CatNest", isDirectory: true)
         fileURL = folder.appendingPathComponent("save.json")
     }

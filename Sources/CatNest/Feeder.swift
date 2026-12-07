@@ -1,8 +1,18 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
 import QuartzCore
+#endif
 
 /// 喂食碗和自动饮水机。放在地面最右边，单击就加满。
 /// 猫饿了 / 渴了会自己走过来用，每次用掉一份。
+/// 按住碗往外拖，可以抓出一撮猫粮亲手喂猫。
 ///
 /// 在商店里可以升级：
 /// - 喂食碗 → 自动喂食器（碗左边多一个储粮仓）。碗吃空了，粮仓会自己往碗里补满一碗；等级越高，粮仓能存的碗数越多。
@@ -49,6 +59,7 @@ final class Station: PixelMouseHandler {
     private var shownKey = ""
     private var isPressing = false
     private var pressPoint = CGPoint.zero
+    private var scoop: TreatStick?      // 这次按住从碗里抓出来的一撮猫粮
 
     init(kind: Kind, room: Playroom, level: Double, upgrade: Int = 0, stock: Double = 0) {
         self.kind = kind
@@ -265,13 +276,35 @@ final class Station: PixelMouseHandler {
         pressPoint = p
     }
 
-    func pixelMouseDragged(_ view: PixelView, to p: CGPoint) {}
+    /// 按住碗往外拖：抓出一撮猫粮（一顿的量，碗里不够一顿就把剩下的都抓出来）
+    func pixelMouseDragged(_ view: PixelView, to p: CGPoint) {
+        guard isPressing, kind == .food else { return }
+        if scoop == nil {
+            guard hypot(p.x - pressPoint.x, p.y - pressPoint.y) > 4 else { return }
+            guard level >= 0.05 else {                  // 碗是空的：晃一下，什么也抓不到
+                isPressing = false
+                wiggleUntil = CACurrentMediaTime() + 0.3
+                room.requestFrame()
+                return
+            }
+            let take = min(portion, level)
+            level = max(0, level - take)
+            scheduleDispense()                          // 有喂食器的话，碗空了会自己补
+            scoop = room.treats.scoopKibble(at: p, amount: take / portion)
+        }
+        scoop?.moveHeld(to: p)
+    }
 
-    /// 单击：加满
+    /// 单击：加满；拖出来的猫粮：松手喂猫 / 撒在地上
     func pixelMouseUp(_ view: PixelView, at p: CGPoint) {
         guard isPressing else { return }
         isPressing = false
-        if hypot(p.x - pressPoint.x, p.y - pressPoint.y) < 6 { room.refill(self) }
+        if let k = scoop {
+            scoop = nil
+            room.treats.release(k, at: p)
+        } else if hypot(p.x - pressPoint.x, p.y - pressPoint.y) < 6 {
+            room.refill(self)
+        }
     }
 
     func pixelRightMouseDown(_ view: PixelView, with event: NSEvent) {

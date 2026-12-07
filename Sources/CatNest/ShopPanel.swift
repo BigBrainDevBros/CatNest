@@ -1,8 +1,15 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
 
 /// 商店里的一件商品
 struct ShopItem {
-    enum ID: String, CaseIterable { case feeder, tank, tree, treat, catnip, toy }
+    enum ID: String, CaseIterable { case feeder, tank, tree, treat, catnip, toy, dog }
     var id: ID
     var icon: CGImage?        // 像素小图标（已裁好边，1 像素 = 1 格），画的时候用最近邻放大
     var name: String          // "自动喂食器"
@@ -16,7 +23,7 @@ struct ShopItem {
 /// 商店面板要显示的全部信息
 struct ShopInfo {
     var fish: Int             // 现在有多少小鱼干
-    var items: [ShopItem]     // 按顺序摆成两列（最多 6 个）
+    var items: [ShopItem]     // 按顺序摆成两列（最多 8 个）
 }
 
 /// 小鱼干商店的弹出面板，样子和右键信息面板一样（木框 + 纸张）。
@@ -98,7 +105,7 @@ final class ShopPanelController: NSObject {
 
     private func refresh() { view.info = infoProvider?() }
 
-    @objc private func tick() { refresh() }
+    private func tick() { refresh() }
 
     /// 买东西：先交给外面处理，再刷新，最后让那张卡片闪一下
     private func buy(_ id: ShopItem.ID) {
@@ -109,10 +116,7 @@ final class ShopPanelController: NSObject {
 
     private func startWatching() {
         if timer == nil {
-            let t = Timer(timeInterval: 1, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
-            t.tolerance = 0.2
-            RunLoop.main.add(t, forMode: .common)
-            timer = t
+            timer = makeTimer(1, tolerance: 0.2) { [unowned self] in self.tick() }
         }
         guard monitors.isEmpty else { return }
         // 点到别的 App 上
@@ -145,7 +149,7 @@ final class ShopPanelView: NSView {
     /// 鼠标能点的东西：第几件商品的按钮、兑换码按钮，或者右上角的 ×
     enum Target: Equatable { case buy(Int), redeem, close }
 
-    static let size = NSSize(width: 520, height: 440)
+    static let size = NSSize(width: 520, height: 564)
     var info: ShopInfo? { didSet { needsDisplay = true } }
     var onBuy: ((ShopItem.ID) -> Void)?
     var onRedeem: (() -> Void)?
@@ -213,7 +217,7 @@ final class ShopPanelView: NSView {
         if closeRect.contains(p) { return .close }
         if redeemRect.contains(p) { return .redeem }
         guard let items = info?.items else { return nil }
-        for (i, item) in items.prefix(6).enumerated() where buttonRect(i).contains(p) {
+        for (i, item) in items.prefix(8).enumerated() where buttonRect(i).contains(p) {
             return affordable(item) ? .buy(i) : nil
         }
         return nil
@@ -260,7 +264,7 @@ final class ShopPanelView: NSView {
             x += 2 * u
         }
 
-        for (i, item) in info.items.prefix(6).enumerated() { drawCard(item, index: i, fish: info.fish) }
+        for (i, item) in info.items.prefix(8).enumerated() { drawCard(item, index: i, fish: info.fish) }
     }
 
     private func drawCard(_ item: ShopItem, index i: Int, fish: Int) {
@@ -357,12 +361,10 @@ final class ShopPanelView: NSView {
         flashID = id
         needsDisplay = true
         flashTimer?.invalidate()
-        let t = Timer(timeInterval: 0.4, target: self, selector: #selector(endFlash), userInfo: nil, repeats: false)
-        RunLoop.main.add(t, forMode: .common)
-        flashTimer = t
+        flashTimer = makeTimer(0.4, repeats: false) { [weak self] in self?.endFlash() }
     }
 
-    @objc private func endFlash() {
+    private func endFlash() {
         flashID = nil
         flashTimer = nil
         needsDisplay = true
@@ -425,6 +427,7 @@ final class ShopPanelView: NSView {
     }
 }
 
+#if canImport(AppKit) && !WINSHIM
 extension ShopPanelView {
     /// 开发用：把面板画成一张 PNG（不弹窗），给预览用
     @MainActor static func exportPreview(info: ShopInfo, to path: String) {
@@ -441,3 +444,4 @@ extension ShopPanelView {
         }
     }
 }
+#endif

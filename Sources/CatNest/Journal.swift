@@ -37,6 +37,7 @@ enum CatEvent {
     case petted                     // 被摸了（已经按 15 秒限过频）
     case played(ToyKind)            // 开心地玩完了一个玩具
     case ateTreat
+    case handFed                    // 吃了你从碗里抓出来、亲手喂的猫粮
     case bondUp(Int)                // 亲密度升到几级
     case gift(ToyKind)              // 叼玩具送给你
     case nuzzled(String)            // 和另一只猫蹭蹭
@@ -55,7 +56,7 @@ struct DiaryEntry: Codable {
     var text: String
 }
 
-/// 去了喵星的猫（留个纪念）
+/// 去了喵星的猫。"去喵星"已经删掉了，这个类型只是让老存档还能读
 struct DepartedCat: Codable {
     var name: String
     var sex: Sex

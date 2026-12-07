@@ -1,43 +1,6 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
 
-/// 菜单里要显示的信息（由 AppDelegate 提供）
-struct MenuInfo {
-    var title: String
-    var coatLine: String
-    var companionLine: String
-    var growthLine: String
-    var fedLine: String
-    var isHidden: Bool
-    // 下面这些是信息面板用的
-    var name = ""
-    var stageName = ""
-    var coatSummary = ""
-    var companionText = ""
-    var growthProgress = 0.0            // 0...1，离下一个成长阶段的进度
-    var feedCount = 0
-    var cabinetOpen = false
-    var fullness = 0.0
-    var energy = 0.0
-    var mood = 0.0
-    var bondLevel = 0
-    var bondLine = ""
-    var sexSymbol = ""
-    var canAdopt = false
-    var canRename = false
-    var hydration = 0.0
-    var foodLevel = 0.0             // 碗里还剩多少
-    var waterLevel = 0.0            // 饮水机里还剩多少
-    var sizePercent = 100
-    var fish = 0                    // 小鱼干
-    var nextToyPrice: Int?          // 下一个玩具要多少小鱼干（全解锁了就是 nil）
-    var traitLine = ""              // "性格：贪吃、粘人 · 最爱：毛线球"
-    var diaryLines: [String] = []   // 猫日记，最新的在前
-    var departedLine: String?       // "在喵星：团子、年糕"
-    var treatsMissing = 0           // 猫条架上还差几根才满
-    var treatsCost = 0              // 补满要多少小鱼干
-    var catCount = 1
-    var hideInFullscreen = false
-}
 
 /// 菜单栏上的猫爪图标 + 下拉菜单
 @MainActor
@@ -52,8 +15,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let feedItem = NSMenuItem()
     private let treatsItem = NSMenuItem()
     private let shopItem = NSMenuItem()
+    private let walkItem = NSMenuItem()
     private let fishItem = NSMenuItem()
-    private let departedItem = NSMenuItem()
     private let diaryItem = NSMenuItem()
     private let diaryMenu = NSMenu()
     private let redeemItem = NSMenuItem()
@@ -70,6 +33,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     var onRefillTreats: (@MainActor () -> Void)?    // 用小鱼干补满猫条
     var onShop: (@MainActor () -> Void)?            // 打开小鱼干商店
     var onRedeemPromo: (@MainActor () -> Void)?
+    var onWalkDog: (@MainActor () -> Void)?         // 带最想出门的那只狗去散步
     var onTutorial: (@MainActor () -> Void)?        // 再看一遍新手教程
     var onToggleHidden: (@MainActor () -> Void)?
     var onToggleFullscreen: (@MainActor () -> Void)?
@@ -90,7 +54,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
 
         menu.autoenablesItems = false
-        for item in [titleItem, coatItem, companionItem, growthItem, fedItem, fishItem, departedItem] {
+        for item in [titleItem, coatItem, companionItem, growthItem, fedItem, fishItem] {
             item.isEnabled = false                // 只显示信息，不能点
             menu.addItem(item)
         }
@@ -110,6 +74,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         redeemItem.image = NSImage(systemSymbolName: "gift", accessibilityDescription: nil)
         redeemItem.target = self
         menu.addItem(redeemItem)
+        walkItem.action = #selector(walkClicked)
+        walkItem.image = NSImage(systemSymbolName: "figure.walk", accessibilityDescription: nil)
+        walkItem.target = self
+        menu.addItem(walkItem)
 
         treatsItem.action = #selector(treatsClicked)
         treatsItem.image = NSImage(systemSymbolName: "fish", accessibilityDescription: nil)
@@ -162,8 +130,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         fedItem.title = info.fedLine
         fishItem.title = L10n.tr("Fish treats: \(info.fish)", "小鱼干：\(info.fish)", "小魚乾：\(info.fish)")
             + (info.nextToyPrice.map { L10n.tr(" (next toy: \($0))", "（下一个玩具要 \($0)）", "（下一個玩具要 \($0)）") } ?? "")
-        departedItem.title = info.departedLine ?? ""
         shopItem.title = L10n.tr("Fish Shop…", "小鱼干商店…", "小魚乾商店…")
+        walkItem.title = info.walkDogTitle ?? ""
+        walkItem.isHidden = info.walkDogTitle == nil
         if info.treatsMissing > 0 {
             let n = info.treatsMissing, c = info.treatsCost
             treatsItem.title = L10n.tr("Restock \(n) cat treat\(n == 1 ? "" : "s") (\(c) fish)",
@@ -174,7 +143,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             treatsItem.title = L10n.tr("Cat treat shelf is full", "猫条架是满的", "貓條架是滿的")
             treatsItem.isEnabled = false
         }
-        departedItem.isHidden = info.departedLine == nil
         diaryItem.title = L10n.tr("Cat Diary", "猫日记", "貓日記")
         diaryMenu.removeAllItems()
         let lines = info.diaryLines.isEmpty ? [L10n.tr("Nothing yet", "还没有什么事", "還沒有什麼事")] : info.diaryLines
@@ -216,6 +184,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func treatsClicked() { onRefillTreats?() }
     @objc private func shopClicked() { onShop?() }
     @objc private func redeemClicked() { onRedeemPromo?() }
+    @objc private func walkClicked() { onWalkDog?() }
     @objc private func tutorialClicked() { onTutorial?() }
     @objc private func toggleClicked() { onToggleHidden?() }
     @objc private func fullscreenClicked() { onToggleFullscreen?() }
@@ -225,26 +194,4 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
     @objc private func quitClicked() { NSApp.terminate(nil) }
 }
-
-/// 把秒数变成"3 小时 12 分钟"或"3h 12m"这样的文字
-enum Format {
-    static func duration(_ seconds: TimeInterval) -> String {
-        let total = max(0, Int(seconds))
-        let h = total / 3600, m = (total % 3600) / 60
-        if h > 0 {
-            return L10n.tr("\(h)h \(m)m", "\(h) 小时 \(m) 分钟", "\(h) 小時 \(m) 分鐘")
-        }
-        if m > 0 {
-            return L10n.tr("\(m)m", "\(m) 分钟", "\(m) 分鐘")
-        }
-        return L10n.tr("< 1m", "不到 1 分钟", "不到 1 分鐘")
-    }
-
-    static func ago(_ date: Date) -> String {
-        let s = max(0, Int(Date().timeIntervalSince(date)))
-        if s < 60 { return L10n.tr("Just now", "刚刚", "剛剛") }
-        if s < 3600 { return L10n.tr("\(s / 60)m ago", "\(s / 60) 分钟前", "\(s / 60) 分鐘前") }
-        if s < 86400 { return L10n.tr("\(s / 3600)h ago", "\(s / 3600) 小时前", "\(s / 3600) 小時前") }
-        return L10n.tr("\(s / 86400)d ago", "\(s / 86400) 天前", "\(s / 86400) 天前")
-    }
-}
+#endif

@@ -1,4 +1,11 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
 
 enum Physics {
     static let gravity: CGFloat = 2200          // pt/秒²

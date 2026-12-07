@@ -1,4 +1,11 @@
+#if canImport(AppKit) && !WINSHIM
 import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
 
 /// 猫此刻在做什么（状态机的"状态"）
 enum Activity: Equatable {
@@ -14,7 +21,6 @@ enum Activity: Equatable {
     case playing        // 在玩玩具（具体步骤见 CatPlay.swift）
     case rolling        // 翻肚皮让你揉（滚轮）
     case treating       // 在舔猫条
-    case leaving        // 要去喵星了（动画见 Departure.swift）
     case acting(Act)    // 在做一个小动作（伸懒腰、打哈欠……见 CatActs.swift）
 }
 
@@ -56,9 +62,13 @@ extension CatController {
     func setActivity(_ a: Activity, _ now: CFTimeInterval, duration: Double = 0) {
         if a != activity { Log.debug("\(activity) → \(a)") }
         activity = a
-        if a != .eating {
+        if a != .eating {                             // 被打断了就不算吃完
             usingStation?.user = nil
-            usingStation = nil        // 被打断了就不算吃完
+            usingStation = nil
+            if let k = kibble {                       // 手喂的猫粮没吃完：留在原地
+                kibble = nil
+                k.abandon()
+            }
         }
         activityStart = now
         activityEnd = now + (debugFast ? duration * 0.2 : duration)
@@ -242,7 +252,7 @@ extension CatController {
     /// 一件事的时间到了
     func finishActivity(_ now: CFTimeInterval) {
         if activity == .eating {
-            if let s = usingStation { finishUsing(s) }
+            if let s = usingStation { finishUsing(s) } else if let k = kibble { finishKibble(k, now) }
             spawnHearts(2)
             setActivity(.licking, now, duration: .random(in: 3...5))   // 吃完舔舔嘴
             return
