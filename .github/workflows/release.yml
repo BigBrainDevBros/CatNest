@@ -13,7 +13,7 @@ jobs:
     name: Publish Release
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build Universal Bundle
         run: |
           ./scripts/build-app.sh
