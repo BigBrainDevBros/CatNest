@@ -19,7 +19,7 @@
 
 ## Feature Showcase
 
-**CatNest** lives above your macOS Dock and window edges without requiring Accessibility or Screen Recording permissions. Built purely with Swift and AppKit, it pairs zero-dependency native performance with an interactive multi-pet household.
+**CatNest** lives above your macOS Dock and window edges without requiring Accessibility or Screen Recording permissions. Built purely with Swift and AppKit, it pairs zero-dependency native performance with an interactive multi-pet household, smart workflow awareness (Calm Corner / Auto-Hide during meetings, presentations, and fullscreen gaming), Low Power Mode throttling, emotional & social cat intelligence, Genetics 2.0, wearable accessories, room themes, a Collection & Family Tree panel, portable save codes, and optional synthesized sound cues.
 
 ### Interactive Panels And Economy
 
