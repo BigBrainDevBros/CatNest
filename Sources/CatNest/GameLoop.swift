@@ -43,6 +43,24 @@ final class GameLoop: NSObject {
         self.room = room
         super.init()
         room.loop = self
+        #if os(macOS)
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(powerStateChanged),
+            name: Notification.Name.NSProcessInfoPowerStateDidChange,
+            object: nil
+        )
+        #endif
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    @objc private func powerStateChanged() {
+        Task { @MainActor [weak self] in
+            self?.refreshTimer()
+        }
     }
 
     func add(_ cat: CatController) {
@@ -105,6 +123,8 @@ final class GameLoop: NSObject {
             for cat in cats { fps = max(fps, cat.desiredFPS(now)) }
             if calmMode && !cats.contains(where: { $0.activity == .dragged || $0.activity == .airborne }) {
                 fps = min(fps, 4)
+            } else if ProcessInfo.processInfo.isLowPowerModeEnabled && !cats.contains(where: { $0.activity == .dragged }) {
+                fps = min(fps, 15)
             }
         }
         updateNapPrevention(active: fps >= 20)

@@ -6,20 +6,59 @@ import AppKit
 /// 只读位置和大小不需要"屏幕录制"权限（读窗口标题才需要，我们不读）。
 @MainActor
 enum WindowScanner {
-    static let myPID = ProcessInfo.processInfo.processIdentifier
+    nonisolated static let myPID = ProcessInfo.processInfo.processIdentifier
     static let dockLevel = Int(CGWindowLevelForKey(.dockWindow))
+    private static let scanQueue = DispatchQueue(label: "com.catnest.windowscanner", qos: .utility)
+    private static var cachedList: [WindowInfo] = []
+    private static var cachedAt: CFTimeInterval = -100
+    private static var isRefreshing = false
+
+    private static var cacheTTL: CFTimeInterval {
+        ProcessInfo.processInfo.isLowPowerModeEnabled ? 0.6 : 0.25
+    }
 
     /// 当前屏幕上能看到的窗口，从最前到最后排序（不包括我们自己的猫窗口）
     static func visibleWindows() -> [WindowInfo] {
+        let now = CACurrentMediaTime()
+        if now - cachedAt < cacheTTL, !cachedList.isEmpty {
+            return cachedList
+        }
+        if !cachedList.isEmpty {
+            refreshVisibleWindowsAsync()
+            return cachedList
+        }
+        let fresh = fetchVisibleWindows(primaryHeight: NSScreen.screens.first?.frame.height ?? 0)
+        cachedList = fresh
+        cachedAt = now
+        return fresh
+    }
+
+    static func refreshVisibleWindowsAsync() {
+        let now = CACurrentMediaTime()
+        guard !isRefreshing, now - cachedAt >= cacheTTL else { return }
+        isRefreshing = true
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+        scanQueue.async {
+            let fresh = fetchVisibleWindows(primaryHeight: primaryHeight)
+            Task { @MainActor in
+                cachedList = fresh
+                cachedAt = CACurrentMediaTime()
+                isRefreshing = false
+            }
+        }
+    }
+
+    nonisolated private static func fetchVisibleWindows(primaryHeight: CGFloat) -> [WindowInfo] {
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         guard let raw = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else { return [] }
-        return raw.compactMap(parse).filter { $0.ownerPID != myPID }
+        return raw.compactMap { parse($0, primaryHeight: primaryHeight) }.filter { $0.ownerPID != myPID }
     }
 
     /// 只查一个窗口（比查整个列表便宜很多，猫趴在窗口上时每帧都要查）
     static func window(id: CGWindowID) -> WindowInfo? {
         guard let raw = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]] else { return nil }
-        return raw.compactMap(parse).first { $0.id == id }
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+        return raw.compactMap { parse($0, primaryHeight: primaryHeight) }.first { $0.id == id }
     }
 
     /// 点 p 有没有被 list 里排在 index 之前（也就是更靠前）的窗口挡住
@@ -56,7 +95,7 @@ enum WindowScanner {
 
     // MARK: - 私有工具
 
-    private static func parse(_ d: [String: Any]) -> WindowInfo? {
+    nonisolated private static func parse(_ d: [String: Any], primaryHeight: CGFloat) -> WindowInfo? {
         guard let number = d[kCGWindowNumber as String] as? Int,
               let pid = d[kCGWindowOwnerPID as String] as? Int,
               let boundsDict = d[kCGWindowBounds as String] as? NSDictionary,
@@ -67,13 +106,12 @@ enum WindowScanner {
                           layer: d[kCGWindowLayer as String] as? Int ?? 0,
                           alpha: d[kCGWindowAlpha as String] as? Double ?? 1,
                           isOnScreen: d[kCGWindowIsOnscreen as String] as? Bool ?? false,
-                          frame: toCocoa(bounds))
+                          frame: toCocoa(bounds, primaryHeight: primaryHeight))
     }
 
     /// CoreGraphics 的窗口坐标原点在主屏幕"左上角"、y 向下；
     /// AppKit (Cocoa) 的原点在主屏幕"左下角"、y 向上。这里做换算。
-    private static func toCocoa(_ r: CGRect) -> CGRect {
-        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+    nonisolated private static func toCocoa(_ r: CGRect, primaryHeight: CGFloat) -> CGRect {
         return CGRect(x: r.minX, y: primaryHeight - r.maxY, width: r.width, height: r.height)
     }
 
