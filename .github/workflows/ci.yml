@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  compliance:
+    name: Preflight & Compliance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Documentation Compliance
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          emoji_re = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+          bin_re = re.compile(r"https?://\S+\.(zip|dmg|pkg|exe|tar\.gz|app)\b", re.I)
+          for name in ["readme.md", "readme.zh-cn.md", "changelog.md", "security.md"]:
+              p = pathlib.Path(name)
+              if not p.exists():
+                  continue
+              txt = p.read_text(encoding="utf-8")
+              assert not emoji_re.search(txt), f"Emoji found in {name}"
+              assert not bin_re.search(txt), f"Direct binary link found in {name}"
+          print("Compliance checks passed.")
+          PY
+
+  build:
+    name: Build & Unit Tests
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Debug Target
+        run: swift build
+      - name: Verify Installer Syntax
+        run: bash -n install.sh && bash -n scripts/build-app.sh

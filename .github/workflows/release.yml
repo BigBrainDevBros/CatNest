@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish Release
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Universal Bundle
+        run: |
+          ./scripts/build-app.sh
+          VERSION="${GITHUB_REF_NAME#v}"
+          cd build
+          shasum -a 256 "CatNest-${VERSION}.zip" > "CatNest-${VERSION}.sha256"
+          cp "CatNest-${VERSION}.zip" CatNest.zip
+      - name: Upload Release Assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh release upload "$GITHUB_REF_NAME" \
+            "build/CatNest-${VERSION}.zip" \
+            "build/CatNest-${VERSION}.sha256" \
+            "build/CatNest.zip" \
+            --clobber
