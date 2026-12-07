@@ -224,10 +224,10 @@ enum WinApp {
     }
 }
 
-@main
+/// Windows 版的程序入口，和 Mac 版同名，都由 Sources/catnestmain/main.swift 调用
 @MainActor
-enum CatNestApp {
-    static func main() {
+public enum CatNestApp {
+    public static func main() {
         guard let options = LaunchOptions.parse(CommandLine.arguments) else { exit(1) }
         // 已经开着一只了（双击了两次）：不再开第二个
         guard Backend.start() else { exit(0) }
