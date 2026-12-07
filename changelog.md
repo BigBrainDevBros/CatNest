@@ -19,6 +19,7 @@ All notable changes, features, and fixes for this project are documented in this
 - **Workflow Runner And Action Alignment (`.github/workflows/ci.yml`, `.github/workflows/release.yml`)**: Targeted `macos-15` runners, added read-only `contents` permissions to CI, and upgraded `actions/checkout` to `@v7`.
 - **Platform Neutral Core**: Timers, delays, idle time, logging, launch options, and window info moved out of AppKit-only code so both platforms share them (`Platform.swift`, `LaunchOptions.swift`, `Log.swift`, `WindowInfo.swift`, `PixelInput.swift`, `MenuInfo.swift`, `AppDelegateMac.swift`).
 - **Windows Build On Main (`.github/workflows/windows.yml`)**: The Windows test build now also runs on pushes to `main`.
+- **Promo Codes On Windows (`Sources/CatNest/SHA256Lite.swift`)**: Promo code hashing falls back to a small pure Swift SHA-256 where CryptoKit is missing, so the Windows build compiles; results match CryptoKit byte for byte.
 
 ### Removed
 

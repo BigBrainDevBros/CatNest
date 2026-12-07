@@ -1,4 +1,6 @@
+#if canImport(CryptoKit)
 import CryptoKit
+#endif
 import Foundation
 
 /// Salted SHA-256 promo code validator. Plaintext codes are never stored in source code.
@@ -33,8 +35,12 @@ enum PromoStore {
     }
 
     static func digestHex(salt: String, normalizedCode: String) -> String {
-        let payload = Data((salt + ":" + normalizedCode).utf8)
-        let hash = SHA256.hash(data: payload)
+        let payload = Array((salt + ":" + normalizedCode).utf8)
+        #if canImport(CryptoKit)
+        let hash = Array(SHA256.hash(data: Data(payload)))
+        #else
+        let hash = SHA256Lite.hash(payload)        // Windows 没有 CryptoKit
+        #endif
         return hash.map { String(format: "%02x", $0) }.joined()
     }
 
