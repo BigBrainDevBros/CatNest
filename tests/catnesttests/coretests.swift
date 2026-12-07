@@ -152,4 +152,26 @@ final class CoreTests: XCTestCase {
         )
         XCTAssertEqual(manual.mode, .calm)
     }
+
+    func testSaveCodecRoundTripAndTamperDetection() throws {
+        var save = SaveData.newCat()
+        save.fish = 420
+        save.immortalMode = true
+        save.soundEnabled = false
+        let code = try SaveCodec.encode(save)
+        XCTAssertTrue(code.hasPrefix("CN1:"))
+
+        let decoded = try SaveCodec.decode(code)
+        XCTAssertEqual(decoded.name, save.name)
+        XCTAssertEqual(decoded.fish, 420)
+        XCTAssertEqual(decoded.immortalMode, true)
+
+        let tampered = String(code.dropLast(1)) + (code.last == "a" ? "b" : "a")
+        XCTAssertThrowsError(try SaveCodec.decode(tampered)) { err in
+            XCTAssertEqual(err as? SaveCodecError, .checksumMismatch)
+        }
+        XCTAssertThrowsError(try SaveCodec.decode("BAD:123.456")) { err in
+            XCTAssertEqual(err as? SaveCodecError, .invalidFormat)
+        }
+    }
 }

@@ -6,6 +6,9 @@ import Foundation
 import CoreGraphics
 #endif
 #endif
+#if canImport(ServiceManagement) && os(macOS)
+import ServiceManagement
+#endif
 
 
 /// App 的"总管"：启动时把存档、计时器、猫、玩具、菜单栏都装配好，并监听系统事件。
@@ -21,6 +24,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var room: Playroom!
     var infoPanel: InfoPanelController!
     var shop: ShopPanelController!              // 小鱼干商店（见 AppShop.swift）
+    #if canImport(AppKit) && !WINSHIM
+    var settingsPanel: SettingsPanelController?
+    #endif
+    let audioCues = AudioCues()
     var catnipUntil = Date.distantPast          // 猫薄荷的劲儿什么时候过去（过去之前不能再撒）
     var tutorial: TutorialController!
     var statusBar: StatusBarController!
@@ -112,6 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusBar.onToggleCalm = { [unowned self] in self.toggleManualCalm() }
         statusBar.onToggleFullscreen = { [unowned self] in self.toggleHideInFullscreen() }
         statusBar.onTutorial = { [unowned self] in self.startTutorial() }
+        statusBar.onSettings = { [unowned self] in self.openSettings() }
         statusBar.onRefillTreats = { [unowned self] in self.refillTreats() }
         statusBar.onShop = { [unowned self] in self.openShop(near: nil) }
         statusBar.onRedeemPromo = { [unowned self] in self.redeemPromoCode() }
@@ -165,6 +173,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if options.debugBreed { after(2.5) { [unowned self] in self.debugBreed() } }
         observeSystemEvents()
         startTimers()
+        audioCues.enabled = save.soundEnabled ?? false
+        audioCues.volume = save.soundVolume ?? 0.35
         checkFullscreen()
         persist()
     }
@@ -398,6 +408,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let shouldCalm = state.mode == .calm
         if loop.pausedForWorkflow != shouldPause { loop.pausedForWorkflow = shouldPause }
         if loop.calmMode != shouldCalm { loop.calmMode = shouldCalm }
+        audioCues.isSilenced = loop.calmMode || loop.pausedForWorkflow || loop.pausedForFullscreen || save.userHidden
     }
 
     func toggleManualCalm() {
@@ -405,6 +416,95 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         evaluateWorkflow(hasFullscreen: !Desk.fullscreenFrames.isEmpty)
         statusBar.refresh()
         persist()
+    }
+
+    func openSettings() {
+        #if canImport(AppKit) && !WINSHIM
+        if settingsPanel == nil {
+            let panel = SettingsPanelController()
+            panel.stateProvider = { [unowned self] in
+                SettingsState(
+                    language: L10n.override,
+                    sizePercent: CatCanvas.sizePercent,
+                    launchAtLogin: self.save.launchAtLogin ?? false,
+                    immortalMode: self.save.immortalMode ?? false,
+                    hideInFullscreen: self.save.hideInFullscreen ?? false,
+                    workflow: self.save.workflowConfig ?? WorkflowConfig(),
+                    frontmostBundleID: self.workflowFrontmostBundleID,
+                    soundEnabled: self.save.soundEnabled ?? false,
+                    soundVolume: self.save.soundVolume ?? 0.35
+                )
+            }
+            panel.onChangeLanguage = { [unowned self] lang in self.setLanguage(lang) }
+            panel.onScaleStep = { [unowned self] step in self.changeScale(by: step) }
+            panel.onToggleLaunchAtLogin = { [unowned self] enabled in
+                self.save.launchAtLogin = enabled
+                #if canImport(ServiceManagement) && os(macOS)
+                if #available(macOS 13.0, *) {
+                    if enabled {
+                        try? SMAppService.mainApp.register()
+                    } else {
+                        try? SMAppService.mainApp.unregister()
+                    }
+                }
+                #endif
+                self.persist()
+            }
+            panel.onToggleImmortal = { [unowned self] enabled in
+                self.save.immortalMode = enabled
+                self.persist()
+            }
+            panel.onToggleFullscreen = { [unowned self] enabled in
+                self.save.hideInFullscreen = enabled
+                self.checkFullscreen()
+                self.statusBar.refresh()
+                self.persist()
+            }
+            panel.onUpdateWorkflow = { [unowned self] wf in
+                self.save.workflowConfig = wf
+                self.evaluateWorkflow(hasFullscreen: !Desk.fullscreenFrames.isEmpty)
+                self.statusBar.refresh()
+                self.persist()
+            }
+            panel.onToggleSound = { [unowned self] enabled in
+                self.save.soundEnabled = enabled
+                self.audioCues.enabled = enabled
+                self.persist()
+            }
+            panel.onChangeVolume = { [unowned self] vol in
+                self.save.soundVolume = vol
+                self.audioCues.volume = vol
+                self.persist()
+            }
+            panel.onTestSound = { [unowned self] in
+                self.audioCues.play(.chime, force: true)
+            }
+            panel.onExportJSON = { [unowned self] in
+                self.persist()
+                return try? SaveCodec.exportJSON(self.save)
+            }
+            panel.onImportJSON = { [unowned self] data in
+                guard let imported = try? SaveCodec.importJSON(data) else { return false }
+                self.save = imported
+                self.store.save(imported)
+                self.store.flush()
+                return true
+            }
+            panel.onCopySaveCode = { [unowned self] in
+                self.persist()
+                return try? SaveCodec.encode(self.save)
+            }
+            panel.onImportSaveCode = { [unowned self] code in
+                guard let imported = try? SaveCodec.decode(code) else { return false }
+                self.save = imported
+                self.store.save(imported)
+                self.store.flush()
+                return true
+            }
+            settingsPanel = panel
+        }
+        settingsPanel?.showPanel()
+        #endif
     }
 
     func persist() {

@@ -170,10 +170,12 @@ extension AppDelegate {
         case .petted:
             addFish(1)
             awardDailyCareBonusIfNeeded()
+            audioCues.play(.purr)
             writeDiary(L10n.tr("\(n) enjoyed being petted", "\(n)被你摸得很舒服", "\(n)被你摸得很舒服"), key: "pet-\(cat.id)", every: 2 * hour)
         case .played(let kind):
             addFish(2)
             awardDailyCareBonusIfNeeded()
+            audioCues.play(.bell)
             writeDiary(L10n.tr("\(n) played with the \(kind.displayName)", "\(n)玩了\(kind.displayName)", "\(n)玩了\(kind.displayName)"),
                        key: "play-\(cat.id)-\(kind.rawValue)", every: hour / 2)
             guard let r = record(of: cat), r.favToy == kind.rawValue, !favKnown(r) else { break }
@@ -192,6 +194,7 @@ extension AppDelegate {
                        key: "handfed-\(cat.id)", every: hour)
         case .bondUp(let level):
             addFish(5)
+            audioCues.play(.chime)
             writeDiary(L10n.tr("\(n)'s bond with you reached level \(level)", "\(n)和你的亲密度升到了 \(level) 级", "\(n)和你的親密度升到了 \(level) 級"))
         case .gift(let kind):
             writeDiary(L10n.tr("\(n) brought you the \(kind.displayName)", "\(n)把\(kind.displayName)叼来送给你", "\(n)把\(kind.displayName)叼來送給你"),
