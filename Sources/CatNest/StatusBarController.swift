@@ -22,6 +22,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let redeemItem = NSMenuItem()
     private let tutorialItem = NSMenuItem()
     private let toggleItem = NSMenuItem()
+    private let calmItem = NSMenuItem()
     private let fullscreenItem = NSMenuItem()
     private let languageItem = NSMenuItem()
     private let languageMenu = NSMenu()
@@ -36,6 +37,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     var onWalkDog: (@MainActor () -> Void)?         // 带最想出门的那只狗去散步
     var onTutorial: (@MainActor () -> Void)?        // 再看一遍新手教程
     var onToggleHidden: (@MainActor () -> Void)?
+    var onToggleCalm: (@MainActor () -> Void)?
     var onToggleFullscreen: (@MainActor () -> Void)?
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
 
@@ -91,6 +93,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         toggleItem.action = #selector(toggleClicked)
         toggleItem.target = self
         menu.addItem(toggleItem)
+
+        calmItem.action = #selector(calmClicked)
+        calmItem.image = NSImage(systemSymbolName: "moon.zzz", accessibilityDescription: nil)
+        calmItem.target = self
+        menu.addItem(calmItem)
 
         fullscreenItem.action = #selector(fullscreenClicked)
         fullscreenItem.target = self
@@ -159,6 +166,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                                    accessibilityDescription: nil)
         fullscreenItem.title = L10n.tr("Hide in Fullscreen", "全屏时隐藏", "全螢幕時隱藏")
         fullscreenItem.state = info.hideInFullscreen ? .on : .off
+        calmItem.title = info.workflowLabel.map {
+            L10n.tr("Calm Mode (\($0))", "安静模式（\($0)）", "安靜模式（\($0)）")
+        } ?? L10n.tr("Calm Mode", "安静模式", "安靜模式")
+        calmItem.state = info.calmMode ? .on : .off
         languageItem.title = L10n.tr("Language", "语言", "語言")
         redeemItem.title = L10n.tr("Redeem Code…", "兑换码…", "兌換碼…")
         tutorialItem.title = L10n.tr("Show Tutorial", "新手教程", "新手教學")
@@ -187,6 +198,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func walkClicked() { onWalkDog?() }
     @objc private func tutorialClicked() { onTutorial?() }
     @objc private func toggleClicked() { onToggleHidden?() }
+    @objc private func calmClicked() { onToggleCalm?() }
     @objc private func fullscreenClicked() { onToggleFullscreen?() }
     @objc private func languageSelected(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let lang = AppLanguage(rawValue: raw) else { return }

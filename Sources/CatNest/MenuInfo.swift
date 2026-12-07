@@ -36,6 +36,8 @@ struct MenuInfo {
     var treatsCost = 0              // 补满要多少小鱼干
     var catCount = 1
     var hideInFullscreen = false        // 全屏时把猫藏起来
+    var calmMode = false
+    var workflowLabel: String? = nil
     var walkDogTitle: String?       // "带豆豆去散步"（没养狗、或者正在散步 = nil）
 }
 

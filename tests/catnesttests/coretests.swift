@@ -107,4 +107,49 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(L10n.resolveSystemLanguage(preferredLanguages: ["zh-HK"]), .zhHant)
         XCTAssertEqual(L10n.resolveSystemLanguage(preferredLanguages: ["fr-FR"]), .en)
     }
+
+    func testWorkflowMonitorEvaluation() {
+        var cfg = WorkflowConfig()
+        cfg.quietAction = .calm
+        cfg.quietHoursEnabled = true
+        cfg.quietStartHour = 23
+        cfg.quietEndHour = 7
+
+        XCTAssertTrue(WorkflowMonitor.isQuietHour(23, start: 23, end: 7))
+        XCTAssertTrue(WorkflowMonitor.isQuietHour(2, start: 23, end: 7))
+        XCTAssertFalse(WorkflowMonitor.isQuietHour(14, start: 23, end: 7))
+
+        let meeting = WorkflowMonitor.evaluate(
+            frontmostBundleID: "com.apple.Safari",
+            runningBundleIDs: ["us.zoom.xos"],
+            hasFullscreen: false,
+            hour: 14,
+            config: cfg,
+            manualCalm: false
+        )
+        XCTAssertEqual(meeting.context, .meeting)
+        XCTAssertEqual(meeting.mode, .calm)
+
+        cfg.appRules["com.apple.Safari"] = .hidden
+        let ruleOverride = WorkflowMonitor.evaluate(
+            frontmostBundleID: "com.apple.Safari",
+            runningBundleIDs: ["us.zoom.xos"],
+            hasFullscreen: false,
+            hour: 14,
+            config: cfg,
+            manualCalm: false
+        )
+        XCTAssertEqual(ruleOverride.context, .focus)
+        XCTAssertEqual(ruleOverride.mode, .hidden)
+
+        let manual = WorkflowMonitor.evaluate(
+            frontmostBundleID: "com.apple.Safari",
+            runningBundleIDs: [],
+            hasFullscreen: false,
+            hour: 14,
+            config: cfg,
+            manualCalm: true
+        )
+        XCTAssertEqual(manual.mode, .calm)
+    }
 }

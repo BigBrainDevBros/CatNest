@@ -20,7 +20,9 @@ final class GameLoop: NSObject {
     var hiddenByUser = false { didSet { refresh() } }
     var pausedForDisplaySleep = false { didSet { refresh() } }
     var pausedForFullscreen = false { didSet { refresh() } }
-    var isRunning: Bool { started && !hiddenByUser && !pausedForDisplaySleep && !pausedForFullscreen }
+    var pausedForWorkflow = false { didSet { refresh() } }
+    var calmMode = false { didSet { refreshTimer() } }
+    var isRunning: Bool { started && !hiddenByUser && !pausedForDisplaySleep && !pausedForFullscreen && !pausedForWorkflow }
     private var started = false
 
     /// 陪伴时钟现在的读数（秒），用来判断猫爸猫妈"休息够了没有"
@@ -89,7 +91,7 @@ final class GameLoop: NSObject {
         guard started else { return }
         let now = CACurrentMediaTime()
         lastTick = now
-        room.hidden = hiddenByUser || pausedForFullscreen
+        room.hidden = hiddenByUser || pausedForFullscreen || pausedForWorkflow
         room.render(now: now)
         cats.forEach { $0.render(now: now) }
         refreshTimer(now)
@@ -101,6 +103,9 @@ final class GameLoop: NSObject {
         if isRunning {
             fps = max(2, room.wantsFPS)             // 至少 2 帧：状态值要一直走，睡觉时更省电
             for cat in cats { fps = max(fps, cat.desiredFPS(now)) }
+            if calmMode && !cats.contains(where: { $0.activity == .dragged || $0.activity == .airborne }) {
+                fps = min(fps, 4)
+            }
         }
         updateNapPrevention(active: fps >= 20)
         guard fps != timerFPS else { return }

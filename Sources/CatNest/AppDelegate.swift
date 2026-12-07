@@ -42,6 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var lastHour = -1
     var launchedAt = Date()
     var shopIconCache: [String: CGImage] = [:]
+    var workflowContext: WorkflowContext = .normal
+    var workflowFrontmostBundleID: String?
     private var slowTickCount = 0
     private var fullscreenRecheck: Timer?
 
@@ -107,6 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.room.refill(self.room.fountain)
         }
         statusBar.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
+        statusBar.onToggleCalm = { [unowned self] in self.toggleManualCalm() }
         statusBar.onToggleFullscreen = { [unowned self] in self.toggleHideInFullscreen() }
         statusBar.onTutorial = { [unowned self] in self.startTutorial() }
         statusBar.onRefillTreats = { [unowned self] in self.refillTreats() }
@@ -379,6 +382,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if loop.pausedForFullscreen != shouldHide {
             loop.pausedForFullscreen = shouldHide
         }
+        evaluateWorkflow(hasFullscreen: !frames.isEmpty)
+    }
+
+    func evaluateWorkflow(hasFullscreen: Bool) {
+        let config = save.workflowConfig ?? WorkflowConfig()
+        let state = WorkflowMonitor.currentState(
+            hasFullscreen: hasFullscreen,
+            config: config,
+            manualCalm: save.calmModeManual == true
+        )
+        workflowContext = state.context
+        workflowFrontmostBundleID = state.frontmostBundleID
+        let shouldPause = state.mode == .hidden
+        let shouldCalm = state.mode == .calm
+        if loop.pausedForWorkflow != shouldPause { loop.pausedForWorkflow = shouldPause }
+        if loop.calmMode != shouldCalm { loop.calmMode = shouldCalm }
+    }
+
+    func toggleManualCalm() {
+        save.calmModeManual = !(save.calmModeManual ?? false)
+        evaluateWorkflow(hasFullscreen: !Desk.fullscreenFrames.isEmpty)
+        statusBar.refresh()
+        persist()
     }
 
     func persist() {
@@ -539,6 +565,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         treatsCost: (room?.treats.missing ?? 0) * TreatShelf.price,
                         catCount: cats.count,
                         hideInFullscreen: save.hideInFullscreen ?? false,
+                        calmMode: loop.calmMode,
+                        workflowLabel: workflowContext == .normal ? nil : workflowContext.displayName,
                         walkDogTitle: walk == nil ? dogMostWantingWalk.map {
                             L10n.tr("Walk \($0.name)", "带\($0.name)去散步", "帶\($0.name)去散步")
                         } : nil)

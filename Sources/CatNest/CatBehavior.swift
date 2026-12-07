@@ -120,15 +120,16 @@ extension CatController {
     func chooseNextActivity(_ now: CFTimeInterval) {
         var options: [(Double, Choice)]
         let diurnal = diurnalFactors()
+        let isCalm = loop?.calmMode == true
         switch surface {
         case .ground:
             // 困了更想睡，精神好就不太睡
-            let sleepWeight = stage.sleepiness * (needs.isSleepy ? 4 : (needs.energy > 0.7 ? 0.4 : 1)) * (traits.contains(.sleepy) ? 2 : 1) * diurnal.sleepBias
-            options = [( (traits.contains(.lively) ? 42 : 30) * diurnal.activeBias, .walk), (18, .sit), (12, .lick), (8, .loaf), (sleepWeight, .sleep)]
-            if now >= nextJumpAllowed || debugFast, let plan = planJumpToFrontWindow() {
+            let sleepWeight = stage.sleepiness * (needs.isSleepy ? 4 : (needs.energy > 0.7 ? 0.4 : 1)) * (traits.contains(.sleepy) ? 2 : 1) * diurnal.sleepBias * (isCalm ? 2.5 : 1)
+            options = [( (traits.contains(.lively) ? 42 : 30) * diurnal.activeBias * (isCalm ? 0.25 : 1), .walk), (18, .sit), (12, .lick), (isCalm ? 32 : 8, .loaf), (sleepWeight, .sleep)]
+            if !isCalm, now >= nextJumpAllowed || debugFast, let plan = planJumpToFrontWindow() {
                 options.append((debugFast ? 200 : (traits.contains(.timid) ? 7 : 18), .jumpUp(plan)))
             }
-            if let room {
+            if !isCalm, let room {
                 // 心情越好越爱玩；困的时候不太想玩
                 let playWeight = (0.5 + needs.mood) * (needs.isSleepy ? 0.2 : 1) * (traits.contains(.playful) ? 1.8 : 1) * diurnal.activeBias
                 for toy in room.floorToys where toy.availableForCat && (toy.claimedBy == nil || toy.claimedBy === self) {
@@ -141,18 +142,18 @@ extension CatController {
                     options.append((4, .gift(toy)))
                 }
             }
-            if let friend = nearestFriend() { options.append((debugFast ? 80 : (traits.contains(.clingy) ? 18 : 9), .visitCat(friend))) }
+            if !isCalm, let friend = nearestFriend() { options.append((debugFast ? 80 : (traits.contains(.clingy) ? 18 : 9), .visitCat(friend))) }
             // 饿了 / 渴了：碗里有就自己去，越饿越优先；碗空了就坐着看你
             if let room {
                 if wants(room.bowl) { options.append((needs.isHungry ? 70 : (traits.contains(.glutton) ? 24 : 8), .use(room.bowl))) }
                 if wants(room.fountain) { options.append((needs.isThirsty ? 70 : 8, .use(room.fountain))) }
-                if needs.isHungry && room.bowl.isEmpty { options.append((25, .beg)) }
-                if needs.isThirsty && room.fountain.isEmpty { options.append((25, .begWater)) }
+                if !isCalm && needs.isHungry && room.bowl.isEmpty { options.append((25, .beg)) }
+                if !isCalm && needs.isThirsty && room.fountain.isEmpty { options.append((25, .begWater)) }
             }
             if needs.isGloomy { options.append((20, .sulk)) }
             let lively = traits.contains(.lively), clingy = traits.contains(.clingy)
-            if needs.isHyper || (lively && needs.energy > 0.55) { options.append(((lively ? 16 : 8) * diurnal.activeBias, .zoomies)) }
-            if needs.level >= 2 || clingy, cursorTargetX() != nil { options.append((clingy ? 18 : 8, .visitCursor)) }
+            if !isCalm && (needs.isHyper || (lively && needs.energy > 0.55)) { options.append(((lively ? 16 : 8) * diurnal.activeBias, .zoomies)) }
+            if !isCalm && (needs.level >= 2 || clingy), cursorTargetX() != nil { options.append((clingy ? 18 : 8, .visitCursor)) }
             for (w, act) in idleActs(onGround: true) { options.append((w, .act(act))) }
             for (w, c) in treeOptionsOnGround() { options.append((w, .tree(c))) }
         case .tree(let id, _):

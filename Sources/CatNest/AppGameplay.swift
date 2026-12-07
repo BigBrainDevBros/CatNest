@@ -228,7 +228,7 @@ extension AppDelegate {
             save.fishClock = lastFish + 600
             addFish(1)
         }
-        guard !save.userHidden else { return }
+        guard !save.userHidden, !loop.calmMode, !loop.pausedForWorkflow else { return }
 
         // 2. 你在飞快地打字：连续 6 秒都在敲，就有一只闲着的猫在旁边"踩键盘"
         //    （只读"按键总次数"，不知道你按了什么键，也不需要任何权限）

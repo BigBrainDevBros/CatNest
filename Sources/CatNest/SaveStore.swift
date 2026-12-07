@@ -62,11 +62,18 @@ struct SaveData: Codable {
     var hideInFullscreen: Bool? = nil
     var dailyBonusDay: String? = nil
     var dogs: [DogRecord]? = nil    // 小狗（老存档没有 = 没养狗）
+    var workflowConfig: WorkflowConfig? = nil
+    var calmModeManual: Bool? = nil
+    var immortalMode: Bool? = nil
+    var soundEnabled: Bool? = nil
+    var soundVolume: Double? = nil
+    var launchAtLogin: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language, tutorialDone
         case fish, fishClock, unlockedToys, diary, departed, departCheckAt
         case feederLevel, feederStock, tankLevel, treePieces, treeOffset, redeemedPromos, hideInFullscreen, dailyBonusDay, dogs
+        case workflowConfig, calmModeManual, immortalMode, soundEnabled, soundVolume, launchAtLogin
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -145,6 +152,12 @@ extension SaveData {
         hideInFullscreen = try c.decodeIfPresent(Bool.self, forKey: .hideInFullscreen)
         dailyBonusDay = try c.decodeIfPresent(String.self, forKey: .dailyBonusDay)
         dogs = try c.decodeIfPresent([DogRecord].self, forKey: .dogs)
+        workflowConfig = try c.decodeIfPresent(WorkflowConfig.self, forKey: .workflowConfig)
+        calmModeManual = try c.decodeIfPresent(Bool.self, forKey: .calmModeManual)
+        immortalMode = try c.decodeIfPresent(Bool.self, forKey: .immortalMode)
+        soundEnabled = try c.decodeIfPresent(Bool.self, forKey: .soundEnabled)
+        soundVolume = try c.decodeIfPresent(Double.self, forKey: .soundVolume)
+        launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin)
     }
 }
 
