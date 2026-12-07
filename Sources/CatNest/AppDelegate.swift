@@ -205,6 +205,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         cat.traits = Set(r.traits ?? [])
+        cat.quirk = r.quirk
+        cat.affinities = r.affinities ?? [:]
         cat.favToy = r.favToy.flatMap(ToyKind.init(rawValue:))
         cat.onEvent = { [unowned self, unowned cat] event in self.handle(event, from: cat) }
         cat.onRightClick = { [unowned self, unowned cat] in self.showPanel(for: cat, near: cat.spriteFrame) }
@@ -258,6 +260,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         r.parents = [mother.name, father.name]
         r.traits = Trait.inherit(record(of: mother)?.traits ?? [], record(of: father)?.traits ?? [])
         fillPersonality(&r)
+        r.affinities = [mother.id.uuidString: 0.75, father.id.uuidString: 0.75]
+        for parent in [mother, father] {
+            parent.affinities[r.id.uuidString] = 0.75
+            updateRecord(of: parent) {
+                $0.affinities = parent.affinities
+            }
+        }
         for parent in [mother, father] {
             parent.kidCount += 1
             updateRecord(of: parent) { $0.kids = ($0.kids ?? 0) + 1 }
@@ -512,6 +521,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             updateRecord(of: cat) {
                 $0.needs = cat.needs
                 $0.breedReadyAt = cat.breedReadyAt
+                $0.affinities = cat.affinities
             }
         }
         save.companionSeconds = clock.total

@@ -35,6 +35,7 @@ extension AppDelegate {
     /// 没有性格 / 最爱玩具的话随机定下来
     func fillPersonality(_ r: inout CatRecord) {
         if (r.traits ?? []).count < 2 { r.traits = Trait.randomPair() }
+        if r.quirk == nil { r.quirk = Quirk.allCases.randomElement() }
         if r.favToy == nil { r.favToy = ToyKind.allCases.randomElement()?.rawValue }
     }
 
@@ -43,8 +44,9 @@ extension AppDelegate {
 
     func traitLine(for r: CatRecord) -> String {
         let traits = (r.traits ?? []).map(\.displayName).joined(separator: L10n.isEnglish ? ", " : "、")
+        let quirkPart = r.quirk.map { " (\($0.displayName))" } ?? ""
         let fav = favKnown(r) ? (r.favToy.flatMap(ToyKind.init(rawValue:))?.displayName ?? "?") : "？？？"
-        return L10n.tr("\(traits) · Loves: \(fav)", "性格：\(traits) · 最爱：\(fav)", "性格：\(traits) · 最愛：\(fav)")
+        return L10n.tr("\(traits)\(quirkPart) · Loves: \(fav)", "性格：\(traits)\(quirkPart) · 最爱：\(fav)", "性格：\(traits)\(quirkPart) · 最愛：\(fav)")
     }
 
     // MARK: - 小鱼干和解锁
@@ -171,11 +173,17 @@ extension AppDelegate {
             addFish(1)
             awardDailyCareBonusIfNeeded()
             audioCues.play(.purr)
+            var habits = save.ownerHabits ?? OwnerHabits()
+            habits.recordHour(Calendar.current.component(.hour, from: Date()))
+            habits.tapCount += 1
+            save.ownerHabits = habits
+            cat.recentlyPraisedUntil = CACurrentMediaTime() + 8
             writeDiary(L10n.tr("\(n) enjoyed being petted", "\(n)被你摸得很舒服", "\(n)被你摸得很舒服"), key: "pet-\(cat.id)", every: 2 * hour)
         case .played(let kind):
             addFish(2)
             awardDailyCareBonusIfNeeded()
             audioCues.play(.bell)
+            cat.lastPlayedToy = kind
             writeDiary(L10n.tr("\(n) played with the \(kind.displayName)", "\(n)玩了\(kind.displayName)", "\(n)玩了\(kind.displayName)"),
                        key: "play-\(cat.id)-\(kind.rawValue)", every: hour / 2)
             guard let r = record(of: cat), r.favToy == kind.rawValue, !favKnown(r) else { break }

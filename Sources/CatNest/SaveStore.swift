@@ -24,6 +24,8 @@ struct CatRecord: Codable {
     var favPlays: Int?              // 玩过几次最爱的玩具；满 3 次你就"发现"了
     var kids: Int?                  // 生过几个孩子
     var renamed: Bool?              // 改过名了（每只猫成年前只能改一次）。用可选值，老存档没有这一项也能读
+    var quirk: Quirk? = nil
+    var affinities: [String: Double]? = nil
 }
 
 /// 存档内容。`Codable` 让它可以自动和 JSON 互相转换。
@@ -68,12 +70,13 @@ struct SaveData: Codable {
     var soundEnabled: Bool? = nil
     var soundVolume: Double? = nil
     var launchAtLogin: Bool? = nil
+    var ownerHabits: OwnerHabits? = nil
 
     enum CodingKeys: String, CodingKey {
         case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language, tutorialDone
         case fish, fishClock, unlockedToys, diary, departed, departCheckAt
         case feederLevel, feederStock, tankLevel, treePieces, treeOffset, redeemedPromos, hideInFullscreen, dailyBonusDay, dogs
-        case workflowConfig, calmModeManual, immortalMode, soundEnabled, soundVolume, launchAtLogin
+        case workflowConfig, calmModeManual, immortalMode, soundEnabled, soundVolume, launchAtLogin, ownerHabits
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -158,6 +161,7 @@ extension SaveData {
         soundEnabled = try c.decodeIfPresent(Bool.self, forKey: .soundEnabled)
         soundVolume = try c.decodeIfPresent(Double.self, forKey: .soundVolume)
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin)
+        ownerHabits = try c.decodeIfPresent(OwnerHabits.self, forKey: .ownerHabits)
     }
 }
 

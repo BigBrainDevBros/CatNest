@@ -84,6 +84,12 @@ final class CatController: NSObject, PixelMouseHandler {
     var nextActFxAt: CFTimeInterval = 0 // 下一次冒爱心 / 音符的时间
     var onEvent: (@MainActor (CatEvent) -> Void)?   // 发生了值得记一笔的事（记日记、发小鱼干）
     var traits: Set<Trait> = []         // 性格（见 Journal.swift）
+    var quirk: Quirk?
+    var emotion: Emotion = .content
+    var affinities: [String: Double] = [:]
+    var lastPlayedToy: ToyKind?
+    var recentlyStartledUntil: CFTimeInterval = 0
+    var recentlyPraisedUntil: CFTimeInterval = 0
     var favToy: ToyKind?                // 最爱的玩具
     var wasDragged = false              // 刚被你拎过（胆小的猫落地后会躲起来）
     var onAte: (@MainActor () -> Void)? // 吃了一顿（AppDelegate 用来记"喂过几次"）

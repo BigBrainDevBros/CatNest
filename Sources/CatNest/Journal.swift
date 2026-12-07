@@ -8,6 +8,10 @@ enum Trait: String, Codable, CaseIterable {
     case clingy     // 粘人：爱到鼠标旁边陪你，爱找别的猫蹭
     case timid      // 胆小：被拎起来放下后会躲起来，不太敢跳窗口
     case lively     // 好动：爱疯跑、转圈、蹦
+    case curious    // 好奇：喜欢探索新窗口和观察你的操作
+    case independent // 独立：喜欢高处独处，偶尔主动粘人
+    case zen        // 佛系：心态平和，喜欢伸懒腰和晒太阳
+    case collector  // 收集癖：喜欢把最爱的玩具叼到身边
 
     var displayName: String {
         switch self {
@@ -17,6 +21,10 @@ enum Trait: String, Codable, CaseIterable {
         case .clingy: return L10n.tr("Clingy", "粘人", "黏人")
         case .timid: return L10n.tr("Timid", "胆小", "膽小")
         case .lively: return L10n.tr("Lively", "好动", "好動")
+        case .curious: return L10n.tr("Curious", "好奇", "好奇")
+        case .independent: return L10n.tr("Independent", "独立", "獨立")
+        case .zen: return L10n.tr("Zen", "佛系", "佛系")
+        case .collector: return L10n.tr("Collector", "收集癖", "收集癖")
         }
     }
 

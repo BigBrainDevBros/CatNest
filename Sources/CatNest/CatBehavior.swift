@@ -121,28 +121,41 @@ extension CatController {
         var options: [(Double, Choice)]
         let diurnal = diurnalFactors()
         let isCalm = loop?.calmMode == true
+        let hour = Calendar.current.component(.hour, from: Date())
+        let eval = EmotionEngine.evaluate(
+            needs: needs,
+            traits: traits,
+            quirk: quirk,
+            hour: hour,
+            recentlyStartled: now < recentlyStartledUntil,
+            recentlyPraised: now < recentlyPraisedUntil
+        )
+        emotion = eval.emotion
+        let bias = eval.bias
         switch surface {
         case .ground:
             // 困了更想睡，精神好就不太睡
-            let sleepWeight = stage.sleepiness * (needs.isSleepy ? 4 : (needs.energy > 0.7 ? 0.4 : 1)) * (traits.contains(.sleepy) ? 2 : 1) * diurnal.sleepBias * (isCalm ? 2.5 : 1)
+            let sleepWeight = stage.sleepiness * (needs.isSleepy ? 4 : (needs.energy > 0.7 ? 0.4 : 1)) * (traits.contains(.sleepy) ? 2 : 1) * diurnal.sleepBias * bias.sleep * (isCalm ? 2.5 : 1)
             options = [( (traits.contains(.lively) ? 42 : 30) * diurnal.activeBias * (isCalm ? 0.25 : 1), .walk), (18, .sit), (12, .lick), (isCalm ? 32 : 8, .loaf), (sleepWeight, .sleep)]
             if !isCalm, now >= nextJumpAllowed || debugFast, let plan = planJumpToFrontWindow() {
-                options.append((debugFast ? 200 : (traits.contains(.timid) ? 7 : 18), .jumpUp(plan)))
+                options.append(((debugFast ? 200 : (traits.contains(.timid) ? 7 : 18)) * bias.window, .jumpUp(plan)))
             }
             if !isCalm, let room {
                 // 心情越好越爱玩；困的时候不太想玩
-                let playWeight = (0.5 + needs.mood) * (needs.isSleepy ? 0.2 : 1) * (traits.contains(.playful) ? 1.8 : 1) * diurnal.activeBias
+                let playWeight = (0.5 + needs.mood) * (needs.isSleepy ? 0.2 : 1) * (traits.contains(.playful) ? 1.8 : 1) * diurnal.activeBias * bias.play
                 for toy in room.floorToys where toy.availableForCat && (toy.claimedBy == nil || toy.claimedBy === self) {
-                    options.append((toy.kind.interest * 1.2 * playWeight * (toy.kind == favToy ? 2.5 : 1), .play(toy)))   // 最爱的玩具更常玩
+                    let memBoost: Double = (toy.kind == lastPlayedToy ? 1.35 : 1.0)
+                    let boxBoost: Double = (quirk == .boxObsessed && toy.kind == .box ? 2.2 : 1.0)
+                    options.append((toy.kind.interest * 1.2 * playWeight * (toy.kind == favToy ? 2.5 : 1) * memBoost * boxBoost, .play(toy)))   // 最爱的玩具更常玩
                 }
                 if room.cabinetPlatform != nil && !room.isCabinetOpen {
-                    options.append((7, .climbCabinet))
+                    options.append((7 * bias.window, .climbCabinet))
                 }
                 if needs.level >= 4, cursorTargetX() != nil, let toy = room.floorToys.filter(Self.canCarry).randomElement() {
-                    options.append((4, .gift(toy)))
+                    options.append((4 * bias.social, .gift(toy)))
                 }
             }
-            if !isCalm, let friend = nearestFriend() { options.append((debugFast ? 80 : (traits.contains(.clingy) ? 18 : 9), .visitCat(friend))) }
+            if !isCalm, let friend = nearestFriend() { options.append(((debugFast ? 80 : (traits.contains(.clingy) ? 18 : 9)) * bias.social, .visitCat(friend))) }
             // 饿了 / 渴了：碗里有就自己去，越饿越优先；碗空了就坐着看你
             if let room {
                 if wants(room.bowl) { options.append((needs.isHungry ? 70 : (traits.contains(.glutton) ? 24 : 8), .use(room.bowl))) }
@@ -152,8 +165,8 @@ extension CatController {
             }
             if needs.isGloomy { options.append((20, .sulk)) }
             let lively = traits.contains(.lively), clingy = traits.contains(.clingy)
-            if !isCalm && (needs.isHyper || (lively && needs.energy > 0.55)) { options.append(((lively ? 16 : 8) * diurnal.activeBias, .zoomies)) }
-            if !isCalm && (needs.level >= 2 || clingy), cursorTargetX() != nil { options.append((clingy ? 18 : 8, .visitCursor)) }
+            if !isCalm && (needs.isHyper || (lively && needs.energy > 0.55)) { options.append(((lively ? 16 : 8) * diurnal.activeBias * bias.play, .zoomies)) }
+            if !isCalm && (needs.level >= 2 || clingy), cursorTargetX() != nil { options.append(((clingy ? 18 : 8) * bias.curiosity, .visitCursor)) }
             for (w, act) in idleActs(onGround: true) { options.append((w, .act(act))) }
             for (w, c) in treeOptionsOnGround() { options.append((w, .tree(c))) }
         case .tree(let id, _):

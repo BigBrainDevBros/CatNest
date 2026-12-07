@@ -166,18 +166,36 @@ extension CatController {
         }
     }
 
+    func affinity(with other: CatController) -> Double {
+        affinities[other.id.uuidString] ?? 0.0
+    }
+
+    func adjustAffinity(with other: CatController, by delta: Double) {
+        let key = other.id.uuidString
+        let next = clamp((affinities[key] ?? 0.0) + delta, -1.0, 1.0)
+        affinities[key] = next
+        let selfKey = id.uuidString
+        other.affinities[selfKey] = clamp((other.affinities[selfKey] ?? 0.0) + delta, -1.0, 1.0)
+    }
+
+    func affinityTier(with other: CatController, isFamily: Bool = false) -> AffinityTier {
+        AffinityTier.from(score: affinity(with: other), isFamily: isFamily)
+    }
+
     /// 走到朋友旁边了：面对面蹭蹭；精力旺的话顺便追着跑一圈
     func nuzzle(_ friend: CatController, _ now: CFTimeInterval) {
         guard abs(friend.pos.x - pos.x) < 130, case .ground = friend.surface else {
             setActivity(.sitting, now, duration: 3)
             return
         }
+        let tier = affinityTier(with: friend)
         if friend.activity == .sleeping {
             pendingVisit = false
             pendingFriend = nil
             facingLeft = friend.pos.x < pos.x
-            spawnHearts(2)
-            needs.cheer(0.05)
+            spawnHearts(tier == .bestFriend || tier == .family ? 3 : 2)
+            needs.cheer(0.06)
+            adjustAffinity(with: friend, by: 0.05)
             setActivity(.sleeping, now, duration: .random(in: 12...25))
             return
         }
@@ -189,6 +207,7 @@ extension CatController {
         }
         Log.debug("\(name) 和 \(friend.name) 蹭蹭")
         onEvent?(.nuzzled(friend.name))
+        adjustAffinity(with: friend, by: 0.08)
         for (cat, other) in [(self, friend), (friend, self)] {
             cat.zoomiesLeft = 0
             cat.pendingVisit = false
@@ -200,13 +219,28 @@ extension CatController {
             cat.setActivity(.sitting, now, duration: .random(in: 3...5))
         }
         if courtship(with: friend, now) { return }
+        if (tier == .bestFriend || tier == .family) && needs.isSleepy {
+            setActivity(.sleeping, now, duration: .random(in: 18...35))
+            friend.setActivity(.sleeping, now, duration: .random(in: 18...35))
+            return
+        }
         if (needs.isHyper || traits.contains(.lively) || traits.contains(.playful)) && Bool.random() {
-            friend.startZoomies(now)
-            startZoomies(now)
+            if let toy = room?.floorToys.first(where: { $0.isOnFloor && ($0.kind == .yarn || $0.kind == .bell) }) {
+                toy.vel.dx = (friend.pos.x > pos.x ? 1 : -1) * 180
+                friend.startPlay(with: toy, now)
+            } else {
+                friend.startZoomies(now)
+                startZoomies(now)
+            }
         } else if Double.random(in: 0..<1) < 0.45 {
             // Mutual grooming side-by-side
             setActivity(.licking, now, duration: .random(in: 3...5))
             friend.setActivity(.licking, now, duration: .random(in: 3...5))
+        } else if stage == .kitten && (tier == .family || tier == .bestFriend) {
+            friend.startWalking(now)
+            if case .walking(let tx) = friend.activity {
+                walk(to: tx + (friend.facingLeft ? 28 : -28), now)
+            }
         }
     }
 
