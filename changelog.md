@@ -6,6 +6,14 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **CI And Release Workflows (`.github/workflows/ci.yml`, `.github/workflows/release.yml`)**: Added GitHub Actions workflows for documentation compliance checks, macOS Swift builds, and tagged release asset packaging.
+
+### Changed
+
+- **Workflow Runner And Action Alignment (`.github/workflows/ci.yml`, `.github/workflows/release.yml`)**: Targeted `macos-15` runners, added read-only `contents` permissions to CI, and upgraded `actions/checkout` to `@v7`.
+
 ---
 
 ## [0.6.2] - 2026-12-06
