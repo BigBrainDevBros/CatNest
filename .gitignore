@@ -3,6 +3,8 @@
 # ==============================================================================
 !Package.swift
 !Sources/
+!sources/
+!tests/
 !docs/
 !scripts/
 !install.sh

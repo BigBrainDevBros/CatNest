@@ -1,0 +1,110 @@
+import XCTest
+@testable import CatNestLib
+
+final class CoreTests: XCTestCase {
+    func testPromoStoreRedemption() {
+        let salt = "testsalt"
+        let code = "HELLO2026"
+        let digest = PromoStore.digestHex(salt: salt, normalizedCode: code)
+        let entries = [
+            PromoStore.Entry(id: "p1", salt: salt, digestHex: digest, fishReward: 100, treatReward: 2)
+        ]
+
+        XCTAssertEqual(PromoStore.redeem("   ", alreadyRedeemed: [], entries: entries), .empty)
+        XCTAssertEqual(PromoStore.redeem("wrong", alreadyRedeemed: [], entries: entries), .invalid)
+        XCTAssertEqual(
+            PromoStore.redeem(" hello2026 ", alreadyRedeemed: [], entries: entries),
+            .redeemed(id: "p1", fishReward: 100, treatReward: 2)
+        )
+        XCTAssertEqual(
+            PromoStore.redeem("HELLO2026", alreadyRedeemed: ["p1"], entries: entries),
+            .alreadyRedeemed
+        )
+    }
+
+    func testNeedsTickAndBondLevels() {
+        var needs = Needs()
+        XCTAssertEqual(needs.level, 0)
+        XCTAssertEqual(needs.levelProgress, 0, accuracy: 0.001)
+
+        XCTAssertTrue(needs.addBond(10))
+        XCTAssertEqual(needs.level, 1)
+        XCTAssertFalse(needs.addBond(5))
+        XCTAssertEqual(needs.level, 1)
+        XCTAssertTrue(needs.addBond(15))
+        XCTAssertEqual(needs.level, 2)
+
+        needs.fullness = 0.11
+        needs.hydration = 0.11
+        needs.tick(dt: 10000, pace: .idle)
+        XCTAssertEqual(needs.fullness, 0.1, accuracy: 0.0001)
+        XCTAssertEqual(needs.hydration, 0.1, accuracy: 0.0001)
+
+        needs.mood = 0.9
+        needs.cheer(0.5)
+        XCTAssertEqual(needs.mood, 1.0, accuracy: 0.0001)
+    }
+
+    func testCoatAndTraitInheritance() {
+        let a = Coat(base: .orange, tabby: true, whiteSpotting: 0.2)
+        let b = Coat(base: .black, tabby: false, whiteSpotting: 0.6)
+        for _ in 0..<20 {
+            let child = Coat.inherit(a, b)
+            XCTAssertGreaterThanOrEqual(child.whiteSpotting, 0)
+            XCTAssertLessThanOrEqual(child.whiteSpotting, 1)
+        }
+
+        let inherited = Trait.inherit([.playful, .clingy], [.sleepy, .lively])
+        XCTAssertEqual(inherited.count, 2)
+        XCTAssertEqual(Set(inherited).count, 2)
+    }
+
+    func testSaveDataLegacyDecoding() throws {
+        let legacyJSON = """
+        {
+          "version": 1,
+          "name": "Mochi",
+          "coat": { "base": "orange", "tabby": true, "whiteSpotting": 0.25 },
+          "companionSeconds": 3600,
+          "adoptedAt": "2026-12-01T00:00:00Z",
+          "feedCount": 3,
+          "userHidden": false
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let data = try decoder.decode(SaveData.self, from: Data(legacyJSON.utf8))
+        XCTAssertEqual(data.name, "Mochi")
+        XCTAssertEqual(data.coat.base, .orange)
+        XCTAssertEqual(data.companionSeconds, 3600, accuracy: 0.001)
+        XCTAssertNil(data.cats)
+        XCTAssertNil(data.hideInFullscreen)
+    }
+
+    func testTerrainWalkRangeAndLandingX() {
+        let dock = CGRect(x: 200, y: 0, width: 600, height: 60)
+        let terrain = Terrain(floorY: 0, minX: 0, maxX: 1200, dock: dock)
+        XCTAssertEqual(terrain.groundY, 60)
+        let range = terrain.walkRange(halfWidth: 30)
+        XCTAssertEqual(range.lowerBound, 209, accuracy: 0.01)
+        XCTAssertEqual(range.upperBound, 791, accuracy: 0.01)
+
+        let clampedLeft = terrain.landingX(near: 0, halfWidth: 30)
+        XCTAssertGreaterThanOrEqual(clampedLeft, range.lowerBound)
+        let clampedRight = terrain.landingX(near: 1200, halfWidth: 30)
+        XCTAssertLessThanOrEqual(clampedRight, range.upperBound)
+
+        let narrowDock = CGRect(x: 500, y: 0, width: 10, height: 60)
+        let narrow = Terrain(floorY: 0, minX: 0, maxX: 1200, dock: narrowDock)
+        let narrowRange = narrow.walkRange(halfWidth: 30)
+        XCTAssertEqual(narrowRange.lowerBound, narrowRange.upperBound, accuracy: 0.01)
+    }
+
+    func testLocalizationSystemResolution() {
+        XCTAssertEqual(L10n.resolveSystemLanguage(preferredLanguages: ["en-US"]), .en)
+        XCTAssertEqual(L10n.resolveSystemLanguage(preferredLanguages: ["zh-Hans-CN"]), .zhHans)
+        XCTAssertEqual(L10n.resolveSystemLanguage(preferredLanguages: ["zh-Hant-TW"]), .zhHant)
+        XCTAssertEqual(L10n.resolveSystemLanguage(preferredLanguages: ["zh-HK"]), .zhHant)
+        XCTAssertEqual(L10n.resolveSystemLanguage(preferredLanguages: ["fr-FR"]), .en)
+    }
+}

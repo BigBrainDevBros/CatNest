@@ -1,12 +1,11 @@
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 
-/// 程序入口。`@main` 标记的类型里的 static func main() 就是程序开始运行的地方。
+/// 程序入口。由 `sources/catnestmain/main.swift` 调用。
 /// `@MainActor` 表示这些代码在主线程运行 —— 所有界面代码都必须在主线程。
-@main
 @MainActor
-enum CatNestApp {
-    static func main() {
+public enum CatNestApp {
+    public static func main() {
         let arguments = CommandLine.arguments
 
         func value(after flag: String) -> String? {
