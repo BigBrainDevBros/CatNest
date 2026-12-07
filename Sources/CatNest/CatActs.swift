@@ -29,6 +29,8 @@ enum Act: Equatable {
     case swatDown       // 趴在平台边，往下伸爪子逗下面的猫
     case peek           // 在窗口/柜子边缘探头张望
     case pawBat         // 挥爪逗玩（靠近鼠标或地上玩耍）
+    case slowBlink      // 亲密慢眨眼（表达喜爱）
+    case sunbathe       // 晒太阳打盹
     case nap            // 不是动作本身：表示"接着睡觉"（软垫床上先踩奶再睡）
 
     var displayName: String {
@@ -49,6 +51,8 @@ enum Act: Equatable {
         case .swatDown: return L10n.tr("Swat Down", "往下伸爪子", "往下伸爪子")
         case .peek: return L10n.tr("Window Peek", "探头张望", "探頭張望")
         case .pawBat: return L10n.tr("Paw Bat", "挥爪逗玩", "揮爪逗玩")
+        case .slowBlink: return L10n.tr("Slow Blink", "慢眨眼", "慢眨眼")
+        case .sunbathe: return L10n.tr("Sunbathe", "晒太阳", "曬太陽")
         case .nap: return L10n.tr("Nap", "睡觉", "睡覺")
         }
     }
@@ -72,6 +76,8 @@ enum Act: Equatable {
         case .swatDown: return 2.2
         case .peek: return 3.2
         case .pawBat: return 1.6
+        case .slowBlink: return 2.4
+        case .sunbathe: return 6.0
         case .nap: return 0
         }
     }
@@ -101,6 +107,11 @@ extension CatController {
         var list: [(Double, Act)] = [(5, .stretch), ((needs.isSleepy ? 12 : 5) * (traits.contains(.sleepy) ? 2 : 1), .yawn), (6, .earScratch)]
         if needs.mood > 0.55 { list.append((4, .knead)) }
         if needs.mood > 0.7 { list.append((3, .purr)) }
+        if needs.level >= 3 { list.append((3.5, .slowBlink)) }
+        let hour = Calendar.current.component(.hour, from: Date())
+        if onGround && (9...16).contains(hour) && (quirk == .sunSeeker || traits.contains(.zen) || Bool.random()) {
+            list.append((quirk == .sunSeeker ? 7 : 3, .sunbathe))
+        }
         if onGround {
             if !needs.isSleepy { list += [(4 * lively, .spin), (5 * lively, .wiggle)] }
             if needs.mood > 0.65 && !needs.isSleepy { list.append((3 * lively, .hop)) }
@@ -205,6 +216,10 @@ extension CatController {
             key.pose = .sit; key.frame = Int(t * 1.5) % 2; key.eyesClosed = false
         case .pawBat:
             key.pose = .swat; key.frame = Int(t * 6) % 2; key.eyesClosed = false
+        case .slowBlink:
+            key.pose = .sit; key.frame = 0; key.eyesClosed = (p > 0.2 && p < 0.75)
+        case .sunbathe:
+            key.pose = .roll; key.frame = Int(t * 1.2) % 2; key.eyesClosed = true
         }
     }
 

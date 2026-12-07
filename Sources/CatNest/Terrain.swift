@@ -109,6 +109,27 @@ struct Terrain {
         let inset = min(8, (r.upperBound - r.lowerBound) / 2)
         return clamp(x, r.lowerBound + inset, r.upperBound - inset)
     }
+
+    /// Safe horizontal range for perching on top of a window, excluding macOS titlebar traffic-light buttons (left 84pt).
+    static func safePerchRange(windowFrame: CGRect, visibleFrame: CGRect, halfWidth: CGFloat) -> ClosedRange<CGFloat>? {
+        let lo = max(windowFrame.minX + 84, visibleFrame.minX + halfWidth + 4)
+        let hi = min(windowFrame.maxX, visibleFrame.maxX) - halfWidth - 4
+        guard hi > lo else { return nil }
+        return lo...hi
+    }
+
+    /// Finds an adjacent display sharing vertical overlap in the requested horizontal direction.
+    static func adjacentScreen(from current: CGRect, screens: [CGRect], movingRight: Bool) -> CGRect? {
+        let candidates = screens.filter { other in
+            guard other != current else { return false }
+            let overlapY = min(current.maxY, other.maxY) - max(current.minY, other.minY)
+            guard overlapY > 40 else { return false }
+            return movingRight ? other.minX >= current.maxX - 4 : other.maxX <= current.minX + 4
+        }
+        return movingRight
+            ? candidates.min { $0.minX < $1.minX }
+            : candidates.max { $0.maxX < $1.maxX }
+    }
 }
 
 extension CatController {

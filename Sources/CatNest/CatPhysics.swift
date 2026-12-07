@@ -141,6 +141,19 @@ extension CatController {
         pos = p
         surface = .window(id: id, offsetX: offset)
 
+        // Cursor-safe avoidance: if user's cursor lingers close on the window edge while loafing/sitting, scoot aside
+        if activity == .sitting || activity == .loafing {
+            let m = NSEvent.mouseLocation
+            if abs(m.x - p.x) < 22 && abs(m.y - p.y) < 18 && w.frame.width > halfWidth * 4 {
+                let shift: CGFloat = (m.x >= p.x ? -28 : 28)
+                let newOffset = clamp(offset + shift, max(84, halfWidth), w.frame.width - halfWidth)
+                if abs(newOffset - offset) > 6 {
+                    pos.x = (w.frame.minX + newOffset).rounded()
+                    surface = .window(id: id, offsetX: newOffset)
+                }
+            }
+        }
+
         if now - lastCoverCheck > 1.0 {         // 每秒检查一次有没有被别的窗口盖住
             lastCoverCheck = now
             if WindowScanner.isPerchCovered(windowID: id, at: CGPoint(x: p.x, y: p.y - 3)) {

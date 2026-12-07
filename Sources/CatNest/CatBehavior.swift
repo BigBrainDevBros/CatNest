@@ -312,6 +312,22 @@ extension CatController {
     // MARK: - 走路
 
     func startWalking(_ now: CFTimeInterval) {
+        // Multi-display: occasionally wander onto an adjacent screen when not hungry/thirsty/sleepy
+        if NSScreen.screens.count > 1,
+           let curScreen = screenUnder(pos),
+           !needs.isHungry, !needs.isThirsty, !needs.isSleepy,
+           Double.random(in: 0..<1) < 0.12 {
+            let right = Bool.random()
+            if let adj = Terrain.adjacentScreen(from: curScreen.frame, screens: NSScreen.screens.map(\.frame), movingRight: right),
+               let targetScreen = NSScreen.screens.first(where: { $0.frame == adj }) {
+                let adjTerrain = terrain(targetScreen)
+                let adjRange = adjTerrain.walkRange(halfWidth: halfWidth)
+                let tx = CGFloat.random(in: adjRange)
+                pos.y = adjTerrain.groundY
+                walkUnclamped(to: tx, now)
+                return
+            }
+        }
         // 主界面只在 Dock 上方走，全屏时整条屏幕底边都能走
         let range = currentTerrain.walkRange(halfWidth: halfWidth)
         guard range.upperBound - range.lowerBound > 20 else {
@@ -321,6 +337,22 @@ extension CatController {
         var target = pos.x + (Bool.random() ? 1 : -1) * CGFloat.random(in: 60...360)
         if !range.contains(target) { target = 2 * pos.x - target }   // 要撞墙了就往反方向走
         walk(to: target, now)
+    }
+
+    private func walkUnclamped(to x: CGFloat, _ now: CFTimeInterval) {
+        pendingStation?.user = nil
+        pendingStation = nil
+        pendingTreat = nil
+        pendingTreeWalk = false
+        pendingScratch = false
+        pendingVisit = false
+        pendingFriend = nil
+        pendingClimb = false
+        pendingJumpWindow = nil
+        pendingLaunch = nil
+        facingLeft = x < pos.x
+        setActivity(.walking(targetX: x), now)
+        activityEnd = now + Double(abs(x - pos.x) / stage.walkSpeed) * 1.3 + 2
     }
 
     func walk(to x: CGFloat, _ now: CFTimeInterval) {
@@ -464,13 +496,11 @@ extension CatController {
         guard let vf = screenUnder(pos)?.visibleFrame else { return nil }
         let top = w.frame.maxY
         guard top > vf.minY + 60, top + catHeight <= vf.maxY else { return nil }   // 太矮不值得跳 / 太高会钻进菜单栏
-        let lo = max(w.frame.minX, vf.minX) + halfWidth + 4
-        let hi = min(w.frame.maxX, vf.maxX) - halfWidth - 4
-        guard hi > lo else { return nil }
+        guard let perchRange = Terrain.safePerchRange(windowFrame: w.frame, visibleFrame: vf, halfWidth: halfWidth) else { return nil }
         // 随机试几个落点，挑没被别的窗口挡住、离猫最近的
         var bestX: CGFloat?
         for _ in 0..<8 {
-            let x = CGFloat.random(in: lo...hi)
+            let x = CGFloat.random(in: perchRange)
             if WindowScanner.isCovered(CGPoint(x: x, y: top - 3), before: index, in: list) { continue }
             if bestX == nil || abs(x - pos.x) < abs(bestX! - pos.x) { bestX = x }
         }
