@@ -1,5 +1,5 @@
 import Foundation
-#if os(macOS)
+#if canImport(AppKit) && !WINSHIM
 import AppKit
 #endif
 
@@ -128,7 +128,7 @@ enum WorkflowMonitor {
         config: WorkflowConfig,
         manualCalm: Bool
     ) -> (context: WorkflowContext, mode: WorkflowMode, frontmostBundleID: String?) {
-        #if os(macOS)
+        #if canImport(AppKit) && !WINSHIM
         let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
         #else

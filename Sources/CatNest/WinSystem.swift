@@ -68,10 +68,11 @@ final class StatusBarController {
     var onToggleHidden: (@MainActor () -> Void)?
     var onRedeemPromo: (@MainActor () -> Void)?
     var onToggleFullscreen: (@MainActor () -> Void)?
+    var onToggleCalm: (@MainActor () -> Void)?
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
 
     private enum Item: Int {
-        case feed = 1, treats, shop, tutorial, toggle, quit, walk, redeem, fullscreen
+        case feed = 1, treats, shop, tutorial, toggle, quit, walk, redeem, fullscreen, calm
         case language = 100           // 100 + 第几种语言
     }
 
@@ -127,6 +128,10 @@ final class StatusBarController {
                                   : L10n.tr("Hide Cat", "隐藏猫咪", "隱藏貓咪")))
         items.append(WinMenuEntry(id: Item.fullscreen.rawValue, title: L10n.tr("Hide in Fullscreen", "全屏时隐藏", "全螢幕時隱藏"),
                                   checked: info.hideInFullscreen))
+        items.append(WinMenuEntry(id: Item.calm.rawValue,
+                                  title: info.workflowLabel.map { L10n.tr("Calm Mode (\($0))", "安静模式（\($0)）", "安靜模式（\($0)）") }
+                                      ?? L10n.tr("Calm Mode", "安静模式", "安靜模式"),
+                                  checked: info.calmMode))
         items.append(WinMenuEntry(id: Item.tutorial.rawValue, title: L10n.tr("Show Tutorial", "新手教程", "新手教學")))
         items.append(WinMenuEntry(id: -1, title: L10n.tr("Language", "语言", "語言"),
                                   children: AppLanguage.allCases.enumerated().map { i, lang in
@@ -149,6 +154,7 @@ final class StatusBarController {
         case .walk: onWalkDog?()
         case .redeem: onRedeemPromo?()
         case .fullscreen: onToggleFullscreen?()
+        case .calm: onToggleCalm?()
         case .tutorial: onTutorial?()
         case .toggle: onToggleHidden?()
         case .quit: NSApp.terminate(nil)
