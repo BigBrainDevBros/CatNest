@@ -1,14 +1,63 @@
+<div align="center">
+
+<img src="docs/icon.png" width="128" height="128" alt="CatNest 图标" />
+
 # CatNest
+
+**纯 Swift + AppKit 打造的 macOS 像素桌面宠物伴侣**
+
+![Platform](https://img.shields.io/badge/Platform-macOS%2013%2B-blue?style=flat-square)
+![Swift](https://img.shields.io/badge/Swift-5.9%2B-orange?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v0.6.2-blue?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
 [English](readme.md) · [更新日志](changelog.md) · [安全政策](security.md) · [MIT 许可证](license)
 
-一只住在 macOS 桌面上的像素猫。它会在 Dock 上走路、睡觉、玩玩具，跳到你的窗口上趴着，慢慢长大，还能生小猫。纯 Swift + AppKit，只用系统框架，没有第三方依赖。
+</div>
 
-<img src="docs/panel.png" width="288" alt="右键猫咪弹出的信息面板">
+---
+
+一只住在 macOS 桌面上的像素猫（还可以领养小狗一起散步）。它会在 Dock 上走路、睡觉、玩玩具，跳到你的窗口上趴着，慢慢长大，还能生小猫。纯 Swift + AppKit，只用系统框架，没有第三方依赖。
+
+<table>
+  <tr>
+    <td align="center" width="42%">
+      <img src="docs/panel.png" width="260" alt="右键猫咪弹出的信息面板" /><br />
+      <sub><strong>猫咪信息面板</strong> — 状态、亲密度、互动与兑换码</sub>
+    </td>
+    <td align="center" width="58%">
+      <img src="docs/shop.png" width="380" alt="小鱼干商店面板" /><br />
+      <sub><strong>小鱼干商店</strong> — 自动喂食器、大水箱、猫爬架、玩具与小狗</sub>
+    </td>
+  </tr>
+</table>
 
 ![所有的姿势、毛色和成长阶段](docs/cats.png)
 
+<p align="center">
+  <img src="docs/walk-demo.gif" width="600" alt="小狗草地散步动态演示" />
+</p>
+
+![六种小狗品种与动作](docs/dogs.png)
+
+<p align="center">
+  <img src="docs/tree.png" width="420" alt="七块猫爬架搭建过程" />
+</p>
+
+<p align="center">
+  <img src="docs/toys.png" width="560" alt="可解锁的物理玩具" />
+</p>
+
 ## 安装
+
+### 通过 Homebrew Tap 安装（推荐）
+
+```bash
+brew tap AMFI-Disable/tap
+brew install --cask catnest
+```
+
+### 一键脚本安装
 
 打开"终端"，粘贴这一行，回车：
 
