@@ -1,5 +1,5 @@
 import Foundation
-#if os(macOS)
+#if canImport(AppKit) && !WINSHIM
 import AVFoundation
 #endif
 
@@ -21,7 +21,7 @@ final class AudioCues {
     var volume: Double = 0.35
     var isSilenced = false
 
-    #if os(macOS)
+    #if canImport(AppKit) && !WINSHIM
     private var engine: AVAudioEngine?
     private var player: AVAudioPlayerNode?
     private let format = AVAudioFormat(standardFormatWithSampleRate: 22050, channels: 1)
@@ -31,7 +31,7 @@ final class AudioCues {
         guard enabled || force else { return }
         guard !isSilenced || force else { return }
         let amp = Float(max(0.02, min(1.0, volume)) * 0.18)
-        #if os(macOS)
+        #if canImport(AppKit) && !WINSHIM
         guard let format else { return }
         ensureEngine(format: format)
         guard let engine, let player else { return }
@@ -45,7 +45,7 @@ final class AudioCues {
     }
 
     private func teardown() {
-        #if os(macOS)
+        #if canImport(AppKit) && !WINSHIM
         player?.stop()
         engine?.stop()
         player = nil
@@ -53,7 +53,7 @@ final class AudioCues {
         #endif
     }
 
-    #if os(macOS)
+    #if canImport(AppKit) && !WINSHIM
     private func ensureEngine(format: AVAudioFormat) {
         guard engine == nil else { return }
         let e = AVAudioEngine()

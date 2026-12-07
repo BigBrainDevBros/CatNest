@@ -43,7 +43,7 @@ final class GameLoop: NSObject {
         self.room = room
         super.init()
         room.loop = self
-        #if os(macOS)
+        #if canImport(AppKit) && !WINSHIM
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(powerStateChanged),
@@ -57,10 +57,21 @@ final class GameLoop: NSObject {
         NotificationCenter.default.removeObserver(self)
     }
 
+    #if canImport(AppKit) && !WINSHIM
     @objc private func powerStateChanged() {
         Task { @MainActor [weak self] in
             self?.refreshTimer()
         }
+    }
+    #endif
+
+    /// 电脑开了"低电量模式"吗（Windows 上先当作没开）
+    private var lowPowerMode: Bool {
+        #if canImport(AppKit) && !WINSHIM
+        ProcessInfo.processInfo.isLowPowerModeEnabled
+        #else
+        false
+        #endif
     }
 
     func add(_ cat: CatController) {
@@ -123,7 +134,7 @@ final class GameLoop: NSObject {
             for cat in cats { fps = max(fps, cat.desiredFPS(now)) }
             if calmMode && !cats.contains(where: { $0.activity == .dragged || $0.activity == .airborne }) {
                 fps = min(fps, 4)
-            } else if ProcessInfo.processInfo.isLowPowerModeEnabled && !cats.contains(where: { $0.activity == .dragged }) {
+            } else if lowPowerMode && !cats.contains(where: { $0.activity == .dragged }) {
                 fps = min(fps, 15)
             }
         }
@@ -140,7 +151,7 @@ final class GameLoop: NSObject {
 
     /// 动画时告诉 macOS 别让我们"App Nap"（被节流），睡觉/隐藏时就放开
     private func updateNapPrevention(active: Bool) {
-        #if os(macOS)
+        #if canImport(AppKit) && !WINSHIM
         if active, napToken == nil {
             napToken = ProcessInfo.processInfo.beginActivity(
                 options: .userInitiatedAllowingIdleSystemSleep, reason: "CatNest 动画")

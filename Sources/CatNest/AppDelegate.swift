@@ -6,7 +6,7 @@ import Foundation
 import CoreGraphics
 #endif
 #endif
-#if canImport(ServiceManagement) && os(macOS)
+#if canImport(ServiceManagement) && !WINSHIM
 import ServiceManagement
 #endif
 
@@ -448,7 +448,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             panel.onScaleStep = { [unowned self] step in self.changeScale(by: step) }
             panel.onToggleLaunchAtLogin = { [unowned self] enabled in
                 self.save.launchAtLogin = enabled
-                #if canImport(ServiceManagement) && os(macOS)
+                #if canImport(ServiceManagement) && !WINSHIM
                 if #available(macOS 13.0, *) {
                     if enabled {
                         try? SMAppService.mainApp.register()
