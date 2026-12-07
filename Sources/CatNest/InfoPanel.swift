@@ -169,9 +169,11 @@ final class InfoPanelController: NSObject {
 /// 面板本身：全部用代码画（像素风的木框、纸张、按钮），按钮的点击也自己判断。
 /// isFlipped = true：坐标原点在左上角、y 向下，排版文字更直观。
 final class InfoPanelView: NSView {
+    #if canImport(AppKit) && !WINSHIM      // 读屏用的说明，Windows 版没有
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .popover }
     override func accessibilityLabel() -> String? { info?.title ?? "CatNest Info Panel" }
+    #endif
     enum Button: CaseIterable { case feed, water, cabinet, adopt, shop, redeem, hide, quit, rename, scaleDown, scaleUp, prevCat, nextCat, close }
 
     static let size = NSSize(width: 288, height: 503)

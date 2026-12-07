@@ -146,11 +146,13 @@ final class ShopPanelController: NSObject {
 /// 商店面板：标题 + 小鱼干数量，下面两列商品卡片（最多 3 行）。全部用代码画。
 /// isFlipped = true：原点在左上角、y 向下。
 final class ShopPanelView: NSView {
+    #if canImport(AppKit) && !WINSHIM      // 读屏用的说明，Windows 版没有
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .popover }
     override func accessibilityLabel() -> String? {
         L10n.tr("CatNest Fish Shop", "CatNest 小鱼干商店", "CatNest 小魚乾商店")
     }
+    #endif
     /// 鼠标能点的东西：第几件商品的按钮、兑换码按钮，或者右上角的 ×
     enum Target: Equatable { case buy(Int), redeem, close }
 
