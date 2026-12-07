@@ -8,7 +8,7 @@
 
 ![Platform](https://img.shields.io/badge/Platform-macOS%2013%2B-blue?style=flat-square)
 ![Swift](https://img.shields.io/badge/Swift-5.9%2B-orange?style=flat-square)
-![Release](https://img.shields.io/badge/Release-v0.6.2-blue?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v0.6.3-blue?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
 [English](readme.md) · [更新日志](changelog.md) · [安全政策](security.md) · [MIT 许可证](license)
@@ -72,7 +72,7 @@ curl -fsSL https://raw.githubusercontent.com/BigBrainDevBros/CatNest/main/instal
 - 不需要任何系统权限（不用屏幕录制、辅助功能）
 - 卸载：把"应用程序"里的 CatNest 拖进废纸篓；存档在 `~/Library/Application Support/CatNest/`
 
-不想用终端？也可以在 [Releases](https://github.com/BigBrainDevBros/CatNest/releases/latest) 下载 `CatNest-0.6.2.zip` 手动安装，第一次打开时要按[下面的说明](#朋友第一次打开会被-macos-拦住)放行一次。
+不想用终端？也可以在 [Releases](https://github.com/BigBrainDevBros/CatNest/releases/latest) 下载 `CatNest-0.6.3.zip` 手动安装，第一次打开时要按[下面的说明](#朋友第一次打开会被-macos-拦住)放行一次。
 
 ## Windows 版（测试中）
 
@@ -426,7 +426,7 @@ macOS 没有公开的 API 能拿到 Dock 有多宽，所以 `Terrain.swift` 用�
 会生成：
 
 - `build/CatNest.app`：双击就能运行（同时支持 Apple Silicon 和 Intel 的 Mac）
-- `build/CatNest-0.6.2.zip`：**把这个发给朋友**
+- `build/CatNest-0.6.3.zip`：**把这个发给朋友**
 
 朋友那边：解压，把 CatNest.app 拖进"应用程序"文件夹，然后打开。
 

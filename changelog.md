@@ -6,6 +6,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+---
+
+## [0.6.3] - 2026-12-08
+
 ### Added
 
 - **CI And Release Workflows (`.github/workflows/ci.yml`, `.github/workflows/release.yml`)**: Added GitHub Actions workflows for documentation compliance checks, macOS Swift builds, and tagged release asset packaging.
