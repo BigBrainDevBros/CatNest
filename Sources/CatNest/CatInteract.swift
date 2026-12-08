@@ -246,14 +246,14 @@ extension CatController {
 
     // MARK: - 生小猫
 
-    /// 一公一母两只成年猫蹭蹭：都不饿、心情不差、休息够了、各自生过的孩子还不到 2 个，
-    /// 蹭满 5 次才生一只小猫。返回 true 表示生了
+    /// 一公一母两只成年猫蹭蹭：不是近亲、都不饿、心情不差、休息够了、各自生过的孩子还不到 2 个，
+    /// 蹭满 5 次才生一只小猫（有一只是流浪猫的话 3 次就够，它待不了多久）。返回 true 表示生了
     static let maxKids = 2              // 每只猫一辈子最多生几个
     static let courtshipsNeeded = 5     // 要"看对眼"几次才生
 
     private func courtship(with friend: CatController, _ now: CFTimeInterval) -> Bool {
         guard let loop, sex != friend.sex, stage == .adult, friend.stage == .adult,
-              loop.canHaveKitten else { return false }
+              loop.canHaveKitten, !(loop.areRelated?(self, friend) ?? false) else { return false }
         let clock = loop.clockNow?() ?? 0
         for cat in [self, friend] {
             guard clock >= cat.breedReadyAt, cat.kidCount < Self.maxKids, !cat.needs.isHungry, cat.needs.mood >= 0.4 else { return false }
@@ -261,10 +261,11 @@ extension CatController {
         let mother = sex == .female ? self : friend
         let father = sex == .female ? friend : self
         mother.courtshipCount += 1
-        Log.debug("\(mother.name) 和 \(father.name) 看对眼了（\(mother.courtshipCount)/\(Self.courtshipsNeeded)）")
+        let needed = (isStray || friend.isStray) ? 3 : Self.courtshipsNeeded
+        Log.debug("\(mother.name) 和 \(father.name) 看对眼了（\(mother.courtshipCount)/\(needed)）")
         spawnHearts(3)
         friend.spawnHearts(3)
-        guard mother.courtshipCount >= Self.courtshipsNeeded else { return false }
+        guard mother.courtshipCount >= needed else { return false }
         mother.courtshipCount = 0
         loop.onBirth?(mother, father)
         return true

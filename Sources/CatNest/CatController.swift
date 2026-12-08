@@ -87,6 +87,8 @@ final class CatController: NSObject, PixelMouseHandler {
     var pendingTreeWalk = false         // 正走向猫爬架，到了就往上蹦
     var pendingScratch = false          // 正走向剑麻柱，到了就磨爪子
     var wantsCondo = false              // 正往猫窝里跳
+    var isStray = false                 // 来串门的流浪猫（不是你家的，见 AppStray.swift）
+    var isLeaving = false               // 流浪猫正要走：走到头就坐着等，不再找别的事做
     var inCondo = false                 // 躲在猫窝里（看不见，门口露出眼睛）
     var ignoreTreeSpot: Int?            // 刚从爬架的这一层跳起来：这次别又落回它上面
     weak var pendingStation: Station?   // 正走向的碗 / 饮水机
@@ -201,6 +203,11 @@ final class CatController: NSObject, PixelMouseHandler {
         let now = CACurrentMediaTime()
         nextJumpAllowed = now + 8
         spawn(now)
+    }
+
+    /// 流浪猫走了：把窗口收起来
+    func dismiss() {
+        panel.orderOut(nil)
     }
 
     /// 长大了：冒一串爱心

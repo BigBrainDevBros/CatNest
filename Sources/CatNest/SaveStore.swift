@@ -19,6 +19,7 @@ struct CatRecord: Codable {
     var inCage = false              // （以前有猫笼时用的，现在不用了，留着是为了老存档能读）
     var breedReadyAt = 0.0          // 陪伴时钟走到这个读数之后才能再生小猫
     var parents: [String]?          // 爸爸妈妈的名字（领养来的没有）
+    var parentIDs: [String]? = nil  // 爸爸妈妈的 id（0.7.2 起才记；名字可能重名，id 不会）
     var traits: [Trait]?            // 两个性格（老存档没有，第一次读到时随机补上）
     var favToy: String?             // 最爱的玩具（ToyKind 的名字）
     var favPlays: Int?              // 玩过几次最爱的玩具；满 3 次你就"发现"了
@@ -78,6 +79,8 @@ struct SaveData: Codable {
     var unlockedBadges: [String]? = nil
     var wishDay: String? = nil
     var completedWishes: [String]? = nil
+    var strayNextAt: Double? = nil  // 陪伴时钟走到这里，下一只流浪猫来串门
+    var strayFriend: CatRecord? = nil   // 在你家吃过饭的流浪猫：下次多半还是它来
 
     enum CodingKeys: String, CodingKey {
         case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language, tutorialDone
@@ -85,6 +88,7 @@ struct SaveData: Codable {
         case feederLevel, feederStock, tankLevel, treePieces, treeOffset, redeemedPromos, hideInFullscreen, dailyBonusDay, dogs
         case workflowConfig, calmModeManual, immortalMode, soundEnabled, soundVolume, launchAtLogin, ownerHabits
         case unlockedAccessories, unlockedThemes, activeTheme, unlockedBadges, wishDay, completedWishes
+        case strayNextAt, strayFriend
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -176,6 +180,8 @@ extension SaveData {
         unlockedBadges = try c.decodeIfPresent([String].self, forKey: .unlockedBadges)
         wishDay = try c.decodeIfPresent(String.self, forKey: .wishDay)
         completedWishes = try c.decodeIfPresent([String].self, forKey: .completedWishes)
+        strayNextAt = try c.decodeIfPresent(Double.self, forKey: .strayNextAt)
+        strayFriend = try c.decodeIfPresent(CatRecord.self, forKey: .strayFriend)
     }
 }
 

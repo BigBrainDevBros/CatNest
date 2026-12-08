@@ -29,9 +29,12 @@ final class GameLoop: NSObject {
     var clockNow: (@MainActor () -> Double)?
     /// 生小猫了：(妈妈, 爸爸)
     var onBirth: (@MainActor (CatController, CatController) -> Void)?
-    /// 还能不能再生一只小猫：猫不到 4 只，而且猫狗加起来不到 6 只
+    /// 两只猫是不是近亲（由 AppDelegate 根据存档判断）。近亲不生小猫
+    var areRelated: (@MainActor (CatController, CatController) -> Bool)?
+    /// 还能不能再生一只小猫：家里的猫不到 4 只，而且猫狗加起来不到 6 只（来串门的流浪猫不算）
     var canHaveKitten: Bool {
-        cats.count < Household.maxPerKind && cats.count + room.dogs.count < Household.maxPets
+        let home = cats.filter { !$0.isStray }.count
+        return home < Household.maxPerKind && home + room.dogs.count < Household.maxPets
     }
 
     private var timer: Timer?

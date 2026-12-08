@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var tutorial: TutorialController!
     var statusBar: StatusBarController!
     var panelCatID: UUID?               // 信息面板现在显示的是哪只猫
+    var stray: StrayVisit?              // 正在串门的流浪猫（见 AppStray.swift）
     // 小狗（见 AppDog.swift）
     var dogRecords: [DogRecord] = []            // 每只狗的存档记录，和 room.dogs 一一对应（用 id 找）
     var dogPanel: DogPanelController!           // 右键小狗弹出的面板
@@ -57,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var fullscreenRecheck: Timer?
 
     var cats: [CatController] { loop.cats }
-    private var panelCat: CatController { cats.first { $0.id == panelCatID } ?? cats[0] }
+    var panelCat: CatController { cats.first { $0.id == panelCatID } ?? cats[0] }
 
     init(options: LaunchOptions) {
         self.options = options
@@ -101,6 +102,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         loop = GameLoop(room: room)
         loop.clockNow = { [unowned self] in self.clock.total }
         loop.onBirth = { [unowned self] mother, father in self.birth(mother, father) }
+        loop.areRelated = { [unowned self] a, b in
+            guard let ra = self.record(of: a), let rb = self.record(of: b) else { return false }
+            return Kinship.related(ra, rb)
+        }
         for (i, record) in records.enumerated() {
             let cat = makeCat(record)
             if i == 0 { cat.debugPlayKind = options.debugPlay }
@@ -225,14 +230,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         options.previewStage ?? LifeStage(companionSeconds: age(of: r))
     }
 
-    func record(of cat: CatController) -> CatRecord? { records.first { $0.id == cat.id } }
+    /// 找这只猫的存档记录。流浪猫不在 records 里，它的记录临时放在 stray 里
+    func record(of cat: CatController) -> CatRecord? {
+        records.first { $0.id == cat.id } ?? (stray?.cat === cat ? stray?.record : nil)
+    }
 
     func updateRecord(of cat: CatController, _ change: (inout CatRecord) -> Void) {
-        if let i = records.firstIndex(where: { $0.id == cat.id }) { change(&records[i]) }
+        if let i = records.firstIndex(where: { $0.id == cat.id }) {
+            change(&records[i])
+        } else if stray?.cat === cat {
+            change(&stray!.record)
+        }
     }
 
     func freshName() -> String {
-        let used = Set(records.map(\.name) + dogRecords.map(\.name))
+        let used = Set(records.map(\.name) + dogRecords.map(\.name)
+                       + [save.strayFriend?.name, stray?.record.name].compactMap { $0 })
         let pool = SaveData.localizedNames
         return pool.filter { !used.contains($0) }.randomElement()
             ?? L10n.tr("Cat \(records.count + 1)", "小猫\(records.count + 1)", "小貓\(records.count + 1)")
@@ -240,6 +253,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 领养第二只猫（性别和第一只相反，这样以后能生小猫）
     private func adopt() {
+        if panelCat.isStray {           // 面板上是流浪猫："收养它"
+            adoptStray()
+            return
+        }
         guard records.count < 2, hasRoom(forCat: true) else { return }
         var r = CatRecord(name: freshName(), coat: .random(), sex: records[0].sex.other)
         r.bornAt = clock.total
@@ -263,6 +280,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var r = CatRecord(name: freshName(), coat: Coat.inherit(mother.coat, father.coat), sex: Bool.random() ? .female : .male)
         r.bornAt = clock.total
         r.parents = [mother.name, father.name]
+        r.parentIDs = [mother.id.uuidString, father.id.uuidString]
         r.traits = Trait.inherit(record(of: mother)?.traits ?? [], record(of: father)?.traits ?? [])
         fillPersonality(&r)
         r.affinities = [mother.id.uuidString: 0.75, father.id.uuidString: 0.75]
@@ -284,6 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         kitten.pos = CGPoint(x: mother.pos.x + 20, y: mother.pos.y + 30)   // 出现在妈妈旁边
         kitten.celebrate()
         Log.debug("🎉 \(mother.name) 和 \(father.name) 生了小猫 \(r.name)\(r.sex.symbol)（\(r.coat.summary)）")
+        if mother.isStray || father.isStray { strayHadKitten() }
         statusBar.refresh()
         persist()
     }
@@ -370,6 +389,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         checkUserReturned()
         gameplayTick()
+        strayTick()
         for cat in cats {
             guard let r = record(of: cat) else { continue }
             let s = stage(for: r)
@@ -619,6 +639,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         save.treatDay = room?.treats.day
         if let room { save.unlockedToys = room.unlockedKinds.map(\.rawValue) }
         save.cats = records
+        rememberStray()
         if room != nil { syncDogRecords() }
         if let first = records.first {              // 外层这几项留着，万一换回旧版本还能读
             save.name = first.name
@@ -648,6 +669,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .treats: return room.treats.frame
         case .cabinet: return room.cabinet.frame
         case .menuBar: return statusBar.iconFrame
+        case .stray: return stray?.cat.spriteFrame
         }
     }
 
@@ -707,7 +729,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             growth = L10n.tr("\(rem) until \(next.displayName)", "再陪 \(rem) 长成\(next.displayName)", "再陪 \(rem) 長成\(next.displayName)")
         }
         if options.previewStage != nil { growth += L10n.tr(" (Preview)", "（预览模式）", "（預覽模式）") }
-        if let parents = r.parents, parents.count == 2 {
+        if cat.isStray {
+            growth = strayLine
+        } else if let parents = r.parents, parents.count == 2 {
             growth += L10n.tr(" · Child of \(parents[0]) & \(parents[1])", " · \(parents[0])和\(parents[1])的孩子", " · \(parents[0])和\(parents[1])的孩子")
         }
         let fed = r.lastFedAt.map {
@@ -720,7 +744,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let countSuffix = records.count > 1
             ? L10n.tr(" (\(records.count) cats)", "（共 \(records.count) 只猫）", "（共 \(records.count) 隻貓）")
             : ""
-        return MenuInfo(title: "\(r.name) · \(stage.displayName)" + countSuffix,
+        let kind = cat.isStray ? L10n.tr("Stray", "流浪猫", "流浪貓") : stage.displayName
+        return MenuInfo(title: "\(r.name) · \(kind)" + countSuffix,
                         coatLine: L10n.tr("Coat: \(r.coat.summary)", "毛色：\(r.coat.summary)", "毛色：\(r.coat.summary)"),
                         companionLine: L10n.tr("Companion: \(Format.duration(clock.total))", "陪伴时长：\(Format.duration(clock.total))", "陪伴時長：\(Format.duration(clock.total))"),
                         growthLine: growth,
@@ -741,8 +766,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             L10n.tr("Next: \($0)", "下一级：\($0)", "下一級：\($0)")
                         } ?? L10n.tr("Max bond level reached", "亲密度已经满级啦", "親密度已經滿級啦"),
                         sexSymbol: r.sex.symbol,
-                        canAdopt: records.count < 2 && hasRoom(forCat: true),
-                        canRename: canRename(r),
+                        canAdopt: cat.isStray ? hasRoom(forCat: true) : (records.count < 2 && hasRoom(forCat: true)),
+                        isStray: cat.isStray,
+                        canRename: !cat.isStray && canRename(r),
                         hydration: cat.needs.hydration,
                         foodLevel: room?.bowl.level ?? 0,
                         waterLevel: room?.fountain.level ?? 0,

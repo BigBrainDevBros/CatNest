@@ -255,4 +255,31 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(r?.zipURL.absoluteString, "https://example.com/CatNest.zip")
         XCTAssertNil(UpdateRelease.parse(Data("{\"tag_name\": \"v1\", \"assets\": []}".utf8)))
     }
+
+    /// 近亲不生小猫：父母和孩子、兄弟姐妹（同父或同母）都算；没血缘的、流浪猫不算
+    func testKinship() {
+        let mom = CatRecord(name: "团子", coat: .random(), sex: .female)
+        let dad = CatRecord(name: "年糕", coat: .random(), sex: .male)
+        var kid1 = CatRecord(name: "芝麻", coat: .random(), sex: .male)
+        kid1.parents = [mom.name, dad.name]                         // 老存档：只有名字
+        var kid2 = CatRecord(name: "豆包", coat: .random(), sex: .female)
+        kid2.parents = [mom.name, dad.name]
+        kid2.parentIDs = [mom.id.uuidString, dad.id.uuidString]     // 新存档：名字和 id 都有
+        var kid3 = CatRecord(name: "奶茶", coat: .random(), sex: .female)
+        kid3.parents = ["别的名字", "也不对"]
+        kid3.parentIDs = [mom.id.uuidString, dad.id.uuidString]     // 名字对不上，靠 id 也认得出
+        let stray = CatRecord(name: "流浪", coat: .random(), sex: .male)
+        var halfSib = CatRecord(name: "可乐", coat: .random(), sex: .male)
+        halfSib.parentIDs = [mom.id.uuidString, stray.id.uuidString]
+
+        XCTAssertTrue(Kinship.related(mom, kid1))
+        XCTAssertTrue(Kinship.related(kid1, dad))
+        XCTAssertTrue(Kinship.related(mom, kid2))
+        XCTAssertTrue(Kinship.related(dad, kid3))
+        XCTAssertTrue(Kinship.related(kid1, kid2))                  // 名字和 id 混着记，也认得出是兄妹
+        XCTAssertTrue(Kinship.related(kid2, halfSib))               // 同一个妈妈
+        XCTAssertFalse(Kinship.related(mom, dad))
+        XCTAssertFalse(Kinship.related(kid2, stray))
+        XCTAssertFalse(Kinship.related(dad, halfSib))
+    }
 }

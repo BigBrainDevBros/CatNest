@@ -118,6 +118,10 @@ extension CatController {
     }
 
     func chooseNextActivity(_ now: CFTimeInterval) {
+        if isLeaving {                      // 流浪猫要走了：坐着等它消失
+            setActivity(.sitting, now, duration: 30)
+            return
+        }
         var options: [(Double, Choice)]
         let diurnal = diurnalFactors()
         let isCalm = loop?.calmMode == true
@@ -155,7 +159,11 @@ extension CatController {
                     options.append((4 * bias.social, .gift(toy)))
                 }
             }
-            if !isCalm, let friend = nearestFriend() { options.append(((debugFast ? 80 : (traits.contains(.clingy) ? 18 : 9)) * bias.social, .visitCat(friend))) }
+            if !isCalm, let friend = nearestFriend() {
+                // 有流浪猫来串门：大家都好奇，更常凑过去（它待不了多久）
+                let curious: Double = (isStray || friend.isStray) ? 3 : 1
+                options.append(((debugFast ? 80 : (traits.contains(.clingy) ? 18 : 9)) * bias.social * curious, .visitCat(friend)))
+            }
             // 饿了 / 渴了：碗里有就自己去，越饿越优先；碗空了就坐着看你
             if let room {
                 if wants(room.bowl) { options.append((needs.isHungry ? 70 : (traits.contains(.glutton) ? 24 : 8), .use(room.bowl))) }

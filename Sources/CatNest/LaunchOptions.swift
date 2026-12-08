@@ -18,6 +18,7 @@ struct LaunchOptions {
     var debugNeeds: [Double]?       // --debug-needs 饱食,精力,心情,亲密度：临时指定状态（测试用）
     var debugRename = false         // --debug-rename：启动 3 秒后弹出改名输入框
     var debugUpdate = false         // --debug-update：马上检查更新，有新版就自动装（测试一键更新用）
+    var debugStray = false          // --debug-stray：3 秒后来一只流浪猫，待 90 秒就走（加 --debug-breed：10 秒后它直接生小猫）
     var debugBreed = false          // --debug-breed：凑够两只猫（配合 --preview-stage adult --debug-fast 测繁殖）
 }
 
@@ -48,6 +49,7 @@ extension LaunchOptions {
         options.debugTutorial = arguments.contains("--debug-tutorial")
         options.debugPanel = arguments.contains("--debug-panel")
         options.debugBreed = arguments.contains("--debug-breed")
+        options.debugStray = arguments.contains("--debug-stray")
         options.debugUpdate = arguments.contains("--debug-update")
         options.debugRename = arguments.contains("--debug-rename")
         if let v = value(after: "--debug-needs") {

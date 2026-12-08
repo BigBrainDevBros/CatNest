@@ -23,6 +23,7 @@ struct MenuInfo {
     var bondLine = ""
     var sexSymbol = ""
     var canAdopt = false
+    var isStray = false             // 面板上这只是来串门的流浪猫（"领养"按钮变成"收养它"）
     var canRename = false
     var hydration = 0.0
     var foodLevel = 0.0             // 碗里还剩多少
