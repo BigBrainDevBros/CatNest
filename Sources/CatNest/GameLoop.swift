@@ -132,9 +132,9 @@ final class GameLoop: NSObject {
         if isRunning {
             fps = max(2, room.wantsFPS)             // 至少 2 帧：状态值要一直走，睡觉时更省电
             for cat in cats { fps = max(fps, cat.desiredFPS(now)) }
-            if calmMode && !cats.contains(where: { $0.activity == .dragged || $0.activity == .airborne }) {
-                fps = min(fps, 4)
-            } else if lowPowerMode && !cats.contains(where: { $0.activity == .dragged }) {
+            // 安静模式不再压帧率：猫会自己变懒（多睡、少走），真在走路、被拖着的时候照样流畅。
+            // 以前压到 4 帧，开着 Teams 之类就一直一卡一卡的。
+            if lowPowerMode && !cats.contains(where: { $0.activity == .dragged }) {
                 fps = min(fps, 15)
             }
         }

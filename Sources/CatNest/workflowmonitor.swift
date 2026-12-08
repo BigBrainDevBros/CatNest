@@ -89,9 +89,12 @@ enum WorkflowMonitor {
         return hour >= start || hour < end
     }
 
+    /// 判断现在该不该让猫安静点。
+    /// 只看你正在用的那个 App（前台）：Teams、Zoom 这类开着放后台很常见，不能一开着就当成"在开会"。
+    /// 全屏也一样：只有前台是游戏才算"在打游戏"，全屏看网页、写代码不算。
     static func evaluate(
         frontmostBundleID: String?,
-        runningBundleIDs: Set<String>,
+        frontmostIsGame: Bool = false,
         hasFullscreen: Bool,
         hour: Int,
         config: WorkflowConfig,
@@ -110,10 +113,11 @@ enum WorkflowMonitor {
             return (.presentation, config.quietAction == .normal ? .calm : config.quietAction)
         }
         if config.autoQuietMeetings,
-           !meetingBundleIDs.isDisjoint(with: runningBundleIDs) {
+           let front = frontmostBundleID,
+           meetingBundleIDs.contains(front) {
             return (.meeting, config.quietAction == .normal ? .calm : config.quietAction)
         }
-        if config.autoQuietGaming, hasFullscreen {
+        if config.autoQuietGaming, hasFullscreen, frontmostIsGame {
             return (.gaming, config.quietAction == .normal ? .calm : config.quietAction)
         }
         if config.quietHoursEnabled, isQuietHour(hour, start: config.quietStartHour, end: config.quietEndHour) {
@@ -129,16 +133,17 @@ enum WorkflowMonitor {
         manualCalm: Bool
     ) -> (context: WorkflowContext, mode: WorkflowMode, frontmostBundleID: String?) {
         #if canImport(AppKit) && !WINSHIM
-        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        let running = Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        let frontApp = NSWorkspace.shared.frontmostApplication
+        let front = frontApp?.bundleIdentifier
+        let isGame = frontApp.map(isGame) ?? false
         #else
         let front: String? = nil
-        let running: Set<String> = []
+        let isGame = false
         #endif
         let hour = Calendar.current.component(.hour, from: Date())
         let res = evaluate(
             frontmostBundleID: front,
-            runningBundleIDs: running,
+            frontmostIsGame: isGame,
             hasFullscreen: hasFullscreen,
             hour: hour,
             config: config,
@@ -146,4 +151,22 @@ enum WorkflowMonitor {
         )
         return (res.context, res.mode, front)
     }
+
+    #if canImport(AppKit) && !WINSHIM
+    /// 这个 App 是不是游戏：看它自己在 Info.plist 里写的分类（public.app-category.xxx-games）。
+    /// 结果按 bundle ID 记住，不用每次都去读文件。
+    @MainActor private static var gameCache: [String: Bool] = [:]
+
+    @MainActor static func isGame(_ app: NSRunningApplication) -> Bool {
+        let id = app.bundleIdentifier ?? ""
+        if let known = gameCache[id] { return known }
+        var game = false
+        if let url = app.bundleURL, let info = Bundle(url: url)?.infoDictionary,
+           let category = info["LSApplicationCategoryType"] as? String {
+            game = category.hasSuffix("games")
+        }
+        gameCache[id] = game
+        return game
+    }
+    #endif
 }
