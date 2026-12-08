@@ -6,6 +6,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+---
+
+## [0.7.2] - 2026-12-08
+
 ### Added
 
 - **Stray Cat Visits (`Sources/CatNest/AppStray.swift`)**: Every few companion hours a stray with a random coat and personality drops in for 15 to 30 minutes. It plays, grooms and nuzzles with your cats, and your cats are extra curious about it. It does not take a household slot. Feed it (bowl, treats or hand-fed kibble) and it remembers your home and visits more often. Right-click it and choose "Take It In" to adopt it when there is room. If it pairs with one of your adult cats, it leaves the kitten with you, bringing new coats into the family.
