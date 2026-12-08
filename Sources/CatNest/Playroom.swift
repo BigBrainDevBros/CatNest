@@ -27,6 +27,7 @@ final class Playroom {
     var dogs: [Dog] = []                        // 小狗（见 Dog.swift），也在 Dock 上活动
     /// 你点了一个没解锁的玩具：AppDelegate 看小鱼干够不够，够就扣掉并返回 true
     var onUnlockRequest: (@MainActor (Toy) -> Bool)?
+    var onRefill: (@MainActor (Station) -> Void)?
     private var lastRightX: CGFloat?
     var hidden = false
     private var lastAnchorX: CGFloat?
@@ -194,6 +195,7 @@ final class Playroom {
             }
             cat.noticeRefill(station, now)
         }
+        onRefill?(station)
         requestFrame()
     }
 

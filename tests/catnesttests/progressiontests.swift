@@ -17,6 +17,10 @@ final class ProgressionTests: XCTestCase {
         XCTAssertEqual(w1, w2)
         XCTAssertEqual(w1.count, 2)
         XCTAssertNotEqual(w1[0], w1[1])
+        // Deterministic FNV-1a hash must produce identical values across process launches
+        XCTAssertEqual(DailyWishPlanner.stableHash("2026-12-08"), DailyWishPlanner.stableHash("2026-12-08"))
+        XCTAssertNotEqual(DailyWishPlanner.stableHash("2026-12-08"), DailyWishPlanner.stableHash("2026-12-09"))
+        XCTAssertEqual(DailyWishPlanner.allCompletedBonusFish, 25)
     }
 
     func testSpriteBookLRUCacheBound() {

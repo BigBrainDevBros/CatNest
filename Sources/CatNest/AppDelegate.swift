@@ -100,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         room.tree.onMoved = { [unowned self] in self.persist() }
         room.treats.onBuyRequest = { [unowned self] in self.buyTreats(1) }
         room.onUnlockRequest = { [unowned self] toy in self.unlock(toy) }          // 柜子和玩具
+        room.onRefill = { [unowned self] _ in self.completeWish(.refillBowl) }
         loop = GameLoop(room: room)
         loop.clockNow = { [unowned self] in self.clock.total }
         loop.onBirth = { [unowned self] mother, father in self.birth(mother, father) }
@@ -313,6 +314,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             updateRecord(of: parent) { $0.kids = ($0.kids ?? 0) + 1 }
         }
         addFish(10)
+        awardBadge(.firstLitter)
         writeDiary(L10n.tr("\(mother.name) and \(father.name) had a kitten: \(r.name)", "\(mother.name)和\(father.name)生了一只小猫：\(r.name)", "\(mother.name)和\(father.name)生了一隻小貓：\(r.name)"))
         records.append(r)
         let kitten = makeCat(r)

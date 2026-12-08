@@ -58,11 +58,27 @@ enum WishKind: String, Codable, CaseIterable {
 }
 
 enum DailyWishPlanner {
+    static let allCompletedBonusFish = 25
+
+    /// Deterministic 64-bit FNV-1a hash so daily wishes stay consistent across launches and platforms.
+    static func stableHash(_ text: String) -> UInt64 {
+        var hash: UInt64 = 14695981039346656037
+        for byte in text.utf8 {
+            hash ^= UInt64(byte)
+            hash &*= 1099511628211
+        }
+        return hash
+    }
+
     static func wishes(forDay day: String) -> [WishKind] {
         let all = WishKind.allCases
-        let seed = abs(day.hashValue)
-        let first = all[seed % all.count]
-        let second = all[(seed / all.count + 1) % all.count]
-        return first == second ? [first, all[(seed + 2) % all.count]] : [first, second]
+        let count = UInt64(all.count)
+        let seed = stableHash(day)
+        let firstIdx = Int(seed % count)
+        var secondIdx = Int(((seed / count) + 1) % count)
+        if secondIdx == firstIdx {
+            secondIdx = (firstIdx + 1) % all.count
+        }
+        return [all[firstIdx], all[secondIdx]]
     }
 }

@@ -87,7 +87,33 @@ extension AppDelegate {
         save.completedWishes = Array(done)
         addFish(wish.rewardFish)
         writeDiary(L10n.tr("Daily wish fulfilled: \(wish.title) (+\(wish.rewardFish) fish)", "完成每日心愿：\(wish.title)（+\(wish.rewardFish) 小鱼干）", "完成每日心願：\(wish.title)（+\(wish.rewardFish) 小魚乾）"))
+        if active.allSatisfy({ done.contains($0.rawValue) }) {
+            addFish(DailyWishPlanner.allCompletedBonusFish)
+            audioCues.play(.chime)
+            cats.forEach { $0.spawnHearts(4) }
+            writeDiary(L10n.tr("All daily wishes completed! (+\(DailyWishPlanner.allCompletedBonusFish) bonus fish)", "今日心愿全部完成！（+\(DailyWishPlanner.allCompletedBonusFish) 小鱼干奖励）", "今日心願全部完成！（+\(DailyWishPlanner.allCompletedBonusFish) 小魚乾獎勵）"))
+        }
         persist()
+    }
+
+    func checkMilestones() {
+        if let room {
+            if room.unlockedKinds.count >= ToyKind.allCases.count { awardBadge(.toyCollector) }
+            if room.tree.pieces >= CatTree.maxPieces { awardBadge(.fullTree) }
+        }
+        if clock.total >= 100 * 3600 { awardBadge(.hundredHours) }
+        if cats.contains(where: { $0.affinities.values.contains(where: { $0 >= 0.5 }) }) {
+            awardBadge(.bestFriends)
+        }
+        if NSScreen.screens.count > 1, let primary = NSScreen.screens.first?.frame {
+            if cats.contains(where: { !primary.insetBy(dx: -2, dy: -2).contains($0.pos) }) {
+                awardBadge(.multiScreen)
+            }
+        }
+        let currentBadges = Set(save.unlockedBadges ?? [])
+        if currentBadges.subtracting([BadgeID.catpediaMaster.rawValue]).count >= 8 {
+            awardBadge(.catpediaMaster)
+        }
     }
 
     private static let diaryTodayFormatter: DateFormatter = {
@@ -245,6 +271,7 @@ extension AppDelegate {
         case .zoomies:
             writeDiary(L10n.tr("\(n) had the zoomies", "\(n)精力太旺，来回疯跑", "\(n)精力太旺，來回瘋跑"), key: "zoom-\(cat.id)", every: hour)
         case .sleptOnWindow:
+            awardBadge(.windowAcrobat)
             writeDiary(L10n.tr("\(n) napped on your window", "\(n)在你的窗口上睡着了", "\(n)在你的視窗上睡著了"), key: "win-\(cat.id)", every: hour)
         case .greeted:
             writeDiary(L10n.tr("\(n) ran to greet you", "你回来了，\(n)跑过来迎接", "你回來了，\(n)跑過來迎接"), key: "greet", every: hour / 2)
@@ -272,6 +299,7 @@ extension AppDelegate {
             save.fishClock = lastFish + 600
             addFish(1)
         }
+        checkMilestones()
         guard !save.userHidden, !loop.calmMode, !loop.pausedForWorkflow else { return }
 
         // 2. 你在飞快地打字：连续 6 秒都在敲，就有一只闲着的猫在旁边"踩键盘"
