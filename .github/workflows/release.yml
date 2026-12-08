@@ -26,8 +26,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          gh release upload "$GITHUB_REF_NAME" \
-            "build/CatNest-${VERSION}.zip" \
-            "build/CatNest-${VERSION}.sha256" \
-            "build/CatNest.zip" \
-            --clobber
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" \
+              "build/CatNest-${VERSION}.zip" \
+              "build/CatNest-${VERSION}.sha256" \
+              "build/CatNest.zip" \
+              --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              "build/CatNest-${VERSION}.zip" \
+              "build/CatNest-${VERSION}.sha256" \
+              "build/CatNest.zip" \
+              --title "CatNest ${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi

@@ -6,9 +6,17 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+---
+
+## [0.7.0] - 2026-12-08
+
 ### Added
 
-- **Hidden Promo Code Reward (`Sources/CatNest/PromoStore.swift`)**: Added a new salted SHA-256 promo code entry (`promo-2026-02`, granting `+7,777` fish treats once per save) without storing any plaintext code in source or documentation.
+- **Hidden Promo Code Reward (`Sources/CatNest/PromoStore.swift`, `tests/catnesttests/coretests.swift`)**: Added a new salted SHA-256 promo code entry (`promo-2026-02`, granting `+7,777` fish treats once per save) with persistence and duplicate-redemption unit tests, without storing any plaintext code in source or documentation.
+
+### Changed
+
+- **Automated Release Creation (`.github/workflows/release.yml`, `scripts/build-app.sh`)**: Bumped app version to `0.7.0` and made the GitHub Actions release workflow automatically create the GitHub Release when a new `v*` tag is pushed before uploading universal macOS archive assets.
 
 ---
 
