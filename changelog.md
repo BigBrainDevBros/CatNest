@@ -6,6 +6,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Click-Through Ghost Mode (`Sources/CatNest/PixelInput.swift`, `Sources/CatNest/StatusBarController.swift`, `Sources/CatNest/WinSystem.swift`, `Sources/CatNest/AppDelegate.swift`, `Sources/CatNest/SaveStore.swift`)**: Added a persisted **Ghost Mode (Click-Through)** toggle in the menu bar / tray menu that keeps all pet and toy windows 100% click-through at 55% opacity so pets never interrupt clicks near the Dock or active window edges.
+
 ---
 
 ## [0.7.2] - 2026-12-08

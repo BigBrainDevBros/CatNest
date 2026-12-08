@@ -55,12 +55,29 @@ struct DragTracker {
     }
 }
 
+/// 穿透模式状态：开启后所有宠物/玩具窗口完全忽略鼠标点击并轻微半透明，绝不打断桌面工作流
+@MainActor
+enum GhostMode {
+    static var enabled = false
+    static let alpha: CGFloat = 0.55
+}
+
 /// 透明小窗口要不要接收点击（Mac 和 Windows 的 PetPanel 共用这段逻辑）
 @MainActor
 extension PetPanel {
     /// 根据"鼠标是不是在东西上"决定要不要接收点击（其他地方的点击穿透到下面的窗口）
     /// origin：画布左下角在屏幕上的位置（窗口比画布大时要传，比如猫的窗口）；不传就是窗口左下角
     func updatePassThrough(hitBox: GridBox?, offsetY: CGFloat = 0, origin: CGPoint? = nil, force: Bool = false) {
+        if GhostMode.enabled {
+            if !ignoresMouseEvents { ignoresMouseEvents = true }
+            #if canImport(AppKit) && !WINSHIM
+            if alphaValue != GhostMode.alpha { alphaValue = GhostMode.alpha }
+            #endif
+            return
+        }
+        #if canImport(AppKit) && !WINSHIM
+        if alphaValue != 1 { alphaValue = 1 }
+        #endif
         let ps = CatCanvas.pixelSize
         let m = NSEvent.mouseLocation
         let o = origin ?? frame.origin
@@ -73,6 +90,16 @@ extension PetPanel {
     /// 同上，但一格一格地判断（猫爬架又高又空，用外框的话会挡住后面一大片窗口）。
     /// hit(x, y) 返回 true = 这一格上有东西
     func updatePassThrough(force: Bool = false, hit: (Int, Int) -> Bool) {
+        if GhostMode.enabled {
+            if !ignoresMouseEvents { ignoresMouseEvents = true }
+            #if canImport(AppKit) && !WINSHIM
+            if alphaValue != GhostMode.alpha { alphaValue = GhostMode.alpha }
+            #endif
+            return
+        }
+        #if canImport(AppKit) && !WINSHIM
+        if alphaValue != 1 { alphaValue = 1 }
+        #endif
         let ps = CatCanvas.pixelSize
         let m = NSEvent.mouseLocation
         let gx = Int(floor((m.x - frame.minX) / ps))

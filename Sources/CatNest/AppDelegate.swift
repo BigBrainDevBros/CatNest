@@ -126,8 +126,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.room.refill(self.room.bowl)
             self.room.refill(self.room.fountain)
         }
+        GhostMode.enabled = save.ghostMode == true
         statusBar.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
         statusBar.onToggleCalm = { [unowned self] in self.toggleManualCalm() }
+        statusBar.onToggleGhost = { [unowned self] in self.toggleGhostMode() }
         statusBar.onToggleFullscreen = { [unowned self] in self.toggleHideInFullscreen() }
         statusBar.onTutorial = { [unowned self] in self.startTutorial() }
         statusBar.onCollection = { [unowned self] in self.openCollection() }
@@ -453,6 +455,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func toggleManualCalm() {
         save.calmModeManual = !(save.calmModeManual ?? false)
         evaluateWorkflow(hasFullscreen: !Desk.fullscreenFrames.isEmpty)
+        statusBar.refresh()
+        persist()
+    }
+
+    func toggleGhostMode() {
+        let next = !(save.ghostMode ?? false)
+        save.ghostMode = next
+        GhostMode.enabled = next
         statusBar.refresh()
         persist()
     }
@@ -787,6 +797,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         catCount: cats.count,
                         hideInFullscreen: save.hideInFullscreen ?? false,
                         calmMode: loop.calmMode,
+                        ghostMode: save.ghostMode == true,
                         workflowLabel: workflowContext == .normal ? nil : workflowContext.displayName,
                         walkDogTitle: walk == nil ? dogMostWantingWalk.map {
                             L10n.tr("Walk \($0.name)", "带\($0.name)去散步", "帶\($0.name)去散步")

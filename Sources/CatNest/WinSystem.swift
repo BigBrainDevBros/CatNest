@@ -69,13 +69,14 @@ final class StatusBarController {
     var onRedeemPromo: (@MainActor () -> Void)?
     var onToggleFullscreen: (@MainActor () -> Void)?
     var onToggleCalm: (@MainActor () -> Void)?
+    var onToggleGhost: (@MainActor () -> Void)?
     var onSettings: (@MainActor () -> Void)?
     var onCollection: (@MainActor () -> Void)?
     var onUpdate: (@MainActor () -> Void)?             // 一键更新目前只有 Mac 版         // 图鉴面板目前只有 Mac 版           // 设置面板目前只有 Mac 版，托盘里先不放
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
 
     private enum Item: Int {
-        case feed = 1, treats, shop, tutorial, toggle, quit, walk, redeem, fullscreen, calm
+        case feed = 1, treats, shop, tutorial, toggle, quit, walk, redeem, fullscreen, calm, ghost
         case language = 100           // 100 + 第几种语言
     }
 
@@ -135,6 +136,9 @@ final class StatusBarController {
                                   title: info.workflowLabel.map { L10n.tr("Calm Mode (\($0))", "安静模式（\($0)）", "安靜模式（\($0)）") }
                                       ?? L10n.tr("Calm Mode", "安静模式", "安靜模式"),
                                   checked: info.calmMode))
+        items.append(WinMenuEntry(id: Item.ghost.rawValue,
+                                  title: L10n.tr("Ghost Mode (Click-Through)", "穿透模式（不挡点击）", "穿透模式（不擋點擊）"),
+                                  checked: info.ghostMode))
         items.append(WinMenuEntry(id: Item.tutorial.rawValue, title: L10n.tr("Show Tutorial", "新手教程", "新手教學")))
         items.append(WinMenuEntry(id: -1, title: L10n.tr("Language", "语言", "語言"),
                                   children: AppLanguage.allCases.enumerated().map { i, lang in
@@ -158,6 +162,7 @@ final class StatusBarController {
         case .redeem: onRedeemPromo?()
         case .fullscreen: onToggleFullscreen?()
         case .calm: onToggleCalm?()
+        case .ghost: onToggleGhost?()
         case .tutorial: onTutorial?()
         case .toggle: onToggleHidden?()
         case .quit: NSApp.terminate(nil)

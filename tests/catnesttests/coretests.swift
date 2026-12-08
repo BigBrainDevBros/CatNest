@@ -221,6 +221,7 @@ final class CoreTests: XCTestCase {
         save.fish = 420
         save.immortalMode = true
         save.soundEnabled = false
+        save.ghostMode = true
         let code = try SaveCodec.encode(save)
         XCTAssertTrue(code.hasPrefix("CN1:"))
 
@@ -228,6 +229,7 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(decoded.name, save.name)
         XCTAssertEqual(decoded.fish, 420)
         XCTAssertEqual(decoded.immortalMode, true)
+        XCTAssertEqual(decoded.ghostMode, true)
 
         let tampered = String(code.dropLast(1)) + (code.last == "a" ? "b" : "a")
         XCTAssertThrowsError(try SaveCodec.decode(tampered)) { err in

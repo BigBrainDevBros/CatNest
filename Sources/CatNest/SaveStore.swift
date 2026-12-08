@@ -68,6 +68,7 @@ struct SaveData: Codable {
     var dogs: [DogRecord]? = nil    // 小狗（老存档没有 = 没养狗）
     var workflowConfig: WorkflowConfig? = nil
     var calmModeManual: Bool? = nil
+    var ghostMode: Bool? = nil
     var immortalMode: Bool? = nil
     var soundEnabled: Bool? = nil
     var soundVolume: Double? = nil
@@ -86,7 +87,7 @@ struct SaveData: Codable {
         case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language, tutorialDone
         case fish, fishClock, unlockedToys, diary, departed, departCheckAt
         case feederLevel, feederStock, tankLevel, treePieces, treeOffset, redeemedPromos, hideInFullscreen, dailyBonusDay, dogs
-        case workflowConfig, calmModeManual, immortalMode, soundEnabled, soundVolume, launchAtLogin, ownerHabits
+        case workflowConfig, calmModeManual, ghostMode, immortalMode, soundEnabled, soundVolume, launchAtLogin, ownerHabits
         case unlockedAccessories, unlockedThemes, activeTheme, unlockedBadges, wishDay, completedWishes
         case strayNextAt, strayFriend
     }
@@ -169,6 +170,7 @@ extension SaveData {
         dogs = try c.decodeIfPresent([DogRecord].self, forKey: .dogs)
         workflowConfig = try c.decodeIfPresent(WorkflowConfig.self, forKey: .workflowConfig)
         calmModeManual = try c.decodeIfPresent(Bool.self, forKey: .calmModeManual)
+        ghostMode = try c.decodeIfPresent(Bool.self, forKey: .ghostMode)
         immortalMode = try c.decodeIfPresent(Bool.self, forKey: .immortalMode)
         soundEnabled = try c.decodeIfPresent(Bool.self, forKey: .soundEnabled)
         soundVolume = try c.decodeIfPresent(Double.self, forKey: .soundVolume)

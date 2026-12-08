@@ -27,6 +27,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let settingsItem = NSMenuItem()
     private let toggleItem = NSMenuItem()
     private let calmItem = NSMenuItem()
+    private let ghostItem = NSMenuItem()
     private let fullscreenItem = NSMenuItem()
     private let languageItem = NSMenuItem()
     private let languageMenu = NSMenu()
@@ -44,6 +45,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     var onSettings: (@MainActor () -> Void)?
     var onToggleHidden: (@MainActor () -> Void)?
     var onToggleCalm: (@MainActor () -> Void)?
+    var onToggleGhost: (@MainActor () -> Void)?
     var onToggleFullscreen: (@MainActor () -> Void)?
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
     var onUpdate: (@MainActor () -> Void)?          // 一键更新到新版本
@@ -112,6 +114,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         calmItem.image = NSImage(systemSymbolName: "moon.zzz", accessibilityDescription: nil)
         calmItem.target = self
         menu.addItem(calmItem)
+
+        ghostItem.action = #selector(ghostClicked)
+        ghostItem.image = NSImage(systemSymbolName: "hand.raised.slash", accessibilityDescription: nil)
+        ghostItem.target = self
+        menu.addItem(ghostItem)
 
         fullscreenItem.action = #selector(fullscreenClicked)
         fullscreenItem.target = self
@@ -199,6 +206,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             L10n.tr("Calm Mode (\($0))", "安静模式（\($0)）", "安靜模式（\($0)）")
         } ?? L10n.tr("Calm Mode", "安静模式", "安靜模式")
         calmItem.state = info.calmMode ? .on : .off
+        ghostItem.title = L10n.tr("Ghost Mode (Click-Through)", "穿透模式（不挡点击）", "穿透模式（不擋點擊）")
+        ghostItem.state = info.ghostMode ? .on : .off
         languageItem.title = L10n.tr("Language", "语言", "語言")
         redeemItem.title = L10n.tr("Redeem Code…", "兑换码…", "兌換碼…")
         tutorialItem.title = L10n.tr("Show Tutorial", "新手教程", "新手教學")
@@ -232,6 +241,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func settingsClicked() { onSettings?() }
     @objc private func toggleClicked() { onToggleHidden?() }
     @objc private func calmClicked() { onToggleCalm?() }
+    @objc private func ghostClicked() { onToggleGhost?() }
     @objc private func updateClicked() { onUpdate?() }
     @objc private func fullscreenClicked() { onToggleFullscreen?() }
     @objc private func languageSelected(_ sender: NSMenuItem) {
