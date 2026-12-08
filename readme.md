@@ -129,4 +129,4 @@ Package a universal `.app` bundle using the build script:
 ./scripts/build-app.sh
 ```
 
-See [readme.zh-cn.md](readme.zh-cn.md) for the full gameplay manual, debug flags, and source file map.
+See [Gameplay And Developer Guide](docs/guide.md) ([简体中文](docs/guide.zh-cn.md)) for the full gameplay manual, debug flags, and source file map.

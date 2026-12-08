@@ -98,13 +98,20 @@ enum DevTools {
     /// 用假数据把信息面板画成一张 2 倍图，检查样子用
     static func exportPanelPreview(to path: String) {
         let view = InfoPanelView(frame: NSRect(origin: .zero, size: InfoPanelView.size))
-        view.info = MenuInfo(title: "", coatLine: "", companionLine: "", growthLine: "再陪 2 小时 46 分钟长成小猫",
-                             fedLine: "上次喂食：3 分钟前", isHidden: false, name: "奶茶", stageName: "奶猫",
-                             coatSummary: "奶油色 · 大面积白斑", companionText: "7 小时 14 分钟",
+        view.info = MenuInfo(title: "", coatLine: "", companionLine: "",
+                             growthLine: L10n.tr("2h 46m left to become a kitten", "再陪 2 小时 46 分钟长成小猫", "再陪 2 小時 46 分鐘長成小貓"),
+                             fedLine: L10n.tr("Last fed: 3m ago", "上次喂食：3 分钟前", "上次餵食：3 分鐘前"),
+                             isHidden: false,
+                             name: L10n.tr("Mochi", "奶茶", "奶茶"),
+                             stageName: L10n.tr("Tiny Kitten", "奶猫", "奶貓"),
+                             coatSummary: L10n.tr("Cream · Heavy white", "奶油色 · 大面积白斑", "奶油色 · 大面積白斑"),
+                             companionText: L10n.tr("7h 14m", "7 小时 14 分钟", "7 小時 14 分鐘"),
                              growthProgress: 0.72, feedCount: 5, cabinetOpen: false,
                              fullness: 0.62, energy: 0.85, mood: 0.7, bondLevel: 2,
-                             bondLine: "下一级：\(Needs.unlocks[2])", sexSymbol: "♀", canAdopt: true, canRename: true, hydration: 0.4, foodLevel: 0.75, waterLevel: 0.5, sizePercent: 100,
-                             fish: 23, nextToyPrice: 20, traitLine: "性格：贪吃、粘人 · 最爱：？？？")
+                             bondLine: L10n.tr("Next: \(Needs.unlocks[2])", "下一级：\(Needs.unlocks[2])", "下一級：\(Needs.unlocks[2])"),
+                             sexSymbol: "♀", canAdopt: true, canRename: true, hydration: 0.4, foodLevel: 0.75, waterLevel: 0.5, sizePercent: 100,
+                             fish: 23, nextToyPrice: 20,
+                             traitLine: L10n.tr("Traits: Foodie, Clingy · Fav: ???", "性格：贪吃、粘人 · 最爱：？？？", "性格：貪吃、黏人 · 最愛：？？？"))
         let coat = Coat(base: .cream, tabby: false, whiteSpotting: 0.7)
         let grid = CatArtist(coat: coat, dims: LifeStage.kitten.dims).draw(SpriteKey(pose: .sit))
         view.portrait = grid.makeCroppedImage(palette: Palette(coat: coat))?.image

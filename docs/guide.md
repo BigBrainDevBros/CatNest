@@ -1,0 +1,48 @@
+# CatNest Gameplay And Developer Guide
+
+English | [简体中文](guide.zh-cn.md) | [Back To Home](../readme.md)
+
+## Gameplay
+
+When you open CatNest for the first time, a 9-step tutorial walks you through the cat, food bowl, water dispenser, treat shelf, and toy cabinet. You can skip it at any time or replay it from the menu bar paw icon (`Tutorial`).
+
+- **Menu Bar Paw Icon**: Shows your cat's name, coat, companion time, and time until the next growth stage. Includes quick actions to refill food/water, hide/show, or quit.
+- **Right-Click Info Panel**: Right-click any cat, toy, or cabinet to open the info panel with portrait, name, stage, companion progress, feeding log, and quick buttons.
+- **Click**: Pet the cat (shows hearts; wakes sleeping cats).
+- **Drag**: Pick up the cat by the scruff and drop it (flicking adds momentum).
+- **Autonomous Behavior**: Cats walk, sit, groom, loaf, and sleep above the Dock, occasionally hopping onto the top edge of the frontmost window.
+- **Growth**: Grows into a kitten after 10 companion hours and an adult cat after 40 hours.
+- **Fullscreen Handling**: Drops to the bottom of the screen when an app enters fullscreen and hops back onto the Dock when exiting.
+
+### More Interactions
+
+- **Press And Hold**: Strokes the cat continuously, raising mood.
+- **Scroll Wheel Over Cat**: Belly rub interaction.
+- **Shake While Holding**: Makes the cat dizzy with stars upon release.
+- **Fast Mouse Movement Nearby**: Cat pounces toward the cursor.
+
+### Multiple Cats And Kittens
+
+- Click **Adopt Cat** in the panel to adopt another cat. Each cat has its own name, coat, sex, state, and bond level.
+- Cats can be renamed once before adulthood via the **Rename** button (up to 8 characters).
+- Two adult cats of opposite sexes that rub against each other 5 times (while fed and in good mood) can have a kitten with inherited coat traits and slight random variation.
+
+## Fish Shop And Progression
+
+- Earn fish by petting, feeding, and spending companion time with your cats.
+- Spend fish in the **Fish Shop** to upgrade the Auto Feeder, Big Water Tank, Cat Tree, Cat Treats, Catnip, and unlock new toys.
+- **Redeem Codes**: Enter gift codes in the panel's **Redeem** dialog for bonus fish or special items.
+
+## Source Map (`Sources/CatNest/`)
+
+- `AppDelegate.swift`: Menu bar status item, panel lifecycle, and global hotkeys.
+- `CatWindow.swift` / `CatController.swift`: Transparent overlay window, physics, and autonomous state machine.
+- `CatArtist.swift` / `Coat.swift`: Procedural pixel-art cat renderer and coat genetics.
+- `InfoPanelView.swift`: Right-click status panel, progress bars, and action buttons.
+- `ShopView.swift`: Fish Shop UI and upgrades.
+- `L10n.swift`: English, Simplified Chinese, and Traditional Chinese localization.
+- `DevTools.swift`: CLI preview generators (`--panel-preview`, `--shop-preview`, `--iconset`).
+
+## Packaging As An App Bundle
+
+Run `./scripts/build-app.sh` on macOS to compile a universal `.app` bundle.
