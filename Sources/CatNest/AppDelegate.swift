@@ -236,6 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         cat.quirk = r.quirk
         cat.affinities = r.affinities ?? [:]
         cat.favToy = r.favToy.flatMap(ToyKind.init(rawValue:))
+        cat.equippedAccessory = r.equippedAccessory
         cat.onEvent = { [unowned self, unowned cat] event in self.handle(event, from: cat) }
         cat.onRightClick = { [unowned self, unowned cat] in self.showPanel(for: cat, near: cat.spriteFrame) }
         return cat

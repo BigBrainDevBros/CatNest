@@ -28,6 +28,8 @@ enum Ink: UInt8, CaseIterable {
     case fur, furShade, furCream, dogNose, collar, collarTag
     case sky, skyLight, cloud, cloudShade, hill, hillDark, grass, grassDark, grassLight
     case dirt, dirtDark, flowerY, flowerW, flowerP, trunk, trunkDark, ball, ballLine
+    // 猫咪饰品颜料
+    case accessoryPrimary, accessoryAccent
 }
 
 /// 一个像素：位置 + 颜料

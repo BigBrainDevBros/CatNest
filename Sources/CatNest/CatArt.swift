@@ -67,13 +67,15 @@ struct CatArtist {
     let dims: Dims
     var legWidth: Int           // 腿有几格宽（描边另算），默认看成长阶段，见 Growth.swift
     var bigPaws: Bool           // 脚底往前多一格，像小脚掌
+    var accessory: Accessory?   // 佩戴中的饰品
 
     /// legWidth / bigPaws 不传就用这个成长阶段的默认值（传进来是给 --leg-compare 对比图用的）
-    init(coat: Coat, dims: Dims, legWidth: Int? = nil, bigPaws: Bool? = nil) {
+    init(coat: Coat, dims: Dims, legWidth: Int? = nil, bigPaws: Bool? = nil, accessory: Accessory? = nil) {
         self.coat = coat
         self.dims = dims
         self.legWidth = legWidth ?? dims.legW
         self.bigPaws = bigPaws ?? dims.paws
+        self.accessory = accessory
     }
 
     private var foot: Int { CatCanvas.footY }
@@ -617,7 +619,64 @@ struct CatArtist {
         }
         g[c - gap - 1, noseY] = .blush
         g[c + gap + 1, noseY] = .blush
+        if let accessory {
+            drawAccessory(&g, accessory, x0: x0, y0: y0, w: w, h: h, c: c, gap: gap, eyeY: eyeY)
+        }
         g.anchor = (c, y0)          // 记下嘴的位置（叼玩具用）
+    }
+
+    private func drawAccessory(_ g: inout PixelGrid, _ accessory: Accessory,
+                               x0: Int, y0: Int, w: Int, h: Int, c: Int, gap: Int, eyeY: Int) {
+        switch accessory {
+        case .redCollar:
+            for x in (c - 2)...(c + 2) { g[x, y0] = .accessoryPrimary }
+            g[c, y0] = .accessoryAccent
+        case .goldBell:
+            for x in (c - 2)...(c + 2) { g[x, y0] = .accessoryPrimary }
+            g[c, max(0, y0 - 1)] = .accessoryAccent
+        case .bowTie:
+            for x in (c - 2)...(c + 2) { g[x, y0] = .accessoryPrimary }
+            g[c, y0] = .accessoryAccent
+            g[c - 2, max(0, y0 - 1)] = .accessoryPrimary
+            g[c + 2, max(0, y0 - 1)] = .accessoryPrimary
+        case .bandana:
+            for x in (c - 2)...(c + 2) { g[x, y0] = .accessoryPrimary }
+            for x in (c - 1)...(c + 1) { g[x, max(0, y0 - 1)] = .accessoryPrimary }
+            g[c, max(0, y0 - 1)] = .accessoryAccent
+        case .knitScarf:
+            for x in (c - 3)...(c + 3) { g[x, y0] = (x - c) % 2 == 0 ? .accessoryPrimary : .accessoryAccent }
+            g[c + 2, max(0, y0 - 1)] = .accessoryPrimary
+            g[c + 2, max(0, y0 - 2)] = .accessoryAccent
+        case .tinyCrown:
+            let top = y0 + h
+            for x in (c - 2)...(c + 2) { g[x, top] = .accessoryPrimary }
+            g[c - 2, top + 1] = .accessoryPrimary
+            g[c, top + 1] = .accessoryPrimary
+            g[c + 2, top + 1] = .accessoryPrimary
+            g[c, top] = .accessoryAccent
+        case .leafHat:
+            let top = y0 + h
+            g[c - 1, top] = .accessoryPrimary
+            g[c, top] = .accessoryAccent
+            g[c + 1, top] = .accessoryPrimary
+            g[c, top + 1] = .accessoryPrimary
+            g[c + 1, top + 1] = .accessoryAccent
+        case .pixelGlasses:
+            for ex in [c - gap, c + gap] {
+                g[ex - 1, eyeY + 1] = .accessoryPrimary
+                g[ex, eyeY + 1] = .accessoryPrimary
+                g[ex + 1, eyeY + 1] = .accessoryPrimary
+                g[ex, eyeY] = .accessoryPrimary
+                g[ex - 1, eyeY] = .accessoryAccent
+            }
+            g[c, eyeY + 1] = .accessoryPrimary
+        case .inkRibbon:
+            let top = y0 + h
+            for x in (c - 2)...(c + 2) { g[x, top] = .accessoryPrimary }
+            g[c, top] = .accessoryAccent
+            g[c - 3, top - 1] = .accessoryPrimary
+            g[c + 3, top - 1] = .accessoryPrimary
+        }
     }
 
     private func drawBowl(_ g: inout PixelGrid, x0: Int, y0: Int) {
@@ -654,7 +713,7 @@ final class SpriteBook {
 
     init(artist: CatArtist) {
         self.artist = artist
-        palette = Palette(coat: artist.coat)
+        palette = Palette(coat: artist.coat, accessory: artist.accessory)
         heart = PixelGrid.fromRows([".#.#.", "#o###", "#####", ".###.", "..#.."],
                                    main: .heart, highlight: .heartLight).makeImage(palette: palette)
         zzz = PixelGrid.fromRows(["####", "..#.", ".#..", "####"],
@@ -663,17 +722,17 @@ final class SpriteBook {
 
     var cacheCount: Int { cache.count }
 
-    /// 换毛色或长大时调用：清空缓存
+    /// 换毛色、饰品或长大时调用：清空缓存
     func update(artist: CatArtist) {
         self.artist = artist
-        palette = Palette(coat: artist.coat)
+        palette = Palette(coat: artist.coat, accessory: artist.accessory)
         cache.removeAll()
         order.removeAll()
     }
 
     func sprite(_ key: SpriteKey) -> Sprite {
         if let s = cache[key] {
-            if let idx = order.firstIndex(of: key) {
+            if order.last != key, let idx = order.firstIndex(of: key) {
                 order.remove(at: idx)
                 order.append(key)
             }

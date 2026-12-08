@@ -176,7 +176,7 @@ struct Coat: Codable, Equatable {
 struct Palette {
     private var table: [RGB]
 
-    init(coat: Coat) {
+    init(coat: Coat, accessory: Accessory? = nil) {
         let base = coat.base.rgb
         let dark = base.luminance < 0.35          // 深色猫：眼睛用亮黄色才看得见
         var t = [RGB](repeating: RGB(0, 0, 0), count: Ink.allCases.count)
@@ -226,6 +226,8 @@ struct Palette {
             (.trunk, 0x8A5A3B), (.trunkDark, 0x6A4129), (.ball, 0xD7F05A), (.ballLine, 0xF8FFE0),
         ]
         for (ink, hex) in fixed { set(ink, RGB(hex: hex)) }
+        set(.accessoryPrimary, accessory?.primaryRGB ?? RGB(hex: 0xD94B5A))
+        set(.accessoryAccent, accessory?.accentRGB ?? RGB(hex: 0xF2C14E))
         table = t
     }
 

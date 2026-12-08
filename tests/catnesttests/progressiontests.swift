@@ -49,4 +49,24 @@ final class ProgressionTests: XCTestCase {
         let info = DeskSeason.currentKey()
         XCTAssertTrue(info.key.hasSuffix("-\(info.season.rawValue)"))
     }
+
+    func testAccessoryRenderingAcrossAllItems() {
+        let coat = Coat(base: .orange, tabby: false, whiteSpotting: 0)
+        let plainGrid = CatArtist(coat: coat, dims: LifeStage.adult.dims).draw(SpriteKey(pose: .sit))
+        for acc in Accessory.allCases {
+            let accGrid = CatArtist(coat: coat, dims: LifeStage.adult.dims, accessory: acc).draw(SpriteKey(pose: .sit))
+            var foundAccessoryInk = false
+            for y in 0..<accGrid.height {
+                for x in 0..<accGrid.width {
+                    let ink = accGrid[x, y]
+                    if ink == .accessoryPrimary || ink == .accessoryAccent {
+                        foundAccessoryInk = true
+                    }
+                }
+            }
+            XCTAssertTrue(foundAccessoryInk, "Accessory \(acc.rawValue) should draw visible pixels")
+            XCTAssertNotNil(plainGrid.boundingBox)
+            XCTAssertNotNil(accGrid.boundingBox)
+        }
+    }
 }

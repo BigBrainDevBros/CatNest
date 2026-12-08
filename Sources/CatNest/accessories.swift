@@ -60,4 +60,17 @@ enum Accessory: String, Codable, CaseIterable {
         case .inkRibbon: return RGB(hex: 0x3D4652)
         }
     }
+
+    var accentRGB: RGB {
+        switch self {
+        case .redCollar, .goldBell: return RGB(hex: 0xFFE27A)
+        case .bowTie: return RGB(hex: 0xFAF0E6)
+        case .bandana: return RGB(hex: 0x9BC7F5)
+        case .knitScarf: return RGB(hex: 0xF7C68E)
+        case .leafHat: return RGB(hex: 0x9EE08A)
+        case .pixelGlasses: return RGB(hex: 0x8ED8F8)
+        case .inkRibbon: return RGB(hex: 0xD8E1EB)
+        case .tinyCrown: return RGB(hex: 0xFF5C7C)
+        }
+    }
 }

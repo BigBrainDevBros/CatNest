@@ -133,12 +133,16 @@ extension AppDelegate {
                 var list = Set(self.save.unlockedAccessories ?? [])
                 list.insert(acc.rawValue)
                 self.save.unlockedAccessories = Array(list)
+                self.panelCat.equippedAccessory = acc
                 self.updateRecord(of: self.panelCat) { $0.equippedAccessory = acc }
                 self.awardBadge(.accessoryFan)
+                self.infoPanel.refreshIfVisible()
                 self.persist()
             }
             panel.onEquipAccessory = { [unowned self] acc in
+                self.panelCat.equippedAccessory = acc
                 self.updateRecord(of: self.panelCat) { $0.equippedAccessory = acc }
+                self.infoPanel.refreshIfVisible()
                 self.persist()
             }
             panel.onBuyOrSelectTheme = { [unowned self] theme in

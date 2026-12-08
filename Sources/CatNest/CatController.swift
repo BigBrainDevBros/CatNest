@@ -37,6 +37,9 @@ final class CatController: NSObject, PixelMouseHandler {
     var stage: LifeStage {
         didSet { if stage != oldValue { rebuildArt() } }
     }
+    var equippedAccessory: Accessory? {
+        didSet { if equippedAccessory != oldValue { rebuildArt(); requestFrame() } }
+    }
     var onRightClick: (@MainActor () -> Void)?     // 右键猫：弹出信息面板
     weak var room: Playroom?            // 柜子和玩具
     var debugSleepOnLand = false
@@ -298,7 +301,7 @@ final class CatController: NSObject, PixelMouseHandler {
     // MARK: - 画面
 
     private func rebuildArt() {
-        book.update(artist: CatArtist(coat: coat, dims: stage.dims))
+        book.update(artist: CatArtist(coat: coat, dims: stage.dims, accessory: equippedAccessory))
         let stand = book.sprite(SpriteKey(pose: .stand)).box
         let sit = book.sprite(SpriteKey(pose: .sit)).box
         halfWidth = CGFloat(stand.width) * ps / 2
