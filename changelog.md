@@ -6,6 +6,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Hidden Promo Code Reward (`Sources/CatNest/PromoStore.swift`)**: Added a new salted SHA-256 promo code entry (`promo-2026-02`, granting `+7,777` fish treats once per save) without storing any plaintext code in source or documentation.
+
 ---
 
 ## [0.6.3] - 2026-12-08

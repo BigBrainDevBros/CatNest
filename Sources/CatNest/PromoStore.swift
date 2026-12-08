@@ -27,6 +27,13 @@ enum PromoStore {
             digestHex: "fd65e5944093fb03836155a5e0074aa3c473159457046b87ac23531376e0f837",
             fishReward: 2026,
             treatReward: 0
+        ),
+        Entry(
+            id: "promo-2026-02",
+            salt: "d6aa6e56c9889b39",
+            digestHex: "bd5007a31ea27935c597c12bfdaa87f8c10e7a1123bbab56ed7f31eb8859c54f",
+            fishReward: 7777,
+            treatReward: 0
         )
     ]
 

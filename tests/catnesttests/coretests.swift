@@ -22,6 +22,43 @@ final class CoreTests: XCTestCase {
         )
     }
 
+    func testPromoRedemptionPersistenceAndDuplicatePrevention() throws {
+        let salt = "persistsalt"
+        let code = "SAMPLE7777"
+        let digest = PromoStore.digestHex(salt: salt, normalizedCode: code)
+        let entries = [
+            PromoStore.Entry(id: "promo-test-7777", salt: salt, digestHex: digest, fishReward: 7777, treatReward: 0)
+        ]
+
+        var save = SaveData.newCat()
+        save.fish = 50
+        let first = PromoStore.redeem("  sample7777  ", alreadyRedeemed: Set(save.redeemedPromos ?? []), entries: entries)
+        guard case .redeemed(let id, let fishReward, let treatReward) = first else {
+            return XCTFail("Expected successful promo redemption, got \(first)")
+        }
+        XCTAssertEqual(id, "promo-test-7777")
+        XCTAssertEqual(fishReward, 7777)
+        XCTAssertEqual(treatReward, 0)
+
+        var redeemed = save.redeemedPromos ?? []
+        redeemed.append(id)
+        save.redeemedPromos = redeemed
+        save.fish = (save.fish ?? 0) + fishReward
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let encoded = try encoder.encode(save)
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let reloaded = try decoder.decode(SaveData.self, from: encoded)
+        XCTAssertEqual(reloaded.fish, 7827)
+        XCTAssertEqual(reloaded.redeemedPromos, ["promo-test-7777"])
+
+        let second = PromoStore.redeem("SAMPLE7777", alreadyRedeemed: Set(reloaded.redeemedPromos ?? []), entries: entries)
+        XCTAssertEqual(second, .alreadyRedeemed)
+    }
+
     func testNeedsTickAndBondLevels() {
         var needs = Needs()
         XCTAssertEqual(needs.level, 0)
