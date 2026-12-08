@@ -40,7 +40,7 @@ Right-click any pet (or use the menu bar pawprint icon) to check needs, bond lev
 
 ### Cats, Coats, And Cat Tree
 
-Kittens grow through life stages, inherit coat genetics and personalities, and share up to **6 pets** per household (at most 4 cats and 4 dogs). Spend fish treats to build a 7-piece **Cat Tree** where cats climb, scratch, nap in the hammock, or hide in the condo.
+Kittens grow through life stages, inherit coat genetics and personalities, and there is no limit on cats (each pair has at most 2 kittens, and close relatives never breed; dogs are capped at 4). Spend fish treats to build a 7-piece **Cat Tree** where cats climb, scratch, nap in the hammock, or hide in the condo.
 
 ![Cat Sprites, Coats, And Growth Stages](docs/cats.png)
 

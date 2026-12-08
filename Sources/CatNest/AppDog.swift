@@ -20,11 +20,9 @@ extension AppDelegate {
     /// 一次散步多长（秒）。--debug-fast 时 40 秒
     var walkDuration: Double { options.debugFast ? 40 : 180 }
 
-    var petCount: Int { records.count + dogRecords.count }
-
-    /// 还能不能再养一只：这一种不到 4 只，而且猫狗加起来不到 6 只
+    /// 还能不能再养一只：猫随便养；狗不到 4 只就行
     func hasRoom(forCat: Bool) -> Bool {
-        (forCat ? records.count : dogRecords.count) < Household.maxPerKind && petCount < Household.maxPets
+        forCat || dogRecords.count < Household.maxDogs
     }
 
     var dogs: [Dog] { room.dogs }
@@ -32,7 +30,7 @@ extension AppDelegate {
     // MARK: - 启动、存档
 
     func setupDogs() {
-        dogRecords = Array((save.dogs ?? []).prefix(Household.maxPerKind))
+        dogRecords = Array((save.dogs ?? []).prefix(Household.maxDogs))
         dogPanel = DogPanelController()
         dogPanel.infoProvider = { [unowned self] in self.dogPanelInfo() }
         dogPanel.onWalk = { [unowned self] in
@@ -185,16 +183,14 @@ extension AppDelegate {
     func dogShopItem() -> ShopItem {
         let full = !hasRoom(forCat: false)
         let detail: String
-        if dogRecords.count >= Household.maxPerKind {
-            detail = L10n.tr("You already have 4 dogs\n(at most 4 of each kind)", "已经有 4 只狗了\n（每种最多 4 只）", "已經有 4 隻狗了\n（每種最多 4 隻）")
-        } else if full {
-            detail = L10n.tr("Your home is full\n(at most 6 pets)", "家里满了\n（猫狗加起来最多 6 只）", "家裡滿了\n（貓狗加起來最多 6 隻）")
+        if full {
+            detail = L10n.tr("You already have 4 dogs\n(at most 4 dogs)", "已经有 4 只狗了\n（狗最多 4 只）", "已經有 4 隻狗了\n（狗最多 4 隻）")
         } else {
             detail = L10n.tr("This one: \(nextDogLook.summary)\nTake it for walks!", "这一只：\(nextDogLook.summary)\n记得带它出去散步", "這一隻：\(nextDogLook.summary)\n記得帶牠出去散步")
         }
         return ShopItem(id: .dog, icon: DogArtBook(look: nextDogLook, base: room.art.palette).portrait(),
                         name: L10n.tr("Adopt a Puppy", "领养小狗", "領養小狗"), detail: detail,
-                        levelText: "\(dogRecords.count)/\(Household.maxPerKind)",
+                        levelText: "\(dogRecords.count)/\(Household.maxDogs)",
                         price: full ? nil : nextDogPrice,
                         buttonTitle: full ? L10n.tr("Home is full", "家里满了", "家裡滿了") : L10n.tr("Adopt", "领养", "領養"),
                         available: !full && nextDogPrice != nil)

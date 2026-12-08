@@ -106,6 +106,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let ra = self.record(of: a), let rb = self.record(of: b) else { return false }
             return Kinship.related(ra, rb)
         }
+        loop.kittensTogether = { [unowned self] a, b in
+            guard let ra = self.record(of: a), let rb = self.record(of: b) else { return 0 }
+            return Kinship.kittens(of: ra, and: rb, among: self.records)
+        }
         for (i, record) in records.enumerated() {
             let cat = makeCat(record)
             if i == 0 { cat.debugPlayKind = options.debugPlay }

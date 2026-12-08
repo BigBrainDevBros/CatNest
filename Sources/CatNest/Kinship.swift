@@ -13,6 +13,15 @@ enum Kinship {
         return !pa.isDisjoint(with: pb)                         // 有同一个爸爸或妈妈
     }
 
+    /// a 和 b 一起生过几只小猫（在 records 里数爸妈正好是它俩的猫）
+    static func kittens(of a: CatRecord, and b: CatRecord, among records: [CatRecord]) -> Int {
+        let ka = selfKeys(a), kb = selfKeys(b)
+        return records.filter { kid in
+            let p = parentKeys(kid)
+            return !p.isDisjoint(with: ka) && !p.isDisjoint(with: kb)
+        }.count
+    }
+
     /// 能认出"这只猫"的记号：id 和名字
     private static func selfKeys(_ r: CatRecord) -> Set<String> {
         [r.id.uuidString, r.name]

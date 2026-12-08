@@ -281,5 +281,12 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(Kinship.related(mom, dad))
         XCTAssertFalse(Kinship.related(kid2, stray))
         XCTAssertFalse(Kinship.related(dad, halfSib))
+
+        // 每一对最多 2 只：团子和年糕一起生了 3 个记录里的孩子（芝麻、豆包、奶茶），团子和流浪猫生了 1 个
+        let all = [mom, dad, kid1, kid2, kid3, stray, halfSib]
+        XCTAssertEqual(Kinship.kittens(of: mom, and: dad, among: all), 3)
+        XCTAssertEqual(Kinship.kittens(of: dad, and: mom, among: all), 3)
+        XCTAssertEqual(Kinship.kittens(of: mom, and: stray, among: all), 1)
+        XCTAssertEqual(Kinship.kittens(of: dad, and: stray, among: all), 0)
     }
 }

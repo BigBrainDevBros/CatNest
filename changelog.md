@@ -13,6 +13,7 @@ All notable changes, features, and fixes for this project are documented in this
 ### Changed
 
 - **No Breeding Between Close Relatives (`Sources/CatNest/Kinship.swift`)**: Parents and children, and siblings or half-siblings, no longer have kittens together. Kittens now also record their parents' IDs.
+- **No Cat Limit, Two Kittens Per Pair (`Sources/CatNest/Dog.swift`, `Sources/CatNest/CatInteract.swift`)**: There is no longer a cap on cats. Instead of each cat having at most 2 kittens in its life, each pair of cats can have at most 2 kittens together. Dogs are still capped at 4, and no longer share a total limit with cats.
 
 ---
 

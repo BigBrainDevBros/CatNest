@@ -31,11 +31,8 @@ final class GameLoop: NSObject {
     var onBirth: (@MainActor (CatController, CatController) -> Void)?
     /// 两只猫是不是近亲（由 AppDelegate 根据存档判断）。近亲不生小猫
     var areRelated: (@MainActor (CatController, CatController) -> Bool)?
-    /// 还能不能再生一只小猫：家里的猫不到 4 只，而且猫狗加起来不到 6 只（来串门的流浪猫不算）
-    var canHaveKitten: Bool {
-        let home = cats.filter { !$0.isStray }.count
-        return home < Household.maxPerKind && home + room.dogs.count < Household.maxPets
-    }
+    /// 这两只猫一起生过几只小猫（由 AppDelegate 根据存档数）。每一对最多 2 只
+    var kittensTogether: (@MainActor (CatController, CatController) -> Int)?
 
     private var timer: Timer?
     private var timerFPS: Double = 0

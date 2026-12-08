@@ -246,17 +246,18 @@ extension CatController {
 
     // MARK: - 生小猫
 
-    /// 一公一母两只成年猫蹭蹭：不是近亲、都不饿、心情不差、休息够了、各自生过的孩子还不到 2 个，
+    /// 一公一母两只成年猫蹭蹭：不是近亲、都不饿、心情不差、休息够了、这一对一起生的还不到 2 只，
     /// 蹭满 5 次才生一只小猫（有一只是流浪猫的话 3 次就够，它待不了多久）。返回 true 表示生了
-    static let maxKids = 2              // 每只猫一辈子最多生几个
+    static let maxKidsPerPair = 2       // 每一对猫最多一起生几只（换个伴还能再生）
     static let courtshipsNeeded = 5     // 要"看对眼"几次才生
 
     private func courtship(with friend: CatController, _ now: CFTimeInterval) -> Bool {
         guard let loop, sex != friend.sex, stage == .adult, friend.stage == .adult,
-              loop.canHaveKitten, !(loop.areRelated?(self, friend) ?? false) else { return false }
+              !(loop.areRelated?(self, friend) ?? false),
+              (loop.kittensTogether?(self, friend) ?? 0) < Self.maxKidsPerPair else { return false }
         let clock = loop.clockNow?() ?? 0
         for cat in [self, friend] {
-            guard clock >= cat.breedReadyAt, cat.kidCount < Self.maxKids, !cat.needs.isHungry, cat.needs.mood >= 0.4 else { return false }
+            guard clock >= cat.breedReadyAt, !cat.needs.isHungry, cat.needs.mood >= 0.4 else { return false }
         }
         let mother = sex == .female ? self : friend
         let father = sex == .female ? friend : self

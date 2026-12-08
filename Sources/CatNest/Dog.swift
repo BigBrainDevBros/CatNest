@@ -10,10 +10,9 @@ import CoreGraphics
 import QuartzCore
 #endif
 
-/// 家里最多养几只：猫和狗加起来 6 只，同一种最多 4 只
+/// 家里最多养几只：猫不限数量；狗最多 4 只（狗要遛，多了照顾不过来）
 enum Household {
-    static let maxPets = 6
-    static let maxPerKind = 4
+    static let maxDogs = 4
 }
 
 /// 一只狗的存档记录

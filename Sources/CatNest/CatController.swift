@@ -47,7 +47,7 @@ final class CatController: NSObject, PixelMouseHandler {
 
     weak var loop: GameLoop?            // 总循环（见 GameLoop.swift）
     var courtshipCount = 0              // 和伴侣蹭了几次（满 3 次生小猫，只记在妈妈身上）
-    var kidCount = 0                    // 这只猫已经生过几个孩子（每只猫一辈子最多 2 个）
+    var kidCount = 0                    // 这只猫一共生过几个孩子（只是记一笔；限制是每一对最多 2 只）
     var breedReadyAt = 0.0              // 陪伴时钟走到这个读数之后才能再生小猫
     var isShowing: Bool { !(loop?.hiddenByUser ?? false) }
 
