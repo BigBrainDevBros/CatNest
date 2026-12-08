@@ -65,6 +65,7 @@ Adopt puppies from the **Fish Shop** across six breeds (**Pomeranian**, **Shiba 
 | **Dock And Window Physics** | Walks, naps, grooms, bats at the cursor, and leaps onto active window edges above the Dock |
 | **Zero Permissions** | No Screen Recording or Accessibility permissions required; local saves stored in `~/Library/Application Support/CatNest/` |
 | **Toys And Care** | 10 unlockable physics-driven toys, a toy cabinet, daily cat treats, catnip, Auto Feeder (up to 25 bowls), and Big Water Tank |
+| **Stray Visits And Updates** | Periodic stray cat visits you can feed or adopt, kinship breeding protection, low-CPU sticky windows, and one-click GitHub update reminders |
 | **Localization** | English, Simplified Chinese, and Traditional Chinese built in, plus a 9-step first-run tutorial and cat diary |
 
 <p align="center">
