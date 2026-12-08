@@ -157,8 +157,7 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(WorkflowMonitor.isQuietHour(14, start: 23, end: 7))
 
         let meeting = WorkflowMonitor.evaluate(
-            frontmostBundleID: "com.apple.Safari",
-            runningBundleIDs: ["us.zoom.xos"],
+            frontmostBundleID: "us.zoom.xos",
             hasFullscreen: false,
             hour: 14,
             config: cfg,
@@ -167,10 +166,38 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(meeting.context, .meeting)
         XCTAssertEqual(meeting.mode, .calm)
 
+        // 会议软件只是开着、你在用别的 App：不算在开会
+        let backgroundTeams = WorkflowMonitor.evaluate(
+            frontmostBundleID: "com.apple.Safari",
+            hasFullscreen: false,
+            hour: 14,
+            config: cfg,
+            manualCalm: false
+        )
+        XCTAssertEqual(backgroundTeams.mode, .normal)
+
+        // 全屏：只有前台是游戏才算打游戏
+        let fullscreenBrowser = WorkflowMonitor.evaluate(
+            frontmostBundleID: "com.apple.Safari",
+            hasFullscreen: true,
+            hour: 14,
+            config: cfg,
+            manualCalm: false
+        )
+        XCTAssertEqual(fullscreenBrowser.mode, .normal)
+        let fullscreenGame = WorkflowMonitor.evaluate(
+            frontmostBundleID: "com.example.game",
+            frontmostIsGame: true,
+            hasFullscreen: true,
+            hour: 14,
+            config: cfg,
+            manualCalm: false
+        )
+        XCTAssertEqual(fullscreenGame.context, .gaming)
+
         cfg.appRules["com.apple.Safari"] = .hidden
         let ruleOverride = WorkflowMonitor.evaluate(
             frontmostBundleID: "com.apple.Safari",
-            runningBundleIDs: ["us.zoom.xos"],
             hasFullscreen: false,
             hour: 14,
             config: cfg,
@@ -181,7 +208,6 @@ final class CoreTests: XCTestCase {
 
         let manual = WorkflowMonitor.evaluate(
             frontmostBundleID: "com.apple.Safari",
-            runningBundleIDs: [],
             hasFullscreen: false,
             hour: 14,
             config: cfg,
@@ -210,5 +236,23 @@ final class CoreTests: XCTestCase {
         XCTAssertThrowsError(try SaveCodec.decode("BAD:123.456")) { err in
             XCTAssertEqual(err as? SaveCodecError, .invalidFormat)
         }
+    }
+
+    func testUpdateVersionCompareAndParse() {
+        XCTAssertTrue(AppVersion.isNewer("0.6.4", than: "0.6.3"))
+        XCTAssertTrue(AppVersion.isNewer("v0.6.10", than: "0.6.9"))
+        XCTAssertTrue(AppVersion.isNewer("0.7", than: "0.6.9"))
+        XCTAssertFalse(AppVersion.isNewer("0.6.3", than: "0.6.3"))
+        XCTAssertFalse(AppVersion.isNewer("0.6.3", than: "0.6.10"))
+
+        let json = """
+        {"tag_name": "v0.6.4", "html_url": "https://github.com/BigBrainDevBros/CatNest/releases/tag/v0.6.4",
+         "assets": [{"name": "CatNest-0.6.4.zip", "browser_download_url": "https://example.com/CatNest-0.6.4.zip"},
+                    {"name": "CatNest.zip", "browser_download_url": "https://example.com/CatNest.zip"}]}
+        """
+        let r = UpdateRelease.parse(Data(json.utf8))
+        XCTAssertEqual(r?.version, "0.6.4")
+        XCTAssertEqual(r?.zipURL.absoluteString, "https://example.com/CatNest.zip")
+        XCTAssertNil(UpdateRelease.parse(Data("{\"tag_name\": \"v1\", \"assets\": []}".utf8)))
     }
 }

@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     #if canImport(AppKit) && !WINSHIM
     var settingsPanel: SettingsPanelController?
     var collectionPanel: CollectionPanelController?
+    var updater: Updater?                       // 检查新版本、一键更新（见 AppUpdate.swift）
     #endif
     let audioCues = AudioCues()
     var catnipUntil = Date.distantPast          // 猫薄荷的劲儿什么时候过去（过去之前不能再撒）
@@ -128,6 +129,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusBar.onWalkDog = { [unowned self] in
             if let dog = self.dogMostWantingWalk { self.startWalk(dog) }
         }
+        statusBar.onUpdate = { [unowned self] in self.installUpdate() }
+        setupUpdater()
         shop = ShopPanelController()
         shop.infoProvider = { [unowned self] in self.shopInfo() }
         shop.onBuy = { [unowned self] id in self.buy(id) }
@@ -756,7 +759,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         workflowLabel: workflowContext == .normal ? nil : workflowContext.displayName,
                         walkDogTitle: walk == nil ? dogMostWantingWalk.map {
                             L10n.tr("Walk \($0.name)", "带\($0.name)去散步", "帶\($0.name)去散步")
-                        } : nil)
+                        } : nil,
+                        updateTitle: updateMenuTitle.title,
+                        updateBusy: updateMenuTitle.busy)
     }
 
     // MARK: - 系统事件

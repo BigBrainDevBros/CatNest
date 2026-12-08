@@ -17,6 +17,7 @@ struct LaunchOptions {
     var debugPanel = false          // --debug-panel：启动 3 秒后自动弹出信息面板
     var debugNeeds: [Double]?       // --debug-needs 饱食,精力,心情,亲密度：临时指定状态（测试用）
     var debugRename = false         // --debug-rename：启动 3 秒后弹出改名输入框
+    var debugUpdate = false         // --debug-update：马上检查更新，有新版就自动装（测试一键更新用）
     var debugBreed = false          // --debug-breed：凑够两只猫（配合 --preview-stage adult --debug-fast 测繁殖）
 }
 
@@ -47,6 +48,7 @@ extension LaunchOptions {
         options.debugTutorial = arguments.contains("--debug-tutorial")
         options.debugPanel = arguments.contains("--debug-panel")
         options.debugBreed = arguments.contains("--debug-breed")
+        options.debugUpdate = arguments.contains("--debug-update")
         options.debugRename = arguments.contains("--debug-rename")
         if let v = value(after: "--debug-needs") {
             options.debugNeeds = v.split(separator: ",").compactMap { Double($0) }

@@ -7,6 +7,8 @@ import AppKit
 final class StatusBarController: NSObject, NSMenuDelegate {
     let menu = NSMenu()
     private let statusItem: NSStatusItem
+    private let updateItem = NSMenuItem()               // "更新到 0.6.4"：有新版本才出现
+    private let updateSeparator = NSMenuItem.separator()
     private let titleItem = NSMenuItem()
     private let coatItem = NSMenuItem()
     private let companionItem = NSMenuItem()
@@ -44,6 +46,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     var onToggleCalm: (@MainActor () -> Void)?
     var onToggleFullscreen: (@MainActor () -> Void)?
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
+    var onUpdate: (@MainActor () -> Void)?          // 一键更新到新版本
 
     override init() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -60,6 +63,13 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
 
         menu.autoenablesItems = false
+        updateItem.action = #selector(updateClicked)
+        updateItem.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: nil)
+        updateItem.target = self
+        updateItem.isHidden = true
+        updateSeparator.isHidden = true
+        menu.addItem(updateItem)
+        menu.addItem(updateSeparator)
         for item in [titleItem, coatItem, companionItem, growthItem, fedItem, fishItem] {
             item.isEnabled = false                // 只显示信息，不能点
             menu.addItem(item)
@@ -143,6 +153,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     func refresh() {
         guard let info = infoProvider?() else { return }
+        updateItem.isHidden = info.updateTitle == nil
+        updateSeparator.isHidden = info.updateTitle == nil
+        updateItem.title = info.updateTitle ?? ""
+        updateItem.isEnabled = !info.updateBusy
         titleItem.attributedTitle = NSAttributedString(
             string: info.title,
             attributes: [.font: NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)])
@@ -218,6 +232,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func settingsClicked() { onSettings?() }
     @objc private func toggleClicked() { onToggleHidden?() }
     @objc private func calmClicked() { onToggleCalm?() }
+    @objc private func updateClicked() { onUpdate?() }
     @objc private func fullscreenClicked() { onToggleFullscreen?() }
     @objc private func languageSelected(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let lang = AppLanguage(rawValue: raw) else { return }

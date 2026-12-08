@@ -70,7 +70,8 @@ final class StatusBarController {
     var onToggleFullscreen: (@MainActor () -> Void)?
     var onToggleCalm: (@MainActor () -> Void)?
     var onSettings: (@MainActor () -> Void)?
-    var onCollection: (@MainActor () -> Void)?         // 图鉴面板目前只有 Mac 版           // 设置面板目前只有 Mac 版，托盘里先不放
+    var onCollection: (@MainActor () -> Void)?
+    var onUpdate: (@MainActor () -> Void)?             // 一键更新目前只有 Mac 版         // 图鉴面板目前只有 Mac 版           // 设置面板目前只有 Mac 版，托盘里先不放
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
 
     private enum Item: Int {
