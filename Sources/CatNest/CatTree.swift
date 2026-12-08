@@ -205,6 +205,13 @@ final class CatTree: PixelMouseHandler {
         baseKey = ""
     }
 
+    /// 切换房间主题后刷新爬架缓存
+    func invalidateArt() {
+        baseKey = ""
+        baseImage = nil
+        ballCache.removeAll()
+    }
+
     // MARK: - 每帧
 
     func step(now: CFTimeInterval, dt: CGFloat, ground: Floor) {

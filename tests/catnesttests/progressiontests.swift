@@ -69,4 +69,16 @@ final class ProgressionTests: XCTestCase {
             XCTAssertNotNil(accGrid.boundingBox)
         }
     }
+
+    func testRoomThemePalettesAreDistinct() {
+        let book = ToyArtBook()
+        var woodColors = Set<String>()
+        for theme in RoomTheme.allCases {
+            book.apply(theme: theme)
+            XCTAssertEqual(book.activeTheme, theme)
+            let c = book.palette.color(.wood).bytes
+            woodColors.insert("\(c.0)-\(c.1)-\(c.2)")
+        }
+        XCTAssertEqual(woodColors.count, RoomTheme.allCases.count)
+    }
 }

@@ -101,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         room.treats.onBuyRequest = { [unowned self] in self.buyTreats(1) }
         room.onUnlockRequest = { [unowned self] toy in self.unlock(toy) }          // 柜子和玩具
         room.onRefill = { [unowned self] _ in self.completeWish(.refillBowl) }
+        room.applyTheme(save.activeTheme ?? .classicWood)
         loop = GameLoop(room: room)
         loop.clockNow = { [unowned self] in self.clock.total }
         loop.onBirth = { [unowned self] mother, father in self.birth(mother, father) }

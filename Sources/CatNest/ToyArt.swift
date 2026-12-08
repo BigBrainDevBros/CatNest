@@ -409,10 +409,25 @@ enum ToyArtist {
 
 /// 玩具图片缓存（和猫的 SpriteBook 一个思路）
 final class ToyArtBook {
-    let palette = Palette(coat: Coat(base: .orange, tabby: false, whiteSpotting: 0))
+    private let basePalette = Palette(coat: Coat(base: .orange, tabby: false, whiteSpotting: 0))
+    private(set) var palette = Palette(coat: Coat(base: .orange, tabby: false, whiteSpotting: 0))
+    private(set) var activeTheme: RoomTheme = .classicWood
     private var cache: [ToyKey: Sprite] = [:]
     private var cropCache: [ToyKey: (image: CGImage, box: GridBox)] = [:]
     private var particleCache: [Particle.Kind: CGImage] = [:]
+    private var cachedShelf: CGImage?
+    private var cachedSlotHighlight: CGImage?
+
+    func apply(theme: RoomTheme) {
+        guard theme != activeTheme else { return }
+        activeTheme = theme
+        palette = basePalette.with(theme.paletteOverrides)
+        cache.removeAll()
+        cropCache.removeAll()
+        cabinetCache.removeAll()
+        cachedShelf = nil
+        cachedSlotHighlight = nil
+    }
 
     func sprite(_ key: ToyKey) -> Sprite {
         if let s = cache[key] { return s }
@@ -459,14 +474,22 @@ final class ToyArtBook {
         return img
     }
 
-    lazy var shelf: CGImage = ToyArtist.shelf().makeImage(palette: palette)
+    var shelf: CGImage {
+        if let img = cachedShelf { return img }
+        let img = ToyArtist.shelf().makeImage(palette: palette)
+        cachedShelf = img
+        return img
+    }
 
     /// 拖动玩具经过置物架时，目标格子亮起来
-    lazy var slotHighlight: CGImage = {
+    var slotHighlight: CGImage {
+        if let img = cachedSlotHighlight { return img }
         var g = PixelGrid(width: ToyArtist.slotSize, height: ToyArtist.slotSize)
         for y in 0..<ToyArtist.slotSize {
             for x in 0..<ToyArtist.slotSize { g[x, y] = .woodLight }
         }
-        return g.makeImage(palette: palette)
-    }()
+        let img = g.makeImage(palette: palette)
+        cachedSlotHighlight = img
+        return img
+    }
 }

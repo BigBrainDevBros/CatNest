@@ -97,6 +97,13 @@ final class Playroom {
         requestFrame()
     }
 
+    func applyTheme(_ theme: RoomTheme) {
+        art.apply(theme: theme)
+        tree.invalidateArt()
+        cabinet.refresh()
+        requestFrame()
+    }
+
     /// 柜子顶面（猫可以站的平台）
     var cabinetPlatform: (minX: CGFloat, maxX: CGFloat, y: CGFloat)? {
         (hidden || !ready) ? nil : cabinet.platform

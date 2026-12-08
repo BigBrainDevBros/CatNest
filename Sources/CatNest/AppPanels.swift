@@ -156,6 +156,9 @@ extension AppDelegate {
                     self.awardBadge(.themeDesigner)
                 }
                 self.save.activeTheme = theme
+                self.room.applyTheme(theme)
+                self.shopIconCache.removeAll()
+                self.shop.refreshIfVisible()
                 self.persist()
             }
             panel.onSavePostcard = { [unowned self] in
