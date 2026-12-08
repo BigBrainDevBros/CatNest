@@ -350,7 +350,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - 大小
 
     /// 换一档大小。所有窗口的尺寸都是创建时定的，所以存好之后让 App 自己重启一次
-    private func changeScale(by step: Int) {
+    func changeScale(by step: Int) {
         let steps = CatCanvas.sizeSteps
         let i = steps.firstIndex(of: CatCanvas.pixelSize) ?? 3
         let j = min(max(i + step, 0), steps.count - 1)
@@ -562,7 +562,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panelCatID = cats[next].id
     }
 
-    private func setLanguage(_ language: AppLanguage) {
+    func setLanguage(_ language: AppLanguage) {
         L10n.override = language
         save.language = language.rawValue
         statusBar.refresh()
