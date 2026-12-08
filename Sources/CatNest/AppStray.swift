@@ -28,7 +28,10 @@ extension AppDelegate {
 
     /// 两次串门之间隔多久（陪伴秒数）。吃过你家饭的那只来得更勤
     private func strayGap() -> Double {
-        save.strayFriend != nil ? .random(in: 2 * 3600...4 * 3600) : .random(in: 3 * 3600...6 * 3600)
+        // 写成 Double 常量，免得编译器猜类型猜太久（GitHub 上的编译器会因此报错）
+        let hour: Double = 3600
+        let range: ClosedRange<Double> = save.strayFriend != nil ? (2 * hour)...(4 * hour) : (3 * hour)...(6 * hour)
+        return Double.random(in: range)
     }
 
     /// 每 1.5 秒看一次（slowTick 里调用）
@@ -43,7 +46,7 @@ extension AppDelegate {
             guard Date().timeIntervalSince(launchedAt) > 3 else { return }
         } else {
             guard let next = save.strayNextAt else {
-                save.strayNextAt = now + .random(in: 3600...2 * 3600)   // 第一次：一两个小时后
+                save.strayNextAt = now + Double.random(in: 3600.0...7200.0)   // 第一次：一两个小时后
                 return
             }
             guard now >= next else { return }
@@ -77,7 +80,7 @@ extension AppDelegate {
             default: break
             }
         }
-        let stay = options.debugStray ? 90 : Double.random(in: 15 * 60...30 * 60)
+        let stay: Double = options.debugStray ? 90 : Double.random(in: 900.0...1800.0)   // 15 到 30 分钟
         stray = StrayVisit(record: r, cat: cat, leaveAt: clock.total + stay)
         save.strayNextAt = clock.total + stay + strayGap()     // 先排好下一次（中途退出 App 也不会马上又来）
         loop.add(cat)

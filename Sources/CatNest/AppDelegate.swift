@@ -244,8 +244,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func freshName() -> String {
-        let used = Set(records.map(\.name) + dogRecords.map(\.name)
-                       + [save.strayFriend?.name, stray?.record.name].compactMap { $0 })
+        var used = Set(records.map(\.name) + dogRecords.map(\.name))
+        if let n = save.strayFriend?.name { used.insert(n) }     // 流浪猫的名字也别重
+        if let n = stray?.record.name { used.insert(n) }
         let pool = SaveData.localizedNames
         return pool.filter { !used.contains($0) }.randomElement()
             ?? L10n.tr("Cat \(records.count + 1)", "小猫\(records.count + 1)", "小貓\(records.count + 1)")
