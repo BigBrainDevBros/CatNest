@@ -6,6 +6,14 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Update Reminder And One-Click Update (`Sources/CatNest/Updater.swift`, `Sources/CatNest/AppUpdate.swift`)**: CatNest checks GitHub for a newer release 20 seconds after launch and every 6 hours. A new version appears as "Update to x.y.z" at the top of the menu bar menu, with a one-time bubble pointing at the paw. One click downloads the release, verifies the bundle ID and version, saves, swaps the app, and reopens it.
+
+### Fixed
+
+- **Calm Mode Stutter (`Sources/CatNest/GameLoop.swift`, `Sources/CatNest/workflowmonitor.swift`)**: Calm Mode no longer caps the frame rate at 4 fps. A meeting app now counts only when it is the frontmost app, not merely running in the background, and fullscreen counts as gaming only when the frontmost app is categorized as a game.
+
 ---
 
 ## [0.7.0] - 2026-12-08

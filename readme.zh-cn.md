@@ -65,7 +65,7 @@ brew install --cask catnest
 curl -fsSL https://raw.githubusercontent.com/BigBrainDevBros/CatNest/main/install.sh | bash
 ```
 
-它会下载最新版、放进"应用程序"文件夹并打开，不需要密码，也不会弹出"无法验证开发者"的提示。脚本只有三十来行，可以先[看看它做了什么](install.sh)。以后想更新，再运行一次同一行命令就行，猫的存档会保留。
+它会下载最新版、放进"应用程序"文件夹并打开，不需要密码，也不会弹出"无法验证开发者"的提示。脚本只有三十来行，可以先[看看它做了什么](install.sh)。以后有新版本，菜单栏的猫爪会提醒你，点最上面的"更新到 x.y.z"就自动更新；也可以再运行一次同一行命令。猫的存档都会保留。
 
 - 需要 macOS 13 或更新，Apple Silicon 和 Intel 的 Mac 都能用
 - CatNest 没有 Dock 图标：猫在 Dock 上方，菜单栏有一个猫爪图标，右键猫可以打开面板
