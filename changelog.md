@@ -6,6 +6,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+---
+
+## [0.7.1] - 2026-12-08
+
 ### Added
 
 - **Update Reminder And One-Click Update (`Sources/CatNest/Updater.swift`, `Sources/CatNest/AppUpdate.swift`)**: CatNest checks GitHub for a newer release 20 seconds after launch and every 6 hours. A new version appears as "Update to x.y.z" at the top of the menu bar menu, with a one-time bubble pointing at the paw. One click downloads the release, verifies the bundle ID and version, saves, swaps the app, and reopens it.
