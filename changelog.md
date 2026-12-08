@@ -13,6 +13,7 @@ All notable changes, features, and fixes for this project are documented in this
 ### Fixed
 
 - **Calm Mode Stutter (`Sources/CatNest/GameLoop.swift`, `Sources/CatNest/workflowmonitor.swift`)**: Calm Mode no longer caps the frame rate at 4 fps. A meeting app now counts only when it is the frontmost app, not merely running in the background, and fullscreen counts as gaming only when the frontmost app is categorized as a game.
+- **Whole-Mac Lag While Cats Walk (`Sources/CatNest/CatController.swift`, `Sources/CatNest/PixelInput.swift`)**: On macOS each cat window is now larger than the cat and stays still while the cat walks inside it; the window only moves when the cat reaches its edge. Moving six windows 60 times a second kept the system WindowManager at about 30% CPU; it now stays under 3%.
 
 ---
 

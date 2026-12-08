@@ -59,11 +59,13 @@ struct DragTracker {
 @MainActor
 extension PetPanel {
     /// 根据"鼠标是不是在东西上"决定要不要接收点击（其他地方的点击穿透到下面的窗口）
-    func updatePassThrough(hitBox: GridBox?, offsetY: CGFloat = 0, force: Bool = false) {
+    /// origin：画布左下角在屏幕上的位置（窗口比画布大时要传，比如猫的窗口）；不传就是窗口左下角
+    func updatePassThrough(hitBox: GridBox?, offsetY: CGFloat = 0, origin: CGPoint? = nil, force: Bool = false) {
         let ps = CatCanvas.pixelSize
         let m = NSEvent.mouseLocation
-        let gx = Int(floor((m.x - frame.minX) / ps))
-        let gy = Int(floor((m.y - frame.minY) / ps - offsetY))
+        let o = origin ?? frame.origin
+        let gx = Int(floor((m.x - o.x) / ps))
+        let gy = Int(floor((m.y - o.y) / ps - offsetY))
         let over = force || (isVisible && (hitBox?.contains(gx, gy, margin: 1) ?? false))
         if ignoresMouseEvents == over { ignoresMouseEvents = !over }
     }

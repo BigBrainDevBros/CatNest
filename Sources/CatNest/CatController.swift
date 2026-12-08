@@ -54,6 +54,19 @@ final class CatController: NSObject, PixelMouseHandler {
     // MARK: - 窗口与画面
 
     private let panel: PetPanel
+    /// 猫的画布有多大（点）。窗口比它大一圈，见 slack
+    private let canvasSize: NSSize
+    /// 猫的画布左下角现在在屏幕上的哪里
+    private var canvasOrigin = NSPoint.zero
+    private var canvasFrame: CGRect { CGRect(origin: canvasOrigin, size: canvasSize) }
+    #if canImport(AppKit) && !WINSHIM
+    /// 窗口比画布左右各宽 160 点、上下各高 48 点：猫在里面走动时只挪里面的画布，窗口不动，
+    /// 快走出去了才把窗口挪一次。每挪一次窗口 macOS 的 WindowManager 都要重新算一遍，
+    /// 一秒挪 60 次能让它占掉三成 CPU，整台电脑都跟着卡。
+    static let slack = NSSize(width: 160, height: 48)
+    #else
+    static let slack = NSSize.zero          // Windows 没有这个问题，窗口照旧跟着猫走
+    #endif
     private let view: PixelView
     let book: SpriteBook
     let ps = CatCanvas.pixelSize
@@ -164,10 +177,20 @@ final class CatController: NSObject, PixelMouseHandler {
         book = SpriteBook(artist: CatArtist(coat: coat, dims: stage.dims))
         let size = NSSize(width: CGFloat(CatCanvas.width) * CatCanvas.pixelSize,
                           height: CGFloat(CatCanvas.height) * CatCanvas.pixelSize)
-        panel = PetPanel(size: size, level: PetPanel.Layer.cat)
-        view = PixelView(frame: NSRect(origin: .zero, size: size))
+        canvasSize = size
+        let slack = Self.slack
+        panel = PetPanel(size: NSSize(width: size.width + slack.width * 2, height: size.height + slack.height * 2),
+                         level: PetPanel.Layer.cat)
+        view = PixelView(frame: NSRect(origin: NSPoint(x: slack.width, y: slack.height), size: size))
         super.init()
+        #if canImport(AppKit) && !WINSHIM
+        // 窗口里放一个透明的大盒子，猫的画布是盒子里的一个小格子，可以在里面挪
+        let box = NSView(frame: NSRect(origin: .zero, size: panel.frame.size))
+        box.addSubview(view)
+        panel.contentView = box
+        #else
         panel.contentView = view
+        #endif
         view.handler = self
         rebuildArt()
     }
@@ -323,10 +346,10 @@ final class CatController: NSObject, PixelMouseHandler {
         let key = spriteKey(now)
         let sprite = book.sprite(key)
 
-        // 窗口跟着猫走（取整到整点，像素才清楚）
-        let origin = NSPoint(x: (pos.x - panel.frame.width / 2).rounded(),
-                             y: (pos.y - CGFloat(CatCanvas.footY) * ps).rounded())
-        if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
+        // 画布跟着猫走（取整到整点，像素才清楚）；窗口只在画布快出界时才挪
+        canvasOrigin = NSPoint(x: (pos.x - canvasSize.width / 2).rounded(),
+                               y: (pos.y - CGFloat(CatCanvas.footY) * ps).rounded())
+        placeCanvas()
 
         // 一层一层画：箱子后半边 → 猫 → 叼着的玩具 → 箱子前半边 → 爱心等
         var items: [DrawItem] = []
@@ -375,13 +398,26 @@ final class CatController: NSObject, PixelMouseHandler {
         }
         currentBox = sprite.box
         hitOffsetY = catY
-        panel.updatePassThrough(hitBox: inCondo ? nil : sprite.box, offsetY: catY, force: isPressing || activity == .dragged)
+        panel.updatePassThrough(hitBox: inCondo ? nil : sprite.box, offsetY: catY,
+                                origin: canvasOrigin, force: isPressing || activity == .dragged)
+    }
+
+    /// 把猫的画布放到 canvasOrigin：画布还在窗口里面就只挪画布；出界了才挪窗口（让画布回到正中间）
+    private func placeCanvas() {
+        let inner = canvasFrame
+        if !panel.frame.contains(inner) {
+            panel.setFrameOrigin(NSPoint(x: inner.minX - Self.slack.width, y: inner.minY - Self.slack.height))
+        }
+        #if canImport(AppKit) && !WINSHIM
+        let local = NSPoint(x: inner.minX - panel.frame.minX, y: inner.minY - panel.frame.minY)
+        if view.frame.origin != local { view.setFrameOrigin(local) }
+        #endif
     }
 
     /// 屏幕上的点 p 是不是落在猫身上（往猫身上扔玩具时用），边缘放宽 3 格
     func isUnder(_ p: CGPoint) -> Bool {
         guard isShowing, panel.isVisible, !inCondo, let box = currentBox else { return false }
-        let f = panel.frame
+        let f = canvasFrame
         let gx = Int(floor((p.x - f.minX) / ps)), gy = Int(floor((p.y - f.minY) / ps - hitOffsetY))
         return box.contains(gx, gy, margin: 3)
     }
@@ -501,8 +537,8 @@ final class CatController: NSObject, PixelMouseHandler {
 
     /// 猫在屏幕上实际占的范围（面板弹在它上面）
     var spriteFrame: CGRect {
-        guard let box = currentBox else { return panel.frame }
-        let f = panel.frame
+        guard let box = currentBox else { return canvasFrame }
+        let f = canvasFrame
         return CGRect(x: f.minX + CGFloat(box.minX) * ps, y: f.minY + (CGFloat(box.minY) + hitOffsetY) * ps,
                       width: CGFloat(box.width) * ps, height: CGFloat(box.height) * ps)
     }
