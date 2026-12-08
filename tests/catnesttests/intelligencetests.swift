@@ -83,4 +83,18 @@ final class IntelligenceTests: XCTestCase {
         XCTAssertGreaterThan(lateNormal.bias.sleep, lateOwl.bias.sleep)
         XCTAssertGreaterThan(lateOwl.bias.play, lateNormal.bias.play)
     }
+
+    func testOwnerHabitPeakHourAndAffectionAdaptation() {
+        var habits = OwnerHabits()
+        habits.recordHour(23)
+        habits.recordHour(23)
+        habits.bellyRubCount = 10
+
+        var needs = Needs()
+        needs.mood = 0.85
+        let baseline = EmotionEngine.evaluate(needs: needs, traits: [], quirk: nil, hour: 0)
+        let adapted = EmotionEngine.evaluate(needs: needs, traits: [], quirk: nil, hour: 0, ownerHabits: habits)
+        XCTAssertGreaterThan(adapted.bias.social, baseline.bias.social)
+        XCTAssertGreaterThan(adapted.bias.curiosity, baseline.bias.curiosity)
+    }
 }

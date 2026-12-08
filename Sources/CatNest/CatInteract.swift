@@ -45,7 +45,10 @@ extension CatController {
             spawnHearts(1)
             needs.cheer(0.015)
             strokeTicks += 1
-            if strokeTicks % 8 == 0 { gainBond(1) }     // 每顺 4 秒加 1 点亲密度
+            if strokeTicks % 8 == 0 {
+                gainBond(1)
+                onOwnerHabit?(false)
+            }     // 每顺 4 秒加 1 点亲密度
         }
     }
 
@@ -98,6 +101,7 @@ extension CatController {
     // MARK: - 揉肚皮（滚轮）
 
     func bellyRub(_ now: CFTimeInterval) {
+        onOwnerHabit?(true)
         switch activity {
         case .rolling:
             activityEnd = max(activityEnd, now + 1.2)   // 继续滚轮就继续翻着

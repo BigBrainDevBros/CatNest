@@ -158,7 +158,8 @@ enum EmotionEngine {
         quirk: Quirk?,
         hour: Int,
         recentlyStartled: Bool = false,
-        recentlyPraised: Bool = false
+        recentlyPraised: Bool = false,
+        ownerHabits: OwnerHabits? = nil
     ) -> (emotion: Emotion, bias: BehaviorBias) {
         var bias = BehaviorBias()
         let phase = DayPhase.from(hour: hour)
@@ -196,6 +197,19 @@ enum EmotionEngine {
         }
         if quirk == .windowWatcher { bias.window *= 1.5 }
         if quirk == .keyboardSupervisor { bias.curiosity *= 1.4 }
+
+        if let habits = ownerHabits {
+            if let peak = habits.peakHour {
+                let diff = min((hour - peak + 24) % 24, (peak - hour + 24) % 24)
+                if diff <= 1 {
+                    bias.social *= 1.2
+                    bias.curiosity *= 1.15
+                }
+            }
+            if (habits.prefersBellyRub || habits.prefersStroke) && needs.mood > 0.72 {
+                bias.social *= 1.15
+            }
+        }
 
         if traits.contains(.curious) { bias.curiosity *= 1.4; bias.window *= 1.25 }
         if traits.contains(.independent) { bias.social *= 0.6; bias.window *= 1.3 }

@@ -101,6 +101,8 @@ final class CatController: NSObject, PixelMouseHandler {
     var actQueue: [Act] = []            // 排着队要做的小动作（吃完猫条的庆祝、睡醒后的哈欠）
     var nextActFxAt: CFTimeInterval = 0 // 下一次冒爱心 / 音符的时间
     var onEvent: (@MainActor (CatEvent) -> Void)?   // 发生了值得记一笔的事（记日记、发小鱼干）
+    var ownerHabitsProvider: (() -> OwnerHabits?)?
+    var onOwnerHabit: (@MainActor (Bool) -> Void)?  // true = bellyRub, false = stroke
     var traits: Set<Trait> = []         // 性格（见 Journal.swift）
     var quirk: Quirk?
     var emotion: Emotion = .content

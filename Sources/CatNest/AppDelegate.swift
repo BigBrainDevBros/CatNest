@@ -239,6 +239,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         cat.favToy = r.favToy.flatMap(ToyKind.init(rawValue:))
         cat.equippedAccessory = r.equippedAccessory
         cat.onEvent = { [unowned self, unowned cat] event in self.handle(event, from: cat) }
+        cat.ownerHabitsProvider = { [weak self] in self?.save.ownerHabits }
+        cat.onOwnerHabit = { [weak self] isBelly in
+            guard let self else { return }
+            var habits = self.save.ownerHabits ?? OwnerHabits()
+            habits.recordHour(Calendar.current.component(.hour, from: Date()))
+            if isBelly { habits.bellyRubCount += 1 } else { habits.strokeCount += 1 }
+            self.save.ownerHabits = habits
+        }
         cat.onRightClick = { [unowned self, unowned cat] in self.showPanel(for: cat, near: cat.spriteFrame) }
         return cat
     }
@@ -467,6 +475,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             manualCalm: (save.calmModeManual == true) || focusSession.isActive
         )
         workflowContext = state.context
+        if let bid = state.frontmostBundleID, bid != workflowFrontmostBundleID {
+            var habits = save.ownerHabits ?? OwnerHabits()
+            habits.recordApp(bid)
+            save.ownerHabits = habits
+        }
         workflowFrontmostBundleID = state.frontmostBundleID
         let shouldPause = state.mode == .hidden
         let shouldCalm = state.mode == .calm

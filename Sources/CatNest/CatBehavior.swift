@@ -132,7 +132,8 @@ extension CatController {
             quirk: quirk,
             hour: hour,
             recentlyStartled: now < recentlyStartledUntil,
-            recentlyPraised: now < recentlyPraisedUntil
+            recentlyPraised: now < recentlyPraisedUntil,
+            ownerHabits: ownerHabitsProvider?()
         )
         emotion = eval.emotion
         let bias = eval.bias
