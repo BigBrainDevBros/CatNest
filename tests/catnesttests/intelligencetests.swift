@@ -62,4 +62,25 @@ final class IntelligenceTests: XCTestCase {
             XCTAssertLessThanOrEqual(needs.mood, 1.0)
         }
     }
+
+    func testCircadianDayPhaseAndAmbientQuirks() {
+        XCTAssertEqual(DayPhase.from(hour: 6), .dawn)
+        XCTAssertEqual(DayPhase.from(hour: 12), .midday)
+        XCTAssertEqual(DayPhase.from(hour: 19), .dusk)
+        XCTAssertEqual(DayPhase.from(hour: 23), .lateNight)
+
+        let needs = Needs()
+        let sunMidday = EmotionEngine.evaluate(needs: needs, traits: [], quirk: .sunSeeker, hour: 13)
+        XCTAssertGreaterThan(sunMidday.bias.sleep, 1.3)
+        XCTAssertGreaterThan(sunMidday.bias.window, 1.3)
+
+        let boxCuriosity = EmotionEngine.evaluate(needs: needs, traits: [], quirk: .boxObsessed, hour: 10)
+        XCTAssertGreaterThan(boxCuriosity.bias.curiosity, 1.2)
+        XCTAssertGreaterThan(boxCuriosity.bias.sleep, 1.1)
+
+        let lateNormal = EmotionEngine.evaluate(needs: needs, traits: [], quirk: nil, hour: 23)
+        let lateOwl = EmotionEngine.evaluate(needs: needs, traits: [], quirk: .nightOwl, hour: 23)
+        XCTAssertGreaterThan(lateNormal.bias.sleep, lateOwl.bias.sleep)
+        XCTAssertGreaterThan(lateOwl.bias.play, lateNormal.bias.play)
+    }
 }

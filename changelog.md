@@ -8,6 +8,7 @@ All notable changes, features, and fixes for this project are documented in this
 
 ### Added
 
+- **Ambient Circadian Rhythm And Quirk Depth (`Sources/CatNest/emotionengine.swift`, `tests/catnesttests/intelligencetests.swift`)**: Added `DayPhase` circadian ambient biases (crepuscular dawn/dusk playfulness, midday sunbeam naps, calm late-night rest) and wired behavioral biases for the `.sunSeeker` and `.boxObsessed` quirks with unit tests.
 - **Click-Through Ghost Mode (`Sources/CatNest/PixelInput.swift`, `Sources/CatNest/StatusBarController.swift`, `Sources/CatNest/WinSystem.swift`, `Sources/CatNest/AppDelegate.swift`, `Sources/CatNest/SaveStore.swift`)**: Added a persisted **Ghost Mode (Click-Through)** toggle in the menu bar / tray menu that keeps all pet and toy windows 100% click-through at 55% opacity so pets never interrupt clicks near the Dock or active window edges.
 
 ---

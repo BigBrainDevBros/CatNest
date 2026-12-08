@@ -112,6 +112,37 @@ struct OwnerHabits: Codable, Equatable {
     var prefersStroke: Bool { strokeCount >= bellyRubCount && strokeCount >= tapCount && strokeCount > 0 }
 }
 
+enum DayPhase: String, Equatable, CaseIterable {
+    case dawn
+    case morning
+    case midday
+    case afternoon
+    case dusk
+    case lateNight
+
+    var displayName: String {
+        switch self {
+        case .dawn: return L10n.tr("Dawn", "清晨", "清晨")
+        case .morning: return L10n.tr("Morning", "上午", "上午")
+        case .midday: return L10n.tr("Midday", "午间", "午間")
+        case .afternoon: return L10n.tr("Afternoon", "午后", "午後")
+        case .dusk: return L10n.tr("Dusk", "黄昏", "黃昏")
+        case .lateNight: return L10n.tr("Late Night", "深夜", "深夜")
+        }
+    }
+
+    static func from(hour: Int) -> DayPhase {
+        switch hour {
+        case 5...7: return .dawn
+        case 8...10: return .morning
+        case 11...14: return .midday
+        case 15...16: return .afternoon
+        case 17...20: return .dusk
+        default: return .lateNight
+        }
+    }
+}
+
 struct BehaviorBias {
     var play: Double = 1.0
     var sleep: Double = 1.0
@@ -130,6 +161,23 @@ enum EmotionEngine {
         recentlyPraised: Bool = false
     ) -> (emotion: Emotion, bias: BehaviorBias) {
         var bias = BehaviorBias()
+        let phase = DayPhase.from(hour: hour)
+
+        // Subtle crepuscular and circadian ambient rhythm without disrupting desktop workflow
+        switch phase {
+        case .dawn, .dusk:
+            bias.play *= 1.12
+            bias.curiosity *= 1.1
+        case .midday:
+            bias.sleep *= 1.12
+        case .lateNight:
+            if quirk != .nightOwl {
+                bias.sleep *= 1.2
+                bias.play *= 0.85
+            }
+        case .morning, .afternoon:
+            break
+        }
 
         if quirk == .nightOwl && (hour >= 21 || hour < 4) {
             bias.play *= 1.35
@@ -137,6 +185,14 @@ enum EmotionEngine {
         } else if quirk == .earlyBird && (5...10).contains(hour) {
             bias.play *= 1.3
             bias.sleep *= 0.7
+        }
+        if quirk == .sunSeeker && phase == .midday {
+            bias.sleep *= 1.25
+            bias.window *= 1.35
+        }
+        if quirk == .boxObsessed {
+            bias.curiosity *= 1.25
+            bias.sleep *= 1.15
         }
         if quirk == .windowWatcher { bias.window *= 1.5 }
         if quirk == .keyboardSupervisor { bias.curiosity *= 1.4 }
