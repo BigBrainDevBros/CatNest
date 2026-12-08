@@ -291,4 +291,26 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Kinship.kittens(of: mom, and: stray, among: all), 1)
         XCTAssertEqual(Kinship.kittens(of: dad, and: stray, among: all), 0)
     }
+
+    func testFocusSessionLifecycleAndCompletion() {
+        var session = FocusSession()
+        XCTAssertFalse(session.isActive)
+        XCTAssertNil(session.remainingLabel)
+
+        session.start(minutes: 25)
+        XCTAssertTrue(session.isActive)
+        XCTAssertEqual(session.remainingSeconds, 1500, accuracy: 0.01)
+        XCTAssertNotNil(session.remainingLabel)
+
+        XCTAssertFalse(session.tick(dt: 600))
+        XCTAssertEqual(session.remainingSeconds, 900, accuracy: 0.01)
+        XCTAssertTrue(session.tick(dt: 900))
+        XCTAssertFalse(session.isActive)
+        XCTAssertEqual(session.completedCount, 1)
+
+        session.start(minutes: 10)
+        session.stop()
+        XCTAssertFalse(session.isActive)
+        XCTAssertEqual(session.remainingSeconds, 0, accuracy: 0.01)
+    }
 }

@@ -54,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var shopIconCache: [String: CGImage] = [:]
     var workflowContext: WorkflowContext = .normal
     var workflowFrontmostBundleID: String?
+    var focusSession = FocusSession()
     private var slowTickCount = 0
     private var fullscreenRecheck: Timer?
 
@@ -130,6 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusBar.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
         statusBar.onToggleCalm = { [unowned self] in self.toggleManualCalm() }
         statusBar.onToggleGhost = { [unowned self] in self.toggleGhostMode() }
+        statusBar.onToggleFocus = { [unowned self] in self.toggleFocusSession() }
         statusBar.onToggleFullscreen = { [unowned self] in self.toggleHideInFullscreen() }
         statusBar.onTutorial = { [unowned self] in self.startTutorial() }
         statusBar.onCollection = { [unowned self] in self.openCollection() }
@@ -397,6 +399,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         checkUserReturned()
         gameplayTick()
         strayTick()
+        if focusSession.tick(dt: 1.5) {
+            cats.forEach { $0.celebrate() }
+            addFish(FocusSession.rewardFish)
+            writeDiary(L10n.tr("Finished a 25m focus session with your cats", "和猫咪一起完成了 25 分钟专注", "和貓咪一起完成了 25 分鐘專注"))
+            evaluateWorkflow(hasFullscreen: !Desk.fullscreenFrames.isEmpty)
+            statusBar.refresh()
+            persist()
+        }
         for cat in cats {
             guard let r = record(of: cat) else { continue }
             let s = stage(for: r)
@@ -441,7 +451,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let state = WorkflowMonitor.currentState(
             hasFullscreen: hasFullscreen,
             config: config,
-            manualCalm: save.calmModeManual == true
+            manualCalm: (save.calmModeManual == true) || focusSession.isActive
         )
         workflowContext = state.context
         workflowFrontmostBundleID = state.frontmostBundleID
@@ -465,6 +475,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         GhostMode.enabled = next
         statusBar.refresh()
         persist()
+    }
+
+    func toggleFocusSession() {
+        if focusSession.isActive {
+            focusSession.stop()
+        } else {
+            focusSession.start(minutes: 25)
+        }
+        evaluateWorkflow(hasFullscreen: !Desk.fullscreenFrames.isEmpty)
+        statusBar.refresh()
     }
 
     func persist() {
@@ -634,6 +654,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         hideInFullscreen: save.hideInFullscreen ?? false,
                         calmMode: loop.calmMode,
                         ghostMode: save.ghostMode == true,
+                        focusRemainingLabel: focusSession.remainingLabel,
                         workflowLabel: workflowContext == .normal ? nil : workflowContext.displayName,
                         walkDogTitle: walk == nil ? dogMostWantingWalk.map {
                             L10n.tr("Walk \($0.name)", "带\($0.name)去散步", "帶\($0.name)去散步")

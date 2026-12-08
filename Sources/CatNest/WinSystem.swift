@@ -70,13 +70,14 @@ final class StatusBarController {
     var onToggleFullscreen: (@MainActor () -> Void)?
     var onToggleCalm: (@MainActor () -> Void)?
     var onToggleGhost: (@MainActor () -> Void)?
+    var onToggleFocus: (@MainActor () -> Void)?
     var onSettings: (@MainActor () -> Void)?
     var onCollection: (@MainActor () -> Void)?
     var onUpdate: (@MainActor () -> Void)?             // 一键更新目前只有 Mac 版         // 图鉴面板目前只有 Mac 版           // 设置面板目前只有 Mac 版，托盘里先不放
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
 
     private enum Item: Int {
-        case feed = 1, treats, shop, tutorial, toggle, quit, walk, redeem, fullscreen, calm, ghost
+        case feed = 1, treats, shop, tutorial, toggle, quit, walk, redeem, fullscreen, calm, ghost, focus
         case language = 100           // 100 + 第几种语言
     }
 
@@ -139,6 +140,10 @@ final class StatusBarController {
         items.append(WinMenuEntry(id: Item.ghost.rawValue,
                                   title: L10n.tr("Ghost Mode (Click-Through)", "穿透模式（不挡点击）", "穿透模式（不擋點擊）"),
                                   checked: info.ghostMode))
+        items.append(WinMenuEntry(id: Item.focus.rawValue,
+                                  title: info.focusRemainingLabel.map { L10n.tr("Stop Focus (\($0) left)", "停止专注（剩余 \($0)）", "停止專注（剩餘 \($0)）") }
+                                      ?? L10n.tr("Start 25m Focus Session", "开始 25 分钟专注", "開始 25 分鐘專注"),
+                                  checked: info.focusRemainingLabel != nil))
         items.append(WinMenuEntry(id: Item.tutorial.rawValue, title: L10n.tr("Show Tutorial", "新手教程", "新手教學")))
         items.append(WinMenuEntry(id: -1, title: L10n.tr("Language", "语言", "語言"),
                                   children: AppLanguage.allCases.enumerated().map { i, lang in
@@ -163,6 +168,7 @@ final class StatusBarController {
         case .fullscreen: onToggleFullscreen?()
         case .calm: onToggleCalm?()
         case .ghost: onToggleGhost?()
+        case .focus: onToggleFocus?()
         case .tutorial: onTutorial?()
         case .toggle: onToggleHidden?()
         case .quit: NSApp.terminate(nil)
