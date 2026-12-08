@@ -193,8 +193,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startTimers()
         audioCues.enabled = save.soundEnabled ?? false
         audioCues.volume = save.soundVolume ?? 0.35
+        checkSeasonalGreeting()
         checkFullscreen()
         persist()
+    }
+
+    private func checkSeasonalGreeting() {
+        let current = DeskSeason.currentKey()
+        guard save.lastSeasonKey != current.key else { return }
+        save.lastSeasonKey = current.key
+        addFish(DeskSeason.seasonalBonusFish)
+        writeDiary(current.season.diaryGreeting)
     }
 
     func applicationWillTerminate(_ notification: Notification) {

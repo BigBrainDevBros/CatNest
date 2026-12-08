@@ -31,4 +31,18 @@ final class ProgressionTests: XCTestCase {
         }
         XCTAssertLessThanOrEqual(book.cacheCount, SpriteBook.maxCacheEntries)
     }
+
+    func testDeskSeasonMappingAndGreetings() {
+        XCTAssertEqual(DeskSeason.from(month: 4), .spring)
+        XCTAssertEqual(DeskSeason.from(month: 7), .summer)
+        XCTAssertEqual(DeskSeason.from(month: 10), .autumn)
+        XCTAssertEqual(DeskSeason.from(month: 12), .winter)
+        XCTAssertEqual(DeskSeason.from(month: 1), .winter)
+        for s in DeskSeason.allCases {
+            XCTAssertFalse(s.displayName.isEmpty)
+            XCTAssertFalse(s.diaryGreeting.isEmpty)
+        }
+        let info = DeskSeason.currentKey()
+        XCTAssertTrue(info.key.hasSuffix("-\(info.season.rawValue)"))
+    }
 }
