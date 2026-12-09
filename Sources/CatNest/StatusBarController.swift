@@ -136,6 +136,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         fullscreenItem.target = self
         menu.addItem(fullscreenItem)
 
+        playMenu.autoenablesItems = false           // 灰色的小提示要保持灰色
         playItem.submenu = playMenu
         playItem.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil)
         menu.addItem(playItem)

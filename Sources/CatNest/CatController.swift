@@ -41,6 +41,7 @@ final class CatController: NSObject, PixelMouseHandler {
         didSet { if equippedAccessory != oldValue { rebuildArt(); requestFrame() } }
     }
     var onRightClick: (@MainActor () -> Void)?     // 右键猫：弹出信息面板
+    var onPetClick: (@MainActor (CatController) -> Void)?   // 单击摸了一下（连点两下 = 击掌，见 AppInteractions.swift）
     weak var room: Playroom?            // 柜子和玩具
     var debugSleepOnLand = false
     var debugFast = false               // --debug-fast：动作时间缩短、更爱跳（测试用）
@@ -534,6 +535,7 @@ final class CatController: NSObject, PixelMouseHandler {
             stroking = false                            // 刚才是在顺毛，松手不算"单击"
         } else {
             petted(now)
+            onPetClick?(self)
         }
         requestFrame()
     }

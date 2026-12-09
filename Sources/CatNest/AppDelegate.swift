@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var starterPicker: StarterPickerController?
     var starterRoll: StarterRoll?               // 选择面板上"摇"好的样子和名字
     var fullscreenRoom: FullscreenRoomController?   // 全屏小屋（开着时不是 nil，见 FullscreenRoom.swift）
+    var play = PlayState()                      // 一起玩：激光笔、逗猫棒、击掌……（见 AppInteractions.swift）
     /// 选好以后调用（蛇、鱼缸的代码在这里登记：根据 save.snakes / save.aquarium 把它们摆到桌面上）
     var starterChosenHooks: [@MainActor (StarterPet) -> Void] = []
     /// 教程气泡要指着"它"的时候，它在哪（蛇、鱼缸的代码在这里登记自己的位置）
@@ -276,6 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.save.ownerHabits = habits
         }
         cat.onRightClick = { [unowned self, unowned cat] in self.showPanel(for: cat, near: cat.spriteFrame) }
+        cat.onPetClick = { [unowned self] cat in self.catClicked(cat) }     // 双击 = 击掌
         return cat
     }
 

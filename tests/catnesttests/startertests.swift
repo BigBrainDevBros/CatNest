@@ -188,3 +188,43 @@ final class FullscreenRoomTests: XCTestCase {
         XCTAssertEqual(Desk.hidingRoomWindows([inside, outside]).map(\.id), [2])
     }
 }
+
+/// 一起玩：摇鼠标叫醒
+final class PlayGestureTests: XCTestCase {
+    func testShakeNeedsFourQuickTurns() {
+        var s = ShakeDetector()
+        var t = 0.0
+        var fired = false
+        // 左右来回晃：每段 60 点
+        for i in 0..<40 {
+            let x = CGFloat((i / 4) % 2 == 0 ? (i % 4) * 20 : (4 - i % 4) * 20)
+            t += 0.04
+            if s.feed(x: x, now: t) { fired = true; break }
+        }
+        XCTAssertTrue(fired)
+    }
+
+    func testSlowOrTinyMovesDoNotWake() {
+        var s = ShakeDetector()
+        // 慢慢地来回挪：每次掉头隔 1 秒，凑不齐
+        var t = 0.0
+        for i in 0..<60 {
+            let x = CGFloat((i / 10) % 2 == 0 ? (i % 10) * 6 : (10 - i % 10) * 6)
+            t += 0.1
+            XCTAssertFalse(s.feed(x: x, now: t))
+        }
+        // 很小地抖：每段只有 6 点，不算
+        var tiny = ShakeDetector()
+        for i in 0..<40 {
+            XCTAssertFalse(tiny.feed(x: CGFloat(i % 2) * 6, now: Double(i) * 0.03))
+        }
+    }
+
+    func testPlayStateStartsQuiet() {
+        let p = PlayState()
+        XCTAssertEqual(p.mode, .none)
+        XCTAssertNil(p.timer)
+        XCTAssertNil(p.wakeWatch)
+        XCTAssertFalse(p.photoBusy)
+    }
+}

@@ -623,7 +623,7 @@ extension AppDelegate {
     }
 
     /// 小屋开在有 Dock 的那块屏幕上（柜子、碗都在那里）
-    private func roomScreen() -> NSScreen? {
+    func roomScreen() -> NSScreen? {
         if let d = DockLocator.dockFrame(),
            let s = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: d.midX, y: d.midY)) }) {
             return s
@@ -708,8 +708,13 @@ extension AppDelegate {
             cat.walk(to: tx, now)
             // 走到了：面朝中间坐下（借用"好奇点"：到了以后坐着看它）
             cat.pendingAttraction = Attraction(id: "gather", x: x, kind: .watch, weight: 0, onVisit: { c in
-                if pose == .sleep {
-                    c.setActivity(.sleeping, CACurrentMediaTime(), duration: .random(in: 60...120))
+                guard pose == .sleep else { return }
+                // 到了以后它会先坐下；等它坐好，再躺下睡
+                after(0.1) {
+                    guard c.activity == .sitting || c.activity == .acting(.headTilt) || c.activity == .acting(.pawBat) else { return }
+                    c.actQueue = []
+                    c.setActivity(.sleeping, CACurrentMediaTime(), duration: .random(in: 90...150))
+                    c.requestFrame()
                 }
             })
         }

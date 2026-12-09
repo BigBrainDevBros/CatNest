@@ -63,7 +63,7 @@ extension AppDelegate {
         let dog = Dog(record: r, room: room)
         dog.debugFast = options.debugFast
         dog.onClick = { [unowned self] dog in
-            if dog.wantsWalk && !dog.isVisitor { self.startWalk(dog) } else { dog.pet() }   // 做客的狗不带出去散步
+            if dog.wantsWalk && !dog.isVisitor { self.startWalk(dog) } else if !self.dogClicked(dog) { dog.pet() }   // 做客的狗不带出去散步；连点两下 = 握手
         }
         dog.onRightClick = { [unowned self] dog in
             self.infoPanel.close()
