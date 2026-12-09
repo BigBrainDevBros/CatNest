@@ -26,12 +26,18 @@ struct StrayVisit {
 /// - 它和你家的异性成年猫看对眼，会生下一只小猫留给你：家里就有了新的花色
 extension AppDelegate {
 
-    /// 两次串门之间隔多久（陪伴秒数）。吃过你家饭的那只来得更勤
+    /// 两次串门之间隔多久（陪伴秒数）。吃过你家饭的那只来得更勤；在主人活跃时段内也会稍微缩短间隔
     private func strayGap() -> Double {
         // 写成 Double 常量，免得编译器猜类型猜太久（GitHub 上的编译器会因此报错）
         let hour: Double = 3600
         let range: ClosedRange<Double> = save.strayFriend != nil ? (2 * hour)...(4 * hour) : (3 * hour)...(6 * hour)
-        return Double.random(in: range)
+        let base = Double.random(in: range)
+        if let peak = save.ownerHabits?.peakHour {
+            let nowHour = Calendar.current.component(.hour, from: Date())
+            let diff = min(abs(nowHour - peak), 24 - abs(nowHour - peak))
+            if diff <= 2 { return base * 0.8 }
+        }
+        return base
     }
 
     /// 每 1.5 秒看一次（slowTick 里调用）
@@ -41,7 +47,7 @@ extension AppDelegate {
             tickVisit(now)
             return
         }
-        guard loop.isRunning, !save.userHidden, workflowContext == .normal else { return }
+        guard loop.isRunning, !save.userHidden, workflowContext == .normal, !focusSession.isActive else { return }
         if options.debugStray {
             guard Date().timeIntervalSince(launchedAt) > 3 else { return }
         } else {

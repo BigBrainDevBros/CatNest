@@ -423,6 +423,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if focusSession.tick(dt: 1.5) {
             cats.forEach { $0.celebrate() }
             addFish(FocusSession.rewardFish)
+            var habits = save.ownerHabits ?? OwnerHabits()
+            habits.recordHour(Calendar.current.component(.hour, from: Date()))
+            save.ownerHabits = habits
             writeDiary(L10n.tr("Finished a 25m focus session with your cats", "和猫咪一起完成了 25 分钟专注", "和貓咪一起完成了 25 分鐘專注"))
             evaluateWorkflow(hasFullscreen: !Desk.fullscreenFrames.isEmpty)
             statusBar.refresh()
