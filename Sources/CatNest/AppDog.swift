@@ -10,7 +10,7 @@ import CoreGraphics
 import QuartzCore
 #endif
 
-/// 养狗的规则：领养、摸、遛、存档、家里最多养几只。
+/// 养狗的规则：领养、照顾、训练、遛狗、存档、家里最多养几只。
 /// 小狗本身在 Dog.swift，遛狗的草地窗口在 WalkPanel.swift，右键面板在 DogPanel.swift。
 extension AppDelegate {
 
@@ -31,10 +31,27 @@ extension AppDelegate {
 
     func setupDogs() {
         dogRecords = Array((save.dogs ?? []).prefix(Household.maxDogs))
+        for i in dogRecords.indices {
+            if (dogRecords[i].traits ?? []).isEmpty { dogRecords[i].traits = DogTrait.randomPair() }
+            if (dogRecords[i].tricks ?? []).isEmpty { dogRecords[i].tricks = [.sit] }
+            if dogRecords[i].needs == nil { dogRecords[i].needs = DogNeeds(walkNeed: dogRecords[i].walkNeed) }
+        }
         dogPanel = DogPanelController()
         dogPanel.infoProvider = { [unowned self] in self.dogPanelInfo() }
         dogPanel.onWalk = { [unowned self] in
             if let dog = self.panelDog { self.startWalk(dog) }
+        }
+        dogPanel.onFeed = { [unowned self] in
+            if let dog = self.panelDog { self.feedDogTreat(dog) }
+        }
+        dogPanel.onBrush = { [unowned self] in
+            if let dog = self.panelDog { self.brushDog(dog) }
+        }
+        dogPanel.onBellyRub = { [unowned self] in
+            if let dog = self.panelDog { self.bellyRubDog(dog) }
+        }
+        dogPanel.onTrick = { [unowned self] in
+            if let dog = self.panelDog { self.trainDogTrick(dog) }
         }
         dogPanel.onRename = { [unowned self] in
             if let dog = self.panelDog { self.renameDog(dog) }
@@ -65,9 +82,72 @@ extension AppDelegate {
                 dogRecords[i].walkNeed = dog.walkNeed
                 dogRecords[i].mood = dog.mood
                 dogRecords[i].bond = dog.bond
+                dogRecords[i].needs = dog.needs
+                dogRecords[i].traits = Array(dog.traits)
+                dogRecords[i].tricks = Array(dog.learnedTricks)
+                dogRecords[i].affinities = dog.affinities
             }
         }
         save.dogs = dogRecords
+    }
+
+    // MARK: - 照顾与训练
+
+    func feedDogTreat(_ dog: Dog) {
+        dog.feedTreat()
+        addFish(1)
+        awardDailyCareBonusIfNeeded()
+        completeWish(.pamperPet)
+        if let i = dogRecords.firstIndex(where: { $0.id == dog.id }) {
+            dogRecords[i].treatsFed = (dogRecords[i].treatsFed ?? 0) + 1
+        }
+        writeDiary(L10n.tr("Gave \(dog.name) a crunchy dog treat", "喂了\(dog.name)一块小零食", "餵了\(dog.name)一塊小零食"),
+                   key: "dog-treat-\(dog.id)", every: 1800)
+        persist()
+    }
+
+    func brushDog(_ dog: Dog) {
+        dog.brushCoat()
+        addFish(1)
+        awardDailyCareBonusIfNeeded()
+        completeWish(.pamperPet)
+        if let i = dogRecords.firstIndex(where: { $0.id == dog.id }) {
+            dogRecords[i].brushes = (dogRecords[i].brushes ?? 0) + 1
+        }
+        audioCues.play(.purr)
+        writeDiary(L10n.tr("Brushed \(dog.name)'s coat until fluffy", "给\(dog.name)梳了毛，变得毛茸茸的", "給\(dog.name)梳了毛，變得毛茸茸的"),
+                   key: "dog-brush-\(dog.id)", every: 1800)
+        persist()
+    }
+
+    func bellyRubDog(_ dog: Dog) {
+        dog.bellyRub()
+        addFish(1)
+        awardDailyCareBonusIfNeeded()
+        completeWish(.pamperPet)
+        writeDiary(L10n.tr("Gave \(dog.name) a happy belly rub", "给\(dog.name)揉了肚皮，尾巴摇个不停", "給\(dog.name)揉了肚皮，尾巴搖個不停"),
+                   key: "dog-belly-\(dog.id)", every: 1800)
+        persist()
+    }
+
+    func trainDogTrick(_ dog: Dog) {
+        let result = dog.practiceTrick()
+        addFish(result.newlyLearned ? 5 : 2)
+        awardDailyCareBonusIfNeeded()
+        completeWish(.pamperPet)
+        audioCues.play(result.newlyLearned ? .chime : .bell)
+        if result.newlyLearned {
+            writeDiary(L10n.tr("\(dog.name) learned a new trick: \(result.trick.displayName)!",
+                               "\(dog.name)学会了新技能：\(result.trick.displayName)！",
+                               "\(dog.name)學會了新技能：\(result.trick.displayName)！"))
+        } else {
+            writeDiary(L10n.tr("\(dog.name) showed off \(result.trick.displayName)",
+                               "\(dog.name)表演了\(result.trick.displayName)",
+                               "\(dog.name)表演了\(result.trick.displayName)"),
+                       key: "dog-trick-\(dog.id)", every: 1800)
+        }
+        checkMilestones()
+        persist()
     }
 
     // MARK: - 领养
@@ -120,10 +200,9 @@ extension AppDelegate {
         walk = nil
         dog.isOut = false
         let part = min(1, result.seconds / walkDuration)
-        dog.walkNeed = result.completed ? 0 : max(0, dog.walkNeed - part)
+        dog.needs.finishWalk(fraction: part, completed: result.completed, fetches: result.fetches)
         dog.mood = min(1, dog.mood + 0.35 * part + 0.05 * Double(result.fetches))
         dog.bond = min(100, dog.bond + (result.completed ? 4 : 2 * part) + Double(min(result.fetches, 3)))
-        // 走满了、而且它本来就挺想出去：多给 5 条小鱼干
         let bonus = result.completed && walkNeedAtStart >= 0.4 ? 5 : 0
         let fish = result.fish + bonus
         if fish > 0 { addFish(fish) }
@@ -142,6 +221,7 @@ extension AppDelegate {
         }
         Log.debug(String(format: "散步回来：%@ 走了 %.0f 秒，%@，捡了 %d 条小鱼干（奖励 %d），扔球 %d 次",
                          dog.name, result.seconds, result.completed ? "走满了" : "提前回家", result.fish, bonus, result.fetches))
+        checkMilestones()
         statusBar.refresh()
         persist()
         room.requestFrame()
@@ -151,13 +231,32 @@ extension AppDelegate {
 
     private var panelDog: Dog? { dogs.first { $0.id == panelDogID } }
 
+    private func bestFriendName(for dog: Dog) -> String? {
+        guard let best = dog.affinities.max(by: { $0.value < $1.value }), best.value >= 0.2 else { return nil }
+        if let cat = cats.first(where: { $0.id.uuidString == best.key }) { return cat.name }
+        if let otherDog = dogs.first(where: { $0.id.uuidString == best.key }) { return otherDog.name }
+        return nil
+    }
+
     private func dogPanelInfo() -> DogPanelInfo? {
         guard let dog = panelDog, let r = dogRecords.first(where: { $0.id == dog.id }) else { return nil }
         let last = r.lastWalkAt.map { L10n.tr("last: \(Format.ago($0))", "上次：\(Format.ago($0))", "上次：\(Format.ago($0))") }
             ?? L10n.tr("never walked yet", "还没出去过", "還沒出去過")
-        return DogPanelInfo(name: dog.name, summary: dog.look.summary, portrait: dog.book.portrait(),
-                            walkNeed: dog.walkNeed, mood: dog.mood, bond: dog.bond,
+        let traitsStr = dog.traits.map(\.displayName).sorted().joined(separator: L10n.isEnglish ? ", " : "、")
+        let trickPart = L10n.tr("Tricks \(dog.learnedTricks.count)/\(DogTrick.allCases.count)",
+                                "技能 \(dog.learnedTricks.count)/\(DogTrick.allCases.count)",
+                                "技能 \(dog.learnedTricks.count)/\(DogTrick.allCases.count)")
+        let friendLine = bestFriendName(for: dog).map {
+            L10n.tr("Best pal: \($0)", "好朋友：\($0)", "好朋友：\($0)")
+        }
+        return DogPanelInfo(name: dog.name, summary: "\(dog.look.summary) · \(dog.emotion.displayName)",
+                            traitLine: "\(traitsStr) · \(trickPart)",
+                            portrait: dog.book.portrait(),
+                            walkNeed: dog.walkNeed, fullness: dog.needs.fullness,
+                            play: dog.needs.play, hygiene: dog.needs.hygiene,
+                            mood: dog.mood, bond: dog.bond,
                             walksLine: L10n.tr("Walks: \(r.walks) · \(last)", "散过 \(r.walks) 次步 · \(last)", "散過 \(r.walks) 次步 · \(last)"),
+                            friendLine: friendLine,
                             canWalk: walk == nil && !dog.isOut)
     }
 
@@ -186,7 +285,7 @@ extension AppDelegate {
         if full {
             detail = L10n.tr("You already have 4 dogs\n(at most 4 dogs)", "已经有 4 只狗了\n（狗最多 4 只）", "已經有 4 隻狗了\n（狗最多 4 隻）")
         } else {
-            detail = L10n.tr("This one: \(nextDogLook.summary)\nTake it for walks!", "这一只：\(nextDogLook.summary)\n记得带它出去散步", "這一隻：\(nextDogLook.summary)\n記得帶牠出去散步")
+            detail = L10n.tr("This one: \(nextDogLook.summary)\nWalk, train tricks & play!", "这一只：\(nextDogLook.summary)\n散步、梳毛、学技能都超开心", "這一隻：\(nextDogLook.summary)\n散步、梳毛、學技能都超開心")
         }
         return ShopItem(id: .dog, icon: DogArtBook(look: nextDogLook, base: room.art.palette).portrait(),
                         name: L10n.tr("Adopt a Puppy", "领养小狗", "領養小狗"), detail: detail,
@@ -198,7 +297,6 @@ extension AppDelegate {
 
     // MARK: - 测试
 
-    /// --debug-walk：没有狗就先送一只（会写进存档，测试前先备份），3 秒后带它出去，自动扔球、捡小鱼干
     func runWalkDemo() {
         if dogs.isEmpty {
             if hasRoom(forCat: false) {
