@@ -63,7 +63,7 @@ extension AppDelegate {
         let dog = Dog(record: r, room: room)
         dog.debugFast = options.debugFast
         dog.onClick = { [unowned self] dog in
-            if dog.wantsWalk { self.startWalk(dog) } else { dog.pet() }
+            if dog.wantsWalk && !dog.isVisitor { self.startWalk(dog) } else { dog.pet() }   // 做客的狗不带出去散步
         }
         dog.onRightClick = { [unowned self] dog in
             self.infoPanel.close()
@@ -77,18 +77,24 @@ extension AppDelegate {
     /// 把每只狗现在的状态写回存档记录
     func syncDogRecords() {
         for dog in dogs {
+            // 回来做客的狗不在 dogRecords 里，这里自然就跳过了（它的记录存在 save.givenAway）
             if let i = dogRecords.firstIndex(where: { $0.id == dog.id }) {
-                dogRecords[i].name = dog.name
-                dogRecords[i].walkNeed = dog.walkNeed
-                dogRecords[i].mood = dog.mood
-                dogRecords[i].bond = dog.bond
-                dogRecords[i].needs = dog.needs
-                dogRecords[i].traits = Array(dog.traits)
-                dogRecords[i].tricks = Array(dog.learnedTricks)
-                dogRecords[i].affinities = dog.affinities
+                fillDogRecord(&dogRecords[i], from: dog)
             }
         }
         save.dogs = dogRecords
+    }
+
+    /// 把一只狗现在的状态抄进它的记录
+    func fillDogRecord(_ r: inout DogRecord, from dog: Dog) {
+        r.name = dog.name
+        r.walkNeed = dog.walkNeed
+        r.mood = dog.mood
+        r.bond = dog.bond
+        r.needs = dog.needs
+        r.traits = Array(dog.traits)
+        r.tricks = Array(dog.learnedTricks)
+        r.affinities = dog.affinities
     }
 
     // MARK: - 照顾与训练
@@ -176,10 +182,10 @@ extension AppDelegate {
     // MARK: - 遛狗
 
     /// 最想出门的那只（菜单栏 / 托盘里的"去散步"用）
-    var dogMostWantingWalk: Dog? { dogs.filter { !$0.isOut }.max { $0.walkNeed < $1.walkNeed } }
+    var dogMostWantingWalk: Dog? { dogs.filter { !$0.isOut && !$0.isVisitor }.max { $0.walkNeed < $1.walkNeed } }
 
     func startWalk(_ dog: Dog) {
-        guard walk == nil, !dog.isOut else { return }
+        guard walk == nil, !dog.isOut, !dog.isVisitor else { return }
         infoPanel.close()
         shop.close()
         dogPanel.close()
@@ -229,7 +235,7 @@ extension AppDelegate {
 
     // MARK: - 面板
 
-    private var panelDog: Dog? { dogs.first { $0.id == panelDogID } }
+    var panelDog: Dog? { dogs.first { $0.id == panelDogID } }
 
     private func bestFriendName(for dog: Dog) -> String? {
         guard let best = dog.affinities.max(by: { $0.value < $1.value }), best.value >= 0.2 else { return nil }
@@ -239,7 +245,10 @@ extension AppDelegate {
     }
 
     private func dogPanelInfo() -> DogPanelInfo? {
-        guard let dog = panelDog, let r = dogRecords.first(where: { $0.id == dog.id }) else { return nil }
+        guard let dog = panelDog else { return nil }
+        // 自己家的狗在 dogRecords 里；回来做客的狗，记录临时放在 giveaway.visit 里
+        let visitorRecord: DogRecord? = dog.isVisitor ? giveaway.visit?.dogRecord : nil
+        guard let r = dogRecords.first(where: { $0.id == dog.id }) ?? visitorRecord else { return nil }
         let last = r.lastWalkAt.map { L10n.tr("last: \(Format.ago($0))", "上次：\(Format.ago($0))", "上次：\(Format.ago($0))") }
             ?? L10n.tr("never walked yet", "还没出去过", "還沒出去過")
         let traitsStr = dog.traits.map(\.displayName).sorted().joined(separator: L10n.isEnglish ? ", " : "、")
@@ -249,15 +258,22 @@ extension AppDelegate {
         let friendLine = bestFriendName(for: dog).map {
             L10n.tr("Best pal: \($0)", "好朋友：\($0)", "好朋友：\($0)")
         }
+        let walksLine: String = dog.isVisitor
+            ? visitLine
+            : L10n.tr("Walks: \(r.walks) · \(last)", "散过 \(r.walks) 次步 · \(last)", "散過 \(r.walks) 次步 · \(last)")
         return DogPanelInfo(name: dog.name, summary: "\(dog.look.summary) · \(dog.emotion.displayName)",
                             traitLine: "\(traitsStr) · \(trickPart)",
                             portrait: dog.book.portrait(),
                             walkNeed: dog.walkNeed, fullness: dog.needs.fullness,
                             play: dog.needs.play, hygiene: dog.needs.hygiene,
                             mood: dog.mood, bond: dog.bond,
-                            walksLine: L10n.tr("Walks: \(r.walks) · \(last)", "散过 \(r.walks) 次步 · \(last)", "散過 \(r.walks) 次步 · \(last)"),
+                            walksLine: walksLine,
                             friendLine: friendLine,
-                            canWalk: walk == nil && !dog.isOut)
+                            canWalk: walk == nil && !dog.isOut && !dog.isVisitor,
+                            canCare: walk == nil && !dog.isOut,
+                            isVisitor: dog.isVisitor,
+                            canGiveAway: GiveAwayRules.dogBlock(isVisitor: dog.isVisitor, isOut: dog.isOut) == nil,
+                            canTakeBack: dog.isVisitor && hasRoom(forCat: false))
     }
 
     /// 给狗改名（狗不限次数）

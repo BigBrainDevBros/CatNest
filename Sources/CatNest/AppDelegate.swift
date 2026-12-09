@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var statusBar: StatusBarController!
     var panelCatID: UUID?               // 信息面板现在显示的是哪只猫
     var stray: StrayVisit?              // 正在串门的流浪猫（见 AppStray.swift）
+    var giveaway = GiveawayState()      // 送走的宠物、回来做客（见 AppGiveaway.swift）
     // 小狗（见 AppDog.swift）
     var dogRecords: [DogRecord] = []            // 每只狗的存档记录，和 room.dogs 一一对应（用 id 找）
     var dogPanel: DogPanelController!           // 右键小狗弹出的面板
@@ -173,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         infoPanel.onShop = { [unowned self] anchor in self.openShop(near: anchor) }
         infoPanel.onRedeem = { [unowned self] in self.redeemPromoCode() }
         infoPanel.onSwitchCat = { [unowned self] step in self.switchPanelCat(by: step) }
+        setupGiveaway()                 // 送人、接回家的按钮
         room.onRightClick = { [unowned self] rect in self.showPanel(for: self.cats[0], near: rect) }
 
         loop.start()
@@ -265,7 +267,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 找这只猫的存档记录。流浪猫不在 records 里，它的记录临时放在 stray 里
     func record(of cat: CatController) -> CatRecord? {
-        records.first { $0.id == cat.id } ?? (stray?.cat === cat ? stray?.record : nil)
+        if let r = records.first(where: { $0.id == cat.id }) { return r }
+        if let s = stray, s.cat === cat { return s.record }
+        return giveawayRecord(of: cat)              // 回来做客的猫、正去新家的猫
     }
 
     func updateRecord(of cat: CatController, _ change: (inout CatRecord) -> Void) {
@@ -273,6 +277,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             change(&records[i])
         } else if stray?.cat === cat {
             change(&stray!.record)
+        } else {
+            updateVisitorRecord(of: cat, change)    // 回来做客的猫
         }
     }
 
@@ -280,6 +286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var used = Set(records.map(\.name) + dogRecords.map(\.name))
         if let n = save.strayFriend?.name { used.insert(n) }     // 流浪猫的名字也别重
         if let n = stray?.record.name { used.insert(n) }
+        used.formUnion(givenNames)                              // 送走的宠物的名字也别重
         let pool = SaveData.localizedNames
         return pool.filter { !used.contains($0) }.randomElement()
             ?? L10n.tr("Cat \(records.count + 1)", "小猫\(records.count + 1)", "小貓\(records.count + 1)")
@@ -425,6 +432,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         checkUserReturned()
         gameplayTick()
         strayTick()
+        giveawayTick()
         if focusSession.tick(dt: 1.5) {
             cats.forEach { $0.celebrate() }
             addFish(FocusSession.rewardFish)
@@ -545,6 +553,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let room { save.unlockedToys = room.unlockedKinds.map(\.rawValue) }
         save.cats = records
         rememberStray()
+        syncGivenPets()
         if room != nil { syncDogRecords() }
         if let first = records.first {              // 外层这几项留着，万一换回旧版本还能读
             save.name = first.name
@@ -575,6 +584,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .cabinet: return room.cabinet.frame
         case .menuBar: return statusBar.iconFrame
         case .stray: return stray?.cat.spriteFrame
+        case .visitor: return giveawayNoteFrame
         }
     }
 
@@ -650,7 +660,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ? L10n.tr(" (\(records.count) cats)", "（共 \(records.count) 只猫）", "（共 \(records.count) 隻貓）")
             : ""
         let kind = cat.isStray ? L10n.tr("Stray", "流浪猫", "流浪貓") : stage.displayName
-        return MenuInfo(title: "\(r.name) · \(kind)" + countSuffix,
+        var info = MenuInfo(title: "\(r.name) · \(kind)" + countSuffix,
                         coatLine: L10n.tr("Coat: \(r.coat.summary)", "毛色：\(r.coat.summary)", "毛色：\(r.coat.summary)"),
                         companionLine: L10n.tr("Companion: \(Format.duration(clock.total))", "陪伴时长：\(Format.duration(clock.total))", "陪伴時長：\(Format.duration(clock.total))"),
                         growthLine: growth,
@@ -695,6 +705,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         } : nil,
                         updateTitle: updateMenuTitle.title,
                         updateBusy: updateMenuTitle.busy)
+        decorateGiveaway(&info, for: cat)       // 送人按钮、回来做客的猫
+        return info
     }
 
     // MARK: - 系统事件

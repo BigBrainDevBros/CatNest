@@ -22,6 +22,10 @@ struct DogPanelInfo {
     var walksLine: String       // "散过 3 次步 · 上次：2 小时前"
     var friendLine: String?     // "好朋友：团子"
     var canWalk: Bool           // 不在散步中
+    var canCare = true          // 能喂食、梳毛、揉肚、训练
+    var isVisitor = false       // 送走后回来做客的狗："带它去散步"变成"接回家"
+    var canGiveAway = false     // 能不能送给新家
+    var canTakeBack = false     // 做客的狗能不能接回家（狗满 4 只就不行）
 }
 
 /// 右键小狗弹出的面板：头像、名字、性格技能、多维状态和互动照顾按钮。
@@ -34,6 +38,8 @@ final class DogPanelController: NSObject {
     var onBellyRub: (@MainActor () -> Void)?
     var onTrick: (@MainActor () -> Void)?
     var onRename: (@MainActor () -> Void)?
+    var onGiveAway: (@MainActor () -> Void)?
+    var onTakeBack: (@MainActor () -> Void)?
 
     private let panel: PetPanel
     private let view: DogPanelView
@@ -66,6 +72,12 @@ final class DogPanelController: NSObject {
             case .rename:
                 self.close()
                 self.onRename?()
+            case .giveAway:
+                self.close()                    // 先关面板，再弹确认框
+                self.onGiveAway?()
+            case .takeBack:
+                self.onTakeBack?()
+                self.refresh()
             case .close:
                 self.close()
             }
@@ -114,7 +126,7 @@ final class DogPanelController: NSObject {
 
 /// 面板的样子。isFlipped = true：原点在左上角、y 向下
 final class DogPanelView: NSView {
-    enum Button { case walk, feed, brush, bellyRub, trick, rename, close }
+    enum Button { case walk, feed, brush, bellyRub, trick, rename, giveAway, takeBack, close }
 
     static let size = NSSize(width: 332, height: 374)
     var info: DogPanelInfo? { didSet { needsDisplay = true } }
@@ -158,8 +170,13 @@ final class DogPanelView: NSView {
     private var bellyRect: NSRect { NSRect(x: pad + (careButtonW + 6) * 2, y: careRowY, width: careButtonW, height: 32) }
     private var trickRect: NSRect { NSRect(x: pad + (careButtonW + 6) * 3, y: careRowY, width: careButtonW, height: 32) }
 
-    private var walkRect: NSRect { NSRect(x: pad, y: bounds.height - pad - 36, width: bounds.width - pad * 2 - 88, height: 34) }
-    private var renameRect: NSRect { NSRect(x: bounds.width - pad - 80, y: bounds.height - pad - 36, width: 80, height: 34) }
+    // 最下面一排：[带它去散步] [改名] [送给新家]；做客的狗只有一个长长的 [接回家]
+    private var bottomY: CGFloat { bounds.height - pad - 36 }
+    private let smallW: CGFloat = 78
+    private var walkRect: NSRect { NSRect(x: pad, y: bottomY, width: bounds.width - pad * 2 - (smallW + 6) * 2, height: 34) }
+    private var renameRect: NSRect { NSRect(x: bounds.width - pad - smallW * 2 - 6, y: bottomY, width: smallW, height: 34) }
+    private var giveAwayRect: NSRect { NSRect(x: bounds.width - pad - smallW, y: bottomY, width: smallW, height: 34) }
+    private var takeBackRect: NSRect { NSRect(x: pad, y: bottomY, width: bounds.width - pad * 2, height: 34) }
 
     override func draw(_ dirtyRect: NSRect) {
         NSGraphicsContext.current?.imageInterpolation = .none
@@ -211,16 +228,24 @@ final class DogPanelView: NSView {
         }
 
         // 照顾互动按钮
-        drawButton(feedRect, L10n.tr("Treat", "喂食", "餵食"), enabled: info.canWalk, down: pressed == .feed, fontSize: 11.5)
-        drawButton(brushRect, L10n.tr("Brush", "梳毛", "梳毛"), enabled: info.canWalk, down: pressed == .brush, fontSize: 11.5)
-        drawButton(bellyRect, L10n.tr("Belly", "揉肚", "揉肚"), enabled: info.canWalk, down: pressed == .bellyRub, fontSize: 11.5)
-        drawButton(trickRect, L10n.tr("Trick", "训练", "訓練"), enabled: info.canWalk, down: pressed == .trick, fontSize: 11.5)
+        drawButton(feedRect, L10n.tr("Treat", "喂食", "餵食"), enabled: info.canCare, down: pressed == .feed, fontSize: 11.5)
+        drawButton(brushRect, L10n.tr("Brush", "梳毛", "梳毛"), enabled: info.canCare, down: pressed == .brush, fontSize: 11.5)
+        drawButton(bellyRect, L10n.tr("Belly", "揉肚", "揉肚"), enabled: info.canCare, down: pressed == .bellyRub, fontSize: 11.5)
+        drawButton(trickRect, L10n.tr("Trick", "训练", "訓練"), enabled: info.canCare, down: pressed == .trick, fontSize: 11.5)
 
         // 底部按钮
-        drawButton(walkRect, info.canWalk ? L10n.tr("Go for a walk", "带它去散步", "帶牠去散步")
-                                          : L10n.tr("Out on a walk...", "正在散步...", "正在散步..."),
-                   enabled: info.canWalk, down: pressed == .walk, fontSize: 13)
+        if info.isVisitor {
+            drawButton(takeBackRect, info.canTakeBack ? L10n.tr("🏠 Take It Back", "🏠 接回家", "🏠 接回家")
+                                                      : L10n.tr("🏠 Home is full (4 dogs)", "🏠 家里满啦（狗最多 4 只）", "🏠 家裡滿啦（狗最多 4 隻）"),
+                       enabled: info.canTakeBack, down: pressed == .takeBack, fontSize: 13)
+            return
+        }
+        let walkTitle: String = info.canWalk ? L10n.tr("Go for a walk", "带它去散步", "帶牠去散步")
+                                             : L10n.tr("Out on a walk...", "正在散步...", "正在散步...")
+        drawButton(walkRect, walkTitle, enabled: info.canWalk, down: pressed == .walk, fontSize: 13)
         drawButton(renameRect, L10n.tr("Rename", "改名", "改名"), enabled: true, down: pressed == .rename, fontSize: 13)
+        drawButton(giveAwayRect, L10n.tr("Give Away", "送给新家", "送給新家"), enabled: info.canGiveAway,
+                   down: pressed == .giveAway, fontSize: 12)
     }
 
     private func drawButton(_ r: NSRect, _ label: String, enabled: Bool, down: Bool, fontSize: CGFloat = 13) {
@@ -258,14 +283,19 @@ final class DogPanelView: NSView {
 
     private func button(at p: NSPoint) -> Button? {
         if closeRect.insetBy(dx: -4, dy: -4).contains(p) { return .close }
-        if info?.canWalk == true {
+        guard let info else { return nil }
+        if info.canCare {
             if feedRect.contains(p) { return .feed }
             if brushRect.contains(p) { return .brush }
             if bellyRect.contains(p) { return .bellyRub }
             if trickRect.contains(p) { return .trick }
-            if walkRect.contains(p) { return .walk }
         }
+        if info.isVisitor {
+            return info.canTakeBack && takeBackRect.contains(p) ? .takeBack : nil
+        }
+        if info.canWalk && walkRect.contains(p) { return .walk }
         if renameRect.contains(p) { return .rename }
+        if info.canGiveAway && giveAwayRect.contains(p) { return .giveAway }
         return nil
     }
 

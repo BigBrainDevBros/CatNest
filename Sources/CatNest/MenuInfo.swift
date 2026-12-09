@@ -24,6 +24,9 @@ struct MenuInfo {
     var sexSymbol = ""
     var canAdopt = false
     var isStray = false             // 面板上这只是来串门的流浪猫（"领养"按钮变成"收养它"）
+    var isVisitor = false           // 面板上这只是送走后回来做客的猫（"领养"按钮变成"接回家"）
+    var canGiveAway = false         // 能不能送给新家
+    var giveAwayTitle = ""          // 面板最下面那个"送给新家"按钮上的字
     var canRename = false
     var hydration = 0.0
     var foodLevel = 0.0             // 碗里还剩多少
