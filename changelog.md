@@ -6,6 +6,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+---
+
+## [0.8.0] - 2026-12-09
+
 ### Added
 
 - **Dog Overhaul (`Sources/CatNest/Dog.swift`, `Sources/CatNest/DogActs.swift`, `Sources/CatNest/DogPhysics.swift`, `Sources/CatNest/DogArt.swift`)**: Dogs gained 20 new behaviors with 15 new poses for all six breeds: pick up and drag with the mouse (dangling, then a bounce on landing), yawn, ear scratch, shake off, sneeze, roll over, tail chase, zoomies, tail-wag sit, howl (huskies most of all), panting after running, begging near treats, nudging and carrying floor toys to the cursor, drinking from the fountain, sniffing the bowl, greeting cats, reacting to zooming cats, and following the cursor. Dog windows now stay still while the dog moves inside them, like cats, so moving dogs no longer load the system WindowManager. The "wants a walk" pose no longer shows a leash hanging to the floor. Debug flag: `--debug-dog-acts`.
