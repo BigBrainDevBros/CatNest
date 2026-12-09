@@ -9,7 +9,7 @@ import CoreGraphics
 
 /// 商店里的一件商品
 struct ShopItem {
-    enum ID: String, CaseIterable { case feeder, tank, tree, treat, catnip, toy, dog }
+    enum ID: String, CaseIterable { case feeder, tank, tree, treat, catnip, toy, dog, dogHouse }
     var id: ID
     var icon: CGImage?        // 像素小图标（已裁好边，1 像素 = 1 格），画的时候用最近邻放大
     var name: String          // "自动喂食器"

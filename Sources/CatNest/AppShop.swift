@@ -19,6 +19,7 @@ import QuartzCore
 /// - 猫薄荷：撒一点，所有猫疯一阵（打滚、转圈、蹦、打呼噜、疯跑）
 /// - 新玩具：解锁柜子里下一个还没解锁的玩具
 /// - 领养小狗：每只的品种和毛色是随机的（规则在 AppDog.swift）
+/// - 狗窝：困了的狗钻进去睡觉，可以升到 3 级（规则在 AppDogHouse.swift）
 extension AppDelegate {
 
     static let feederPrices = [80, 120, 180, 260, 360]     // 买喂食器、升到 2/3/4/5 级
@@ -107,6 +108,8 @@ extension AppDelegate {
                             available: wait <= 0 && !cats.isEmpty)
         case .dog:
             return dogShopItem()
+        case .dogHouse:
+            return dogHouseShopItem()
         case .toy:
             let next = room.toys.filter(\.locked).min { ($0.slot ?? 99) < ($1.slot ?? 99) }
             let iconKind = next?.kind ?? .yarn
@@ -184,6 +187,9 @@ extension AppDelegate {
             room.tryUnlock(toy)                              // 扣小鱼干、记日记都在 unlock(_:) 里
         case .dog:
             adoptDog()                                       // 扣小鱼干、记日记都在 adoptDog() 里
+        case .dogHouse:
+            addFish(-price)
+            buyDogHouse()                                    // 买 / 升级狗窝（见 AppDogHouse.swift）
         }
         Log.debug("商店：买了 \(id.rawValue)，还剩 \(save.fish ?? 0) 条小鱼干")
         persist()
