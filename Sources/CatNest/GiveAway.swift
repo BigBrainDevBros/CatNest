@@ -49,7 +49,7 @@ enum GiveAwayRules {
 
     /// 为什么不能送人
     enum Block: Equatable {
-        case onlyPet        // 家里只剩它一只猫
+        case onlyPet        // 家里只剩它一只宠物
         case visitor        // 它是来串门 / 回来做客的，不是你家的
         case outOnWalk      // 狗正在外面散步
     }
@@ -90,16 +90,18 @@ enum GiveAwayRules {
         running && !hidden && normalContext && !otherVisit
     }
 
-    /// 这只猫能不能送人。residentCats = 你家现在有几只猫（不算客人）
-    static func catBlock(isStray: Bool, isVisitor: Bool, residentCats: Int) -> Block? {
+    /// 这只猫能不能送人。residentCats = 你家现在有几只猫（不算客人）；
+    /// otherPets = 家里别的宠物（狗、蛇、鱼）有几只。最后一只宠物（不管是什么）不能送走
+    static func catBlock(isStray: Bool, isVisitor: Bool, residentCats: Int, otherPets: Int = 0) -> Block? {
         if isStray || isVisitor { return .visitor }
-        if residentCats <= 1 { return .onlyPet }
+        if residentCats + otherPets <= 1 { return .onlyPet }
         return nil
     }
 
-    /// 这只狗能不能送人
-    static func dogBlock(isVisitor: Bool, isOut: Bool) -> Block? {
+    /// 这只狗能不能送人。residentPets = 家里一共几只自己的宠物（包括它）
+    static func dogBlock(isVisitor: Bool, isOut: Bool, residentPets: Int = 2) -> Block? {
         if isVisitor { return .visitor }
+        if residentPets <= 1 { return .onlyPet }
         if isOut { return .outOnWalk }
         return nil
     }

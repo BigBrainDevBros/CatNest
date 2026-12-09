@@ -108,8 +108,8 @@ extension AppDelegate {
                 }
                 let wishes = DailyWishPlanner.wishes(forDay: today)
                 let completed = Set((self.save.completedWishes ?? []).compactMap(WishKind.init(rawValue:)))
-                let current = self.panelCat
-                let currentRec = self.record(of: current)
+                let current = self.panelCat                     // 没有猫时是 nil
+                let currentRec = current.flatMap { self.record(of: $0) }
                 return CollectionSnapshot(
                     fish: self.save.fish ?? 0,
                     unlockedBadges: Set((self.save.unlockedBadges ?? []).compactMap(BadgeID.init(rawValue:))),
@@ -121,8 +121,8 @@ extension AppDelegate {
                     departed: self.save.departed ?? [],
                     dailyWishes: wishes,
                     completedWishes: completed,
-                    currentCatName: current.name,
-                    currentEmotion: current.emotion.displayName,
+                    currentCatName: current?.name ?? "",
+                    currentEmotion: current?.emotion.displayName ?? "",
                     equippedAccessory: currentRec?.equippedAccessory
                 )
             }
@@ -133,15 +133,18 @@ extension AppDelegate {
                 var list = Set(self.save.unlockedAccessories ?? [])
                 list.insert(acc.rawValue)
                 self.save.unlockedAccessories = Array(list)
-                self.panelCat.equippedAccessory = acc
-                self.updateRecord(of: self.panelCat) { $0.equippedAccessory = acc }
+                if let cat = self.panelCat {                    // 没有猫：买下来先收着
+                    cat.equippedAccessory = acc
+                    self.updateRecord(of: cat) { $0.equippedAccessory = acc }
+                }
                 self.awardBadge(.accessoryFan)
                 self.infoPanel.refreshIfVisible()
                 self.persist()
             }
             panel.onEquipAccessory = { [unowned self] acc in
-                self.panelCat.equippedAccessory = acc
-                self.updateRecord(of: self.panelCat) { $0.equippedAccessory = acc }
+                guard let cat = self.panelCat else { return }
+                cat.equippedAccessory = acc
+                self.updateRecord(of: cat) { $0.equippedAccessory = acc }
                 self.infoPanel.refreshIfVisible()
                 self.persist()
             }
@@ -162,9 +165,9 @@ extension AppDelegate {
                 self.persist()
             }
             panel.onSavePostcard = { [unowned self] in
-                guard let img = self.panelCat.portrait() else { return }
+                guard let cat = self.panelCat, let img = cat.portrait() else { return }
                 let savePanel = NSSavePanel()
-                savePanel.nameFieldStringValue = "\(self.panelCat.name)-postcard.png"
+                savePanel.nameFieldStringValue = "\(cat.name)-postcard.png"
                 if savePanel.runModal() == .OK, let url = savePanel.url {
                     let rep = NSBitmapImageRep(cgImage: img)
                     if let png = rep.representation(using: .png, properties: [:]) {

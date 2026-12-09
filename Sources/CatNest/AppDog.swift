@@ -272,7 +272,8 @@ extension AppDelegate {
                             canWalk: walk == nil && !dog.isOut && !dog.isVisitor,
                             canCare: walk == nil && !dog.isOut,
                             isVisitor: dog.isVisitor,
-                            canGiveAway: GiveAwayRules.dogBlock(isVisitor: dog.isVisitor, isOut: dog.isOut) == nil,
+                            canGiveAway: GiveAwayRules.dogBlock(isVisitor: dog.isVisitor, isOut: dog.isOut,
+                                                                residentPets: residentPetCount) == nil,
                             canTakeBack: dog.isVisitor && hasRoom(forCat: false))
     }
 

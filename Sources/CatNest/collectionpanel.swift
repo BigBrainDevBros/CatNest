@@ -71,7 +71,11 @@ final class CollectionPanelController: NSWindowController {
 
         // Catpedia & Wardrobe
         var pedLines: [String] = []
-        pedLines.append(L10n.tr("Active Cat: \(s.currentCatName) · Mood: \(s.currentEmotion)", "当前猫咪：\(s.currentCatName) · 心情：\(s.currentEmotion)", "目前貓咪：\(s.currentCatName) · 心情：\(s.currentEmotion)"))
+        if s.currentCatName.isEmpty {                   // 家里还没有猫（开局选了狗、蛇、鱼缸）
+            pedLines.append(L10n.tr("No cat at home yet. Strays may drop by!", "家里还没有猫，流浪猫偶尔会来串门哦", "家裡還沒有貓，流浪貓偶爾會來串門哦"))
+        } else {
+            pedLines.append(L10n.tr("Active Cat: \(s.currentCatName) · Mood: \(s.currentEmotion)", "当前猫咪：\(s.currentCatName) · 心情：\(s.currentEmotion)", "目前貓咪：\(s.currentCatName) · 心情：\(s.currentEmotion)"))
+        }
         pedLines.append(L10n.tr("Unlocked Toys: \(s.unlockedToys.count)/\(ToyKind.allCases.count)", "已解锁玩具：\(s.unlockedToys.count)/\(ToyKind.allCases.count)", "已解鎖玩具：\(s.unlockedToys.count)/\(ToyKind.allCases.count)"))
         pedLines.append(L10n.tr("Unlocked Accessories: \(s.unlockedAccessories.count)/\(Accessory.allCases.count)", "已解锁饰品：\(s.unlockedAccessories.count)/\(Accessory.allCases.count)", "已解鎖飾品：\(s.unlockedAccessories.count)/\(Accessory.allCases.count)"))
         pedLines.append("")

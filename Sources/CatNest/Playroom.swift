@@ -152,8 +152,8 @@ final class Playroom {
     // MARK: - 每帧
 
     func step(now: CFTimeInterval, dt: CGFloat) {
-        guard let cat = cats.first, let screen = homeScreen() else { return }
-        let t = cat.terrain(screen)
+        guard let screen = homeScreen() else { return }
+        let t = Terrain.of(screen)                  // 不靠猫：一只猫都没有时，柜子和狗照样知道地面在哪
         let range = t.walkRange(halfWidth: 0)
         // 柜子放在 Dock 左端；全屏时 Dock 没了，柜子留在原来的横向位置往下掉
         let anchor = t.dock.map { $0.minX + 4 } ?? lastAnchorX ?? (range.lowerBound + 4)

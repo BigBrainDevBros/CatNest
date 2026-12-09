@@ -23,6 +23,7 @@ struct LaunchOptions {
     var debugGiveaway = false       // --debug-giveaway：送走的宠物 20 秒后就回来（启动后也是），待 60 秒就走
     var debugBreed = false          // --debug-breed：凑够两只猫（配合 --preview-stage adult --debug-fast 测繁殖）
     var debugDogActs = false        // --debug-dog-acts：狗把每个动作轮流做几秒，方便用眼睛检查（见 DogActs.swift）
+    var debugStarter = false        // --debug-starter：用一个只在内存里的新存档，弹出"选第一只动物"（不碰真存档）
 }
 
 extension LaunchOptions {
@@ -58,6 +59,7 @@ extension LaunchOptions {
         options.debugDogActs = arguments.contains(DogDebug.flag)
         options.debugUpdate = arguments.contains("--debug-update")
         options.debugRename = arguments.contains("--debug-rename")
+        options.debugStarter = arguments.contains("--debug-starter")
         if let v = value(after: "--debug-needs") {
             options.debugNeeds = v.split(separator: ",").compactMap { Double($0) }
         }

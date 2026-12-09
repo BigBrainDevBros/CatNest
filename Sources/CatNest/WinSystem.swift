@@ -79,6 +79,8 @@ final class StatusBarController {
     private enum Item: Int {
         case feed = 1, treats, shop, tutorial, toggle, quit, walk, redeem, fullscreen, calm, ghost, focus
         case language = 100           // 100 + 第几种语言
+        case play = 200               // 200 + "一起玩"里的第几项
+        case top = 300                // 300 + 开关里的第几项（全屏小屋、选第一只宠物）
     }
 
     init() {
@@ -98,19 +100,19 @@ final class StatusBarController {
     /// 点了托盘图标：弹出菜单，等你选一项
     func showMenu() {
         guard let info = infoProvider?() else { return }
-        var items: [WinMenuEntry] = [
-            WinMenuEntry(id: -1, title: info.title, enabled: false, bold: true),
-            WinMenuEntry(id: -1, title: info.coatLine, enabled: false),
-            WinMenuEntry(id: -1, title: info.companionLine, enabled: false),
-            WinMenuEntry(id: -1, title: info.growthLine, enabled: false),
-            WinMenuEntry(id: -1, title: info.fedLine, enabled: false),
-            WinMenuEntry(id: -1, title: L10n.tr("Fish treats: \(info.fish)", "小鱼干：\(info.fish)", "小魚乾：\(info.fish)")
+        var items: [WinMenuEntry] = [WinMenuEntry(id: -1, title: info.title, enabled: false, bold: true)]
+        // 没有猫的时候有几行是空的：空的就不放
+        for line in [info.coatLine, info.companionLine, info.growthLine, info.fedLine] where !line.isEmpty {
+            items.append(WinMenuEntry(id: -1, title: line, enabled: false))
+        }
+        items.append(WinMenuEntry(id: -1, title: L10n.tr("Fish treats: \(info.fish)", "小鱼干：\(info.fish)", "小魚乾：\(info.fish)")
                 + (info.nextToyPrice.map { L10n.tr(" (next toy: \($0))", "（下一个玩具要 \($0)）", "（下一個玩具要 \($0)）") } ?? ""),
-                         enabled: false),
-        ]
+                                  enabled: false))
         items.append(.separator)
         items.append(WinMenuEntry(id: Item.feed.rawValue, title: L10n.tr("Refill Food & Water", "加满猫粮和水", "加滿貓糧和水")))
-        if info.treatsMissing > 0 {
+        if info.isHousehold {
+            // 没有猫：不放猫条
+        } else if info.treatsMissing > 0 {
             let n = info.treatsMissing, c = info.treatsCost
             items.append(WinMenuEntry(id: Item.treats.rawValue,
                                       title: L10n.tr("Restock \(n) cat treat\(n == 1 ? "" : "s") (\(c) fish)",
@@ -125,12 +127,17 @@ final class StatusBarController {
         items.append(WinMenuEntry(id: Item.redeem.rawValue, title: L10n.tr("Redeem Code…", "兑换码…", "兌換碼…")))
         if let walk = info.walkDogTitle { items.append(WinMenuEntry(id: Item.walk.rawValue, title: walk)) }
         let lines = info.diaryLines.isEmpty ? [L10n.tr("Nothing yet", "还没有什么事", "還沒有什麼事")] : info.diaryLines
-        items.append(WinMenuEntry(id: -1, title: L10n.tr("Cat Diary", "猫日记", "貓日記"),
+        let diaryTitle = info.isHousehold ? L10n.tr("Pet Diary", "宠物日记", "寵物日記") : L10n.tr("Cat Diary", "猫日记", "貓日記")
+        items.append(WinMenuEntry(id: -1, title: diaryTitle,
                                   children: lines.map { WinMenuEntry(id: -1, title: $0, enabled: false) }))
         items.append(.separator)
-        items.append(WinMenuEntry(id: Item.toggle.rawValue, title: info.isHidden
-                                  ? L10n.tr("Show Cat", "显示猫咪", "顯示貓咪")
-                                  : L10n.tr("Hide Cat", "隐藏猫咪", "隱藏貓咪")))
+        let toggleTitle: String
+        if info.isHousehold {
+            toggleTitle = info.isHidden ? L10n.tr("Show Pets", "显示宠物", "顯示寵物") : L10n.tr("Hide Pets", "隐藏宠物", "隱藏寵物")
+        } else {
+            toggleTitle = info.isHidden ? L10n.tr("Show Cat", "显示猫咪", "顯示貓咪") : L10n.tr("Hide Cat", "隐藏猫咪", "隱藏貓咪")
+        }
+        items.append(WinMenuEntry(id: Item.toggle.rawValue, title: toggleTitle))
         items.append(WinMenuEntry(id: Item.fullscreen.rawValue, title: L10n.tr("Hide in Fullscreen", "全屏时隐藏", "全螢幕時隱藏"),
                                   checked: info.hideInFullscreen))
         items.append(WinMenuEntry(id: Item.calm.rawValue,
@@ -144,6 +151,16 @@ final class StatusBarController {
                                   title: info.focusRemainingLabel.map { L10n.tr("Stop Focus (\($0) left)", "停止专注（剩余 \($0)）", "停止專注（剩餘 \($0)）") }
                                       ?? L10n.tr("Start 25m Focus Session", "开始 25 分钟专注", "開始 25 分鐘專注"),
                                   checked: info.focusRemainingLabel != nil))
+        // 开关（全屏小屋……）和"一起玩"子菜单：内容由 AppDelegate 给
+        for (i, a) in info.topActions.enumerated() {
+            items.append(WinMenuEntry(id: Item.top.rawValue + i, title: a.title, enabled: a.enabled, checked: a.checked))
+        }
+        if !info.playActions.isEmpty {
+            items.append(WinMenuEntry(id: -1, title: L10n.tr("Play Together", "一起玩", "一起玩"),
+                                      children: info.playActions.enumerated().map { i, a in
+                                          WinMenuEntry(id: Item.play.rawValue + i, title: a.title, enabled: a.enabled, checked: a.checked)
+                                      }))
+        }
         items.append(WinMenuEntry(id: Item.tutorial.rawValue, title: L10n.tr("Show Tutorial", "新手教程", "新手教學")))
         items.append(WinMenuEntry(id: -1, title: L10n.tr("Language", "语言", "語言"),
                                   children: AppLanguage.allCases.enumerated().map { i, lang in
@@ -153,6 +170,16 @@ final class StatusBarController {
         items.append(WinMenuEntry(id: Item.quit.rawValue, title: L10n.tr("Quit CatNest", "退出 CatNest", "退出 CatNest")))
 
         guard let chosen = Backend.popupMenu(items, at: NSEvent.mouseLocation) else { return }
+        if chosen >= Item.top.rawValue {
+            let i = chosen - Item.top.rawValue
+            if info.topActions.indices.contains(i) { info.topActions[i].run() }
+            return
+        }
+        if chosen >= Item.play.rawValue {
+            let i = chosen - Item.play.rawValue
+            if info.playActions.indices.contains(i) { info.playActions[i].run() }
+            return
+        }
         if chosen >= Item.language.rawValue {
             let all = AppLanguage.allCases
             let i = chosen - Item.language.rawValue

@@ -58,9 +58,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var focusSession = FocusSession()
     private var slowTickCount = 0
     private var fullscreenRecheck: Timer?
+    // 开局选第一只动物（见 AppStarter.swift、StarterPicker.swift）
+    var awaitingStarter = false                 // 全新存档，还没选：这时不存档、不来流浪猫
+    var starterPicker: StarterPickerController?
+    var starterRoll: StarterRoll?               // 选择面板上"摇"好的样子和名字
+    /// 选好以后调用（蛇、鱼缸的代码在这里登记：根据 save.snakes / save.aquarium 把它们摆到桌面上）
+    var starterChosenHooks: [@MainActor (StarterPet) -> Void] = []
+    /// 教程气泡要指着"它"的时候，它在哪（蛇、鱼缸的代码在这里登记自己的位置）
+    var starterFrames: [StarterPet: @MainActor () -> CGRect?] = [:]
 
     var cats: [CatController] { loop.cats }
-    var panelCat: CatController { cats.first { $0.id == panelCatID } ?? cats[0] }
+    /// 信息面板上的那只猫。一只猫都没有（开局选了狗、蛇、鱼缸）时是 nil
+    var panelCat: CatController? { cats.first { $0.id == panelCatID } ?? ownCats.first }
 
     init(options: LaunchOptions) {
         self.options = options
@@ -71,10 +80,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Log.enabled = options.debugLog
         NSApp.setActivationPolicy(.accessory)       // 不在 Dock 里显示图标
 
-        if let loaded = store.load() {
+        // --debug-starter：不读真存档，用一个只在内存里的新存档（store 不写文件）
+        if !options.debugStarter, let loaded = store.load() {
             save = loaded
         } else {
             save = SaveData.newCat()
+            awaitingStarter = true              // 全新存档：先选第一只动物
+            store.isScratch = true              // 选好之前什么都不写；--debug-starter 一直不写
         }
         if let rawLang = save.language, let lang = AppLanguage(rawValue: rawLang) {
             L10n.override = lang
@@ -84,9 +96,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 大小：必须在创建任何窗口之前定下来
         if let s = save.scale, CatCanvas.sizeSteps.contains(CGFloat(s)) { CatCanvas.pixelSize = CGFloat(s) }
 
-        // 老存档只有一只猫（信息散在外层），把它搬进 cats 列表
+        // 老存档只有一只猫（信息散在外层），把它搬进 cats 列表。
+        // 只有 cats 这一项完全没有（nil）才算老存档；空列表 = 这家现在没有猫（开局选了别的、或者猫送走了）
         records = save.cats ?? []
-        if records.isEmpty {
+        if StarterSetup.shouldMigrateLegacyCat(save, awaitingStarter: awaitingStarter) {
             records = [CatRecord(name: save.name, coat: save.coat, sex: Bool.random() ? .female : .male,
                                  needs: save.needs ?? Needs(), feedCount: save.feedCount, lastFedAt: save.lastFedAt)]
         }
@@ -163,12 +176,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 右键猫 / 玩具 / 柜子：弹出信息面板
         infoPanel = InfoPanelController()
         infoPanel.infoProvider = { [unowned self] in self.menuInfo(for: self.panelCat) }
-        infoPanel.portraitProvider = { [unowned self] in self.panelCat.portrait() }
+        infoPanel.portraitProvider = { [unowned self] in self.panelCat?.portrait() ?? self.householdPortrait() }
         infoPanel.onFeed = { [unowned self] in self.room.refill(self.room.bowl) }
         infoPanel.onWater = { [unowned self] in self.room.refill(self.room.fountain) }
         infoPanel.onToggleCabinet = { [unowned self] in self.room.toggleCabinet() }
         infoPanel.onAdopt = { [unowned self] in self.adopt() }
-        infoPanel.onRename = { [unowned self] in self.rename(self.panelCat) }
+        infoPanel.onRename = { [unowned self] in
+            if let cat = self.panelCat { self.rename(cat) }
+        }
         infoPanel.onScale = { [unowned self] step in self.changeScale(by: step) }
         infoPanel.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
         infoPanel.onQuit = { NSApp.terminate(nil) }
@@ -176,7 +191,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         infoPanel.onRedeem = { [unowned self] in self.redeemPromoCode() }
         infoPanel.onSwitchCat = { [unowned self] step in self.switchPanelCat(by: step) }
         setupGiveaway()                 // 送人、接回家的按钮
-        room.onRightClick = { [unowned self] rect in self.showPanel(for: self.cats[0], near: rect) }
+        room.onRightClick = { [unowned self] rect in self.showPanel(for: self.cats.first, near: rect) }   // 没有猫：显示"全家"
+        setupInteractions()             // 激光笔、拍照、全屏小屋……（见 AppInteractions.swift）
 
         loop.start()
         if options.debugCabinet { room.runCabinetDemo() }
@@ -193,7 +209,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.save.tutorialDone = true
             self.persist()
         }
-        if save.tutorialDone == false || options.debugTutorial {
+        if awaitingStarter {
+            loop.hiddenByUser = true                    // 选好之前桌面上先什么都不放
+            after(0.8) { [unowned self] in self.showStarterPicker() }
+        } else if save.tutorialDone == false || options.debugTutorial {
             after(2.5) { [unowned self] in self.startTutorial() }
         }
         if options.debugPanel { after(3) { [unowned self] in self.debugShowPanel() } }
@@ -295,12 +314,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 领养第二只猫（性别和第一只相反，这样以后能生小猫）
     private func adopt() {
-        if panelCat.isStray {           // 面板上是流浪猫："收养它"
+        if panelCat?.isStray == true {  // 面板上是流浪猫："收养它"
             adoptStray()
             return
         }
-        guard records.count < 2, hasRoom(forCat: true) else { return }
-        var r = CatRecord(name: freshName(), coat: .random(), sex: records[0].sex.other)
+        guard records.count < 2, hasRoom(forCat: true), !awaitingStarter else { return }
+        // 有一只猫：性别和它相反；一只都没有：随便
+        let sex: Sex = records.first?.sex.other ?? (Bool.random() ? .female : .male)
+        var r = CatRecord(name: freshName(), coat: .random(), sex: sex)
         r.bornAt = clock.total
         fillPersonality(&r)
         records.append(r)
@@ -569,10 +590,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 开始新手教程（第一次启动，或者从菜单栏点"新手教程"）
     func startTutorial() {
-        guard let first = cats.first else { return }
+        guard !awaitingStarter else { return }              // 还没选第一只动物
         infoPanel.close()
         if save.userHidden { setUserHidden(false) }         // 猫藏着就没法指给你看了
-        tutorial.start(catName: first.name)
+        if let first = cats.first(where: { !$0.isStray }) {
+            tutorial.start(catName: first.name)
+        } else {
+            // 一只猫都没有：按开局选的动物讲（狗、蛇、鱼缸）
+            let (kind, name) = featuredPet()
+            tutorial.start(steps: TutorialStep.all(starter: kind, petName: name))
+        }
         if options.debugTutorial { tutorial.autoAdvance() }
     }
 
@@ -580,7 +607,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func tutorialFrame(_ target: TutorialStep.Target) -> CGRect? {
         guard !save.userHidden, let room else { return nil }
         switch target {
-        case .cat: return cats.first?.spriteFrame
+        case .cat: return cats.first?.spriteFrame ?? starterPetFrame()
+        case .pet: return starterPetFrame()
         case .feeders: return room.bowl.frame.union(room.fountain.frame)
         case .treats: return room.treats.frame
         case .cabinet: return room.cabinet.frame
@@ -591,10 +619,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func debugShowPanel() {
-        showPanel(for: cats[0], near: cats[0].spriteFrame)
+        showPanel(for: cats.first, near: cats.first?.spriteFrame ?? room.cabinet.frame)
     }
 
-    private func debugRename() { rename(cats[0]) }
+    private func debugRename() {
+        if let cat = cats.first { rename(cat) }
+    }
 
     private func debugBreed() {
         if records.count < 2 { adopt() }
@@ -603,14 +633,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - 面板和菜单
 
-    private func showPanel(for cat: CatController, near rect: CGRect) {
-        panelCatID = cat.id
+    /// cat = nil：一只猫都没有，面板显示"全家"
+    private func showPanel(for cat: CatController?, near rect: CGRect) {
+        guard !awaitingStarter else { return }
+        panelCatID = cat?.id
         infoPanel.show(near: rect)
     }
 
-    private func setUserHidden(_ hidden: Bool) {
+    func setUserHidden(_ hidden: Bool) {
         save.userHidden = hidden
-        loop.hiddenByUser = hidden
+        loop.hiddenByUser = hidden || awaitingStarter       // 还没选第一只动物：一直先藏着
         persist()
     }
 
@@ -636,8 +668,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         persist()
     }
 
-    private func menuInfo(for cat: CatController) -> MenuInfo {
-        let r = record(of: cat) ?? records[0]
+    /// 菜单和信息面板要显示的东西。cat = nil：一只猫都没有，显示"全家"（见 AppStarter.swift）
+    private func menuInfo(for cat: CatController?) -> MenuInfo {
+        guard let cat, let r = record(of: cat) ?? records.first else {
+            var info = householdMenuInfo()
+            fillShared(&info)
+            return info
+        }
         let age = age(of: r)
         let stage = stage(for: r)
         var growth = L10n.tr("Already an adult", "已经是大猫啦", "已經是大貓啦")
@@ -662,53 +699,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ? L10n.tr(" (\(records.count) cats)", "（共 \(records.count) 只猫）", "（共 \(records.count) 隻貓）")
             : ""
         let kind = cat.isStray ? L10n.tr("Stray", "流浪猫", "流浪貓") : stage.displayName
+        let companion = Format.duration(clock.total)
         var info = MenuInfo(title: "\(r.name) · \(kind)" + countSuffix,
-                        coatLine: L10n.tr("Coat: \(r.coat.summary)", "毛色：\(r.coat.summary)", "毛色：\(r.coat.summary)"),
-                        companionLine: L10n.tr("Companion: \(Format.duration(clock.total))", "陪伴时长：\(Format.duration(clock.total))", "陪伴時長：\(Format.duration(clock.total))"),
-                        growthLine: growth,
-                        fedLine: fed,
-                        isHidden: save.userHidden,
-                        name: r.name,
-                        stageName: stage.displayName,
-                        coatSummary: r.coat.summary,
-                        companionText: Format.duration(age),
-                        growthProgress: progress,
-                        feedCount: r.feedCount,
-                        cabinetOpen: room?.isCabinetOpen ?? false,
-                        fullness: cat.needs.fullness,
-                        energy: cat.needs.energy,
-                        mood: cat.needs.mood,
-                        bondLevel: cat.needs.level,
-                        bondLine: cat.needs.nextUnlock.map {
-                            L10n.tr("Next: \($0)", "下一级：\($0)", "下一級：\($0)")
-                        } ?? L10n.tr("Max bond level reached", "亲密度已经满级啦", "親密度已經滿級啦"),
-                        sexSymbol: r.sex.symbol,
-                        canAdopt: cat.isStray ? hasRoom(forCat: true) : (records.count < 2 && hasRoom(forCat: true)),
-                        isStray: cat.isStray,
-                        canRename: !cat.isStray && canRename(r),
-                        hydration: cat.needs.hydration,
-                        foodLevel: room?.bowl.level ?? 0,
-                        waterLevel: room?.fountain.level ?? 0,
-                        sizePercent: CatCanvas.sizePercent,
-                        fish: save.fish ?? 0,
-                        nextToyPrice: room?.nextToyPrice,
-                        traitLine: traitLine(for: r),
-                        diaryLines: diaryLines(),
-                        treatsMissing: room?.treats.missing ?? 0,
-                        treatsCost: (room?.treats.missing ?? 0) * TreatShelf.price,
-                        catCount: cats.count,
-                        hideInFullscreen: save.hideInFullscreen ?? false,
-                        calmMode: loop.calmMode,
-                        ghostMode: save.ghostMode == true,
-                        focusRemainingLabel: focusSession.remainingLabel,
-                        workflowLabel: workflowContext == .normal ? nil : workflowContext.displayName,
-                        walkDogTitle: walk == nil ? dogMostWantingWalk.map {
-                            L10n.tr("Walk \($0.name)", "带\($0.name)去散步", "帶\($0.name)去散步")
-                        } : nil,
-                        updateTitle: updateMenuTitle.title,
-                        updateBusy: updateMenuTitle.busy)
+                            coatLine: L10n.tr("Coat: \(r.coat.summary)", "毛色：\(r.coat.summary)", "毛色：\(r.coat.summary)"),
+                            companionLine: L10n.tr("Companion: \(companion)", "陪伴时长：\(companion)", "陪伴時長：\(companion)"),
+                            growthLine: growth,
+                            fedLine: fed,
+                            isHidden: save.userHidden)
+        info.name = r.name
+        info.stageName = stage.displayName
+        info.coatSummary = r.coat.summary
+        info.companionText = Format.duration(age)
+        info.growthProgress = progress
+        info.feedCount = r.feedCount
+        info.fullness = cat.needs.fullness
+        info.energy = cat.needs.energy
+        info.mood = cat.needs.mood
+        info.hydration = cat.needs.hydration
+        info.bondLevel = cat.needs.level
+        info.bondLine = cat.needs.nextUnlock.map {
+            L10n.tr("Next: \($0)", "下一级：\($0)", "下一級：\($0)")
+        } ?? L10n.tr("Max bond level reached", "亲密度已经满级啦", "親密度已經滿級啦")
+        info.sexSymbol = r.sex.symbol
+        info.canAdopt = cat.isStray ? hasRoom(forCat: true) : (records.count < 2 && hasRoom(forCat: true))
+        info.isStray = cat.isStray
+        info.canRename = !cat.isStray && canRename(r)
+        info.traitLine = traitLine(for: r)
+        fillShared(&info)
         decorateGiveaway(&info, for: cat)       // 送人按钮、回来做客的猫
         return info
+    }
+
+    /// 不管面板上是哪只猫（或者没有猫）都一样的那些：小鱼干、碗、开关、日记……
+    private func fillShared(_ info: inout MenuInfo) {
+        info.isHidden = save.userHidden
+        info.cabinetOpen = room?.isCabinetOpen ?? false
+        info.foodLevel = room?.bowl.level ?? 0
+        info.waterLevel = room?.fountain.level ?? 0
+        info.sizePercent = CatCanvas.sizePercent
+        info.fish = save.fish ?? 0
+        info.nextToyPrice = room?.nextToyPrice
+        info.diaryLines = diaryLines()
+        let missing = room?.treats.missing ?? 0
+        info.treatsMissing = missing
+        info.treatsCost = missing * TreatShelf.price
+        info.catCount = cats.count
+        info.hideInFullscreen = save.hideInFullscreen ?? false
+        info.calmMode = loop?.calmMode ?? false
+        info.ghostMode = save.ghostMode == true
+        info.focusRemainingLabel = focusSession.remainingLabel
+        info.workflowLabel = workflowContext == .normal ? nil : workflowContext.displayName
+        if walk == nil, let dog = dogMostWantingWalk {
+            info.walkDogTitle = L10n.tr("Walk \(dog.name)", "带\(dog.name)去散步", "帶\(dog.name)去散步")
+        }
+        info.updateTitle = updateMenuTitle.title
+        info.updateBusy = updateMenuTitle.busy
+        info.playActions = playMenuActions()
+        info.topActions = topMenuActions()
     }
 
     // MARK: - 系统事件

@@ -205,8 +205,16 @@ extension SaveData {
 final class SaveStore {
     let folder: URL
     let fileURL: URL
+    /// true = 只放在内存里，不写文件（--debug-starter 的临时存档；全新存档在选好第一只动物之前也是这样）
+    var isScratch = false
 
-    init() {
+    /// folder：测试时可以指定一个临时文件夹；平时不传，用系统的"应用支持"文件夹
+    init(folder custom: URL? = nil) {
+        if let custom {
+            folder = custom
+            fileURL = custom.appendingPathComponent("save.json")
+            return
+        }
         #if os(Windows)
         // Windows：放在 %APPDATA%\CatNest\（就是 C:\Users\你\AppData\Roaming）
         let support = ProcessInfo.processInfo.environment["APPDATA"].map { URL(fileURLWithPath: $0, isDirectory: true) }
@@ -240,6 +248,7 @@ final class SaveStore {
     private let ioQueue = DispatchQueue(label: "com.catnest.savestore", qos: .utility)
 
     func save(_ data: SaveData) {
+        guard !isScratch else { return }            // 临时存档：什么都不写，真存档不会被盖掉
         let folder = self.folder
         let fileURL = self.fileURL
         ioQueue.async {

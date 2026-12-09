@@ -47,6 +47,20 @@ struct MenuInfo {
     var walkDogTitle: String?       // "带豆豆去散步"（没养狗、或者正在散步 = nil）
     var updateTitle: String? = nil  // "更新到 0.6.4"（没有新版本 = nil，菜单里就不显示）
     var updateBusy = false          // 正在下载新版本
+    // 一只猫都没有的时候（开局选了狗、蛇、鱼缸）：面板和菜单显示"全家"，不显示猫的数值
+    var isHousehold = false
+    var householdNote = ""          // 面板中间那段话（比如"流浪猫偶尔会来串门……"）
+    var playActions: [MenuAction] = []     // "一起玩"子菜单（激光笔、集合、拍照……见 AppInteractions.swift）
+    var topActions: [MenuAction] = []      // 放在菜单里的开关（全屏小屋、选第一只动物）
+}
+
+/// 菜单里一个能点的小功能。Mac 菜单栏和 Windows 托盘都用它，所以不用两边各写一遍
+struct MenuAction {
+    var title: String
+    var checked = false
+    var enabled = true
+    var symbol: String? = nil       // Mac 菜单上的小图标（SF Symbols 的名字）；Windows 不用
+    var run: @MainActor () -> Void
 }
 
 /// 把秒数变成"3 小时 12 分钟"或"3h 12m"这样的文字

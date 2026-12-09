@@ -41,7 +41,9 @@ extension AppDelegate {
 
     /// 启动时把面板上的按钮接好（AppDelegate 里调用一次）
     func setupGiveaway() {
-        infoPanel.onGiveAway = { [unowned self] in self.giveAwayCat(self.panelCat) }
+        infoPanel.onGiveAway = { [unowned self] in
+            if let cat = self.panelCat { self.giveAwayCat(cat) }
+        }
         infoPanel.onTakeBack = { [unowned self] in self.takeBackVisitor() }
         dogPanel.onGiveAway = { [unowned self] in
             if let dog = self.panelDog { self.giveAwayDog(dog) }
@@ -57,7 +59,8 @@ extension AppDelegate {
     }
 
     func giveAwayCat(_ cat: CatController) {
-        let block = GiveAwayRules.catBlock(isStray: cat.isStray, isVisitor: isVisitingPet(cat), residentCats: records.count)
+        let block = GiveAwayRules.catBlock(isStray: cat.isStray, isVisitor: isVisitingPet(cat), residentCats: records.count,
+                                           otherPets: residentPetCount - records.count)
         guard block == nil, let r0 = records.first(where: { $0.id == cat.id }) else { return }
         let n = r0.name
         infoPanel.close()
@@ -70,7 +73,7 @@ extension AppDelegate {
             ok: L10n.tr("Give Away", "送给新家", "送給新家"),
             cancel: L10n.tr("Keep", "再想想", "再想想"), safeDefault: true) else { return }
         // 确认框开着的时候情况可能变了，再查一遍
-        guard records.count > 1, let i = records.firstIndex(where: { $0.id == cat.id }) else { return }
+        guard residentPetCount > 1, let i = records.firstIndex(where: { $0.id == cat.id }) else { return }   // 最后一只宠物不送
         var r = records[i]
         r.needs = cat.needs
         r.affinities = cat.affinities
@@ -120,7 +123,7 @@ extension AppDelegate {
     // MARK: - 送狗
 
     func giveAwayDog(_ dog: Dog) {
-        guard GiveAwayRules.dogBlock(isVisitor: dog.isVisitor, isOut: dog.isOut) == nil,
+        guard GiveAwayRules.dogBlock(isVisitor: dog.isVisitor, isOut: dog.isOut, residentPets: residentPetCount) == nil,
               dogRecords.contains(where: { $0.id == dog.id }) else { return }
         let n = dog.name
         dogPanel.close()
@@ -132,7 +135,7 @@ extension AppDelegate {
                 "\(n)會搬去一個好人家生活，每過幾天會回來看看你。\n送走以後不能撤銷，不過牠回來做客的時候，你隨時可以把牠接回家。"),
             ok: L10n.tr("Give Away", "送给新家", "送給新家"),
             cancel: L10n.tr("Keep", "再想想", "再想想"), safeDefault: true) else { return }
-        guard !dog.isOut else { return }                    // 刚好出门散步了：先不送
+        guard !dog.isOut, residentPetCount > 1 else { return }     // 刚好出门散步了 / 只剩它一只：先不送
         syncDogRecords()                                    // 先把它现在的状态记下来
         guard let i = dogRecords.firstIndex(where: { $0.id == dog.id }) else { return }
         let r = dogRecords[i]
@@ -405,13 +408,14 @@ extension AppDelegate {
             info.giveAwayTitle = L10n.tr("💌 Off to a new home", "💌 去新家啦", "💌 去新家囉")
             return
         }
-        let block = GiveAwayRules.catBlock(isStray: cat.isStray, isVisitor: false, residentCats: records.count)
+        let block = GiveAwayRules.catBlock(isStray: cat.isStray, isVisitor: false, residentCats: records.count,
+                                           otherPets: residentPetCount - records.count)
         info.canGiveAway = block == nil
         switch block {
         case .none:
             info.giveAwayTitle = L10n.tr("💝 Give to a New Home", "💝 送给新家", "💝 送給新家")
         case .some(.onlyPet):
-            info.giveAwayTitle = L10n.tr("💝 Your only cat stays with you", "💝 只有它一只，留在家里陪你", "💝 只有牠一隻，留在家裡陪你")
+            info.giveAwayTitle = L10n.tr("💝 Your only pet stays with you", "💝 只有它一只，留在家里陪你", "💝 只有牠一隻，留在家裡陪你")
         case .some(.visitor), .some(.outOnWalk):
             info.giveAwayTitle = L10n.tr("🐾 Just dropping by", "🐾 它是来串门的", "🐾 牠是來串門的")
         }

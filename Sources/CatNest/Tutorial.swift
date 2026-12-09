@@ -9,7 +9,8 @@ import CoreGraphics
 
 /// 新手教程的一步：标题、说明，还有气泡要指着谁
 struct TutorialStep {
-    enum Target { case cat, feeders, treats, cabinet, menuBar, stray, visitor }   // visitor：送走后回来做客的宠物
+    // visitor：送走后回来做客的宠物；pet：开局选的第一只动物（狗、蛇、鱼缸，见 Starter.swift）
+    enum Target { case cat, feeders, treats, cabinet, menuBar, stray, visitor, pet }
     var target: Target
     var title: String
     var body: String
@@ -58,6 +59,83 @@ struct TutorialStep {
                                        "陪得越久，它长得越大，也越亲你。一公一母两只成年猫会生小猫。",
                                        "陪得越久，牠長得越大，也越親你。一公一母兩隻成年貓會生小貓。")),
         ]
+    }
+}
+
+extension TutorialStep {
+    /// 按开局选的动物给出教程。选猫就是原来那套；选别的，前几步讲它，后面讲商店和流浪猫
+    static func all(starter: StarterPet, petName: String) -> [TutorialStep] {
+        switch starter {
+        case .cat:
+            return all(catName: petName)
+        case .dog:
+            return [welcome(petName, kind: starter)] + dogSteps(petName) + [shopStep, strayStep]
+        case .snake, .aquarium:
+            return [welcome(petName, kind: starter), careStep(starter)] + [shopStep, strayStep]
+        }
+    }
+
+    /// 第一页：介绍它
+    private static func welcome(_ name: String, kind: StarterPet) -> TutorialStep {
+        let body: String
+        switch kind {
+        case .dog:
+            body = L10n.tr("This is \(name), your puppy. It lives on top of your Dock: it trots around, sniffs, naps and plays all by itself.",
+                           "这是\(name)，你的小狗。它住在你的 Dock 上面，会自己溜达、东闻西闻、睡觉和玩耍。",
+                           "這是\(name)，你的小狗。牠住在你的 Dock 上面，會自己溜達、東聞西聞、睡覺和玩耍。")
+        case .snake:
+            body = L10n.tr("This is \(name), your snake. It is calm and curious, and loves a warm, quiet corner of your desk.",
+                           "这是\(name)，你的小蛇。它安静又好奇，最喜欢桌面上暖暖的、安静的角落。",
+                           "這是\(name)，你的小蛇。牠安靜又好奇，最喜歡桌面上暖暖的、安靜的角落。")
+        default:
+            body = L10n.tr("This is your fish tank. \(name) live inside. Watch them swim whenever you need a little calm.",
+                           "这是你的鱼缸，里面住着\(name)。想静一静的时候，看它们游一会儿吧。",
+                           "這是你的魚缸，裡面住著\(name)。想靜一靜的時候，看牠們游一會兒吧。")
+        }
+        return TutorialStep(target: .pet, title: L10n.tr("Welcome to CatNest!", "欢迎来到 CatNest！", "歡迎來到 CatNest！"), body: body)
+    }
+
+    private static func dogSteps(_ name: String) -> [TutorialStep] {
+        [
+            TutorialStep(target: .pet,
+                         title: L10n.tr("Pet it", "摸摸它", "摸摸牠"),
+                         body: L10n.tr("Click: hearts and a happy hop.\nDrag: pick it up and put it anywhere.\nRight-click: its card, with treats, brushing, belly rubs and tricks.",
+                                       "单击：冒爱心，开心地蹦一下。\n按住拖动：把它拎起来，放到哪都行。\n右键：打开它的卡片，能喂零食、梳毛、揉肚皮、学技能。",
+                                       "點一下：冒愛心，開心地蹦一下。\n按住拖曳：把牠拎起來，放到哪都行。\n右鍵：打開牠的卡片，能餵零食、梳毛、揉肚皮、學技能。")),
+            TutorialStep(target: .pet,
+                         title: L10n.tr("Walks", "散步", "散步"),
+                         body: L10n.tr("When \(name) holds its leash, it wants to go out. Click it (or use the menu bar paw) for a walk in the park, and find fish treats on the way.",
+                                       "\(name)叼着牵引绳的时候，就是想出门啦。点它一下（或者在菜单栏猫爪里），带它去公园散步，路上还能捡小鱼干。",
+                                       "\(name)叼著牽引繩的時候，就是想出門啦。點牠一下（或者在選單列貓爪裡），帶牠去公園散步，路上還能撿小魚乾。")),
+        ]
+    }
+
+    private static func careStep(_ kind: StarterPet) -> TutorialStep {
+        TutorialStep(target: .pet,
+                     title: L10n.tr("Say hello", "打个招呼", "打個招呼"),
+                     body: kind == .snake
+                        ? L10n.tr("Click it to say hi, and right-click it to see how it is doing. It likes a gentle, quiet friend.",
+                                  "点它一下打个招呼，右键可以看看它过得怎么样。它喜欢温柔、安静的朋友。",
+                                  "點牠一下打個招呼，右鍵可以看看牠過得怎麼樣。牠喜歡溫柔、安靜的朋友。")
+                        : L10n.tr("Click the tank to say hi, and right-click it to see how everyone is doing. The fish love a calm, steady friend.",
+                                  "点鱼缸打个招呼，右键可以看看大家过得怎么样。小鱼喜欢安安静静陪着它们的朋友。",
+                                  "點魚缸打個招呼，右鍵可以看看大家過得怎麼樣。小魚喜歡安安靜靜陪著牠們的朋友。"))
+    }
+
+    private static var shopStep: TutorialStep {
+        TutorialStep(target: .menuBar,
+                     title: L10n.tr("Fish and the shop", "小鱼干和商店", "小魚乾和商店"),
+                     body: L10n.tr("Keeping your pets company earns fish treats. Spend them in the Fish Shop in the menu bar paw. You can try the Fullscreen Room and play together from there too.",
+                                   "陪着你的宠物就会攒下小鱼干。点菜单栏的猫爪，打开小鱼干商店；全屏小屋和\"一起玩\"也在那里。",
+                                   "陪著你的寵物就會攢下小魚乾。點選單列的貓爪，打開小魚乾商店；全螢幕小屋和「一起玩」也在那裡。"))
+    }
+
+    private static var strayStep: TutorialStep {
+        TutorialStep(target: .feeders,
+                     title: L10n.tr("Visitors", "有客人来", "有客人來"),
+                     body: L10n.tr("Now and then a stray cat drops by. Keep the bowl and fountain filled: feed it and it comes back more often. Right-click it to take it in.",
+                                   "时不时会有流浪猫来串门。碗和饮水机记得加满：喂过它，它会常来；右键它就能收养，家里就有猫啦。",
+                                   "時不時會有流浪貓來串門。碗和飲水機記得加滿：餵過牠，牠會常來；右鍵牠就能收養，家裡就有貓啦。"))
     }
 }
 
@@ -112,7 +190,13 @@ final class TutorialController: NSObject {
     }
 
     func start(catName: String) {
-        steps = TutorialStep.all(catName: catName)
+        start(steps: TutorialStep.all(catName: catName))
+    }
+
+    /// 按给定的步骤开始（开局选了狗、蛇、鱼缸时用另一套，见 TutorialStep.all(starter:petName:)）
+    func start(steps newSteps: [TutorialStep]) {
+        guard !newSteps.isEmpty else { return }
+        steps = newSteps
         index = 0
         isNote = false
         view.lastButtonTitle = nil
