@@ -9,7 +9,11 @@ import CoreGraphics
 
 /// 商店里的一件商品
 struct ShopItem {
-    enum ID: String, CaseIterable { case feeder, tank, tree, treat, catnip, toy, dog, dogHouse, snake }
+    enum ID: String, CaseIterable {
+        case feeder, tank, tree, treat, catnip, toy, dog, dogHouse, snake
+        // 鱼缸和水生动物（见 AppAquarium.swift）
+        case aquarium, aquaGoldfish, aquaClownfish, aquaJellyfish, aquaAxolotl, aquaTurtle, aquaOrca
+    }
     var id: ID
     var icon: CGImage?        // 像素小图标（已裁好边，1 像素 = 1 格），画的时候用最近邻放大
     var name: String          // "自动喂食器"
@@ -18,12 +22,13 @@ struct ShopItem {
     var price: Int?           // nil = 满级 / 现在买不了
     var buttonTitle: String   // "买" / "升级" / "已满级" / "架子是满的"
     var available: Bool       // false：已满级或现在不能买（按钮灰掉，不显示价格）
+    var hidden = false        // true：现在先不摆出来（比如还没有鱼缸时，水生动物的卡片）
 }
 
 /// 商店面板要显示的全部信息
 struct ShopInfo {
     var fish: Int             // 现在有多少小鱼干
-    var items: [ShopItem]     // 按顺序摆成两列（最多 8 个）
+    var items: [ShopItem]     // 按顺序摆成两列，一页 8 个，多了就翻页
 }
 
 /// 小鱼干商店的弹出面板，样子和右键信息面板一样（木框 + 纸张）。
@@ -143,7 +148,7 @@ final class ShopPanelController: NSObject {
 
 // MARK: - 面板的样子
 
-/// 商店面板：标题 + 小鱼干数量，下面两列商品卡片（最多 3 行）。全部用代码画。
+/// 商店面板：标题 + 小鱼干数量，下面两列商品卡片（一页 4 行 8 个），最下面是翻页的 ‹ 1/2 ›。全部用代码画。
 /// isFlipped = true：原点在左上角、y 向下。
 final class ShopPanelView: NSView {
     #if canImport(AppKit) && !WINSHIM      // 读屏用的说明，Windows 版没有
@@ -153,11 +158,30 @@ final class ShopPanelView: NSView {
         L10n.tr("CatNest Fish Shop", "CatNest 小鱼干商店", "CatNest 小魚乾商店")
     }
     #endif
-    /// 鼠标能点的东西：第几件商品的按钮、兑换码按钮，或者右上角的 ×
-    enum Target: Equatable { case buy(Int), redeem, close }
+    /// 鼠标能点的东西：第几件商品的按钮（所有摆出来的商品里的第几个）、兑换码按钮、翻页、右上角的 ×
+    enum Target: Equatable { case buy(Int), redeem, close, prevPage, nextPage }
 
-    static let size = NSSize(width: 520, height: 564)
-    var info: ShopInfo? { didSet { needsDisplay = true } }
+    static let size = NSSize(width: 520, height: 600)
+    static let perPage = 8
+    var info: ShopInfo? {
+        didSet {
+            shown = (info?.items ?? []).filter { !$0.hidden }
+            page = min(page, pageCount - 1)
+            needsDisplay = true
+        }
+    }
+    /// 现在摆出来的商品（藏起来的不算）
+    private(set) var shown: [ShopItem] = []
+    /// 现在看的是第几页（从 0 开始）
+    private(set) var page = 0
+    var pageCount: Int { max(1, (shown.count + Self.perPage - 1) / Self.perPage) }
+    /// 这一页上的商品：(在 shown 里是第几个, 商品)
+    private var pageItems: [(index: Int, item: ShopItem)] {
+        let start = page * Self.perPage
+        let end = min(shown.count, start + Self.perPage)
+        guard start < end else { return [] }
+        return (start..<end).map { ($0, shown[$0]) }
+    }
     var onBuy: ((ShopItem.ID) -> Void)?
     var onRedeem: (() -> Void)?
     var onClose: (() -> Void)?
@@ -202,10 +226,16 @@ final class ShopPanelView: NSView {
 
     private var cardW: CGFloat { ((bounds.width - pad * 2 - gap) / 2).rounded(.down) }
 
-    /// 第 i 件商品的卡片：从左到右、从上到下排
+    /// 第 i 件商品的卡片：从左到右、从上到下排（i 是在所有商品里的第几个，换算成这一页上的位置）
     private func cardRect(_ i: Int) -> NSRect {
-        NSRect(x: pad + CGFloat(i % 2) * (cardW + gap), y: gridTop + CGFloat(i / 2) * (cardH + gap), width: cardW, height: cardH)
+        let k = i % Self.perPage
+        return NSRect(x: pad + CGFloat(k % 2) * (cardW + gap), y: gridTop + CGFloat(k / 2) * (cardH + gap), width: cardW, height: cardH)
     }
+
+    /// 翻页那一行：‹ 和 › 两个小按钮，中间写"1 / 2"
+    private var pagerY: CGFloat { gridTop + 4 * (cardH + gap) + 2 }
+    private var prevRect: NSRect { NSRect(x: bounds.midX - 92, y: pagerY, width: 44, height: 26) }
+    private var nextRect: NSRect { NSRect(x: bounds.midX + 48, y: pagerY, width: 44, height: 26) }
 
     /// 卡片最下面那条整宽的按钮
     private func buttonRect(_ i: Int) -> NSRect {
@@ -223,8 +253,11 @@ final class ShopPanelView: NSView {
     private func target(at p: NSPoint) -> Target? {
         if closeRect.contains(p) { return .close }
         if redeemRect.contains(p) { return .redeem }
-        guard let items = info?.items else { return nil }
-        for (i, item) in items.prefix(8).enumerated() where buttonRect(i).contains(p) {
+        if pageCount > 1 {
+            if prevRect.contains(p) { return page > 0 ? .prevPage : nil }
+            if nextRect.contains(p) { return page < pageCount - 1 ? .nextPage : nil }
+        }
+        for (i, item) in pageItems where buttonRect(i).contains(p) {
             return affordable(item) ? .buy(i) : nil
         }
         return nil
@@ -271,7 +304,41 @@ final class ShopPanelView: NSView {
             x += 2 * u
         }
 
-        for (i, item) in info.items.prefix(8).enumerated() { drawCard(item, index: i, fish: info.fish) }
+        for (i, item) in pageItems { drawCard(item, index: i, fish: info.fish) }
+        if pageCount > 1 { drawPager() }
+    }
+
+    /// 翻页：‹ 1 / 2 ›（到头了那边的箭头变灰）
+    private func drawPager() {
+        let label = NSAttributedString(string: "\(page + 1) / \(pageCount)",
+                                       attributes: [.font: InfoPanelView.font(14, .bold), .foregroundColor: C.text])
+        let s = label.size()
+        label.draw(at: NSPoint(x: bounds.midX - s.width / 2, y: pagerY + 13 - s.height / 2))
+        drawArrow(prevRect, left: true, enabled: page > 0, target: .prevPage)
+        drawArrow(nextRect, left: false, enabled: page < pageCount - 1, target: .nextPage)
+    }
+
+    /// 一个小按钮，里面是像素画的箭头
+    private func drawArrow(_ r: NSRect, left: Bool, enabled: Bool, target: Target) {
+        let down = pressed == target && hover == target
+        fillCut(r, C.outline)
+        let inner = r.insetBy(dx: u, dy: u)
+        let fill: NSColor = !enabled ? C.muted : (down ? C.buttonDown : (hover == target ? C.buttonHover : C.button))
+        inner.paint(fill)
+        if !down { NSRect(x: inner.minX, y: inner.maxY - u, width: inner.width, height: u).paint(enabled ? C.buttonShade : C.mutedShade) }
+        let color: NSColor = enabled ? C.text : C.sub
+        let cx = r.midX.rounded() - u / 2
+        let cy = r.midY.rounded() - u / 2 - (down ? 0 : 1)
+        for i in -2...2 {
+            let dx = CGFloat(2 - abs(i)) * u * (left ? -1 : 1) + (left ? u : -u)
+            NSRect(x: cx + dx, y: cy + CGFloat(i) * u, width: u, height: u).paint(color)
+        }
+    }
+
+    /// 翻几页（负数往前翻）
+    fileprivate func turnPage(_ delta: Int) {
+        page = min(max(page + delta, 0), pageCount - 1)
+        needsDisplay = true
     }
 
     private func drawCard(_ item: ShopItem, index i: Int, fish: Int) {
@@ -420,7 +487,9 @@ final class ShopPanelView: NSView {
         case .close: onClose?()
         case .redeem: onRedeem?()
         case .buy(let i):
-            if let items = info?.items, i < items.count { onBuy?(items[i].id) }
+            if i < shown.count { onBuy?(shown[i].id) }
+        case .prevPage: turnPage(-1)
+        case .nextPage: turnPage(1)
         }
     }
 
@@ -437,9 +506,10 @@ final class ShopPanelView: NSView {
 #if canImport(AppKit) && !WINSHIM
 extension ShopPanelView {
     /// 开发用：把面板画成一张 PNG（不弹窗），给预览用
-    @MainActor static func exportPreview(info: ShopInfo, to path: String) {
+    @MainActor static func exportPreview(info: ShopInfo, page: Int = 0, to path: String) {
         let view = ShopPanelView(frame: NSRect(origin: .zero, size: size))
         view.info = info
+        view.turnPage(page)
         // 自己建一张 2 倍像素的画布：size 还是 pt，像素数翻倍，画出来就是 Retina 清晰度
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2,
                                          bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,

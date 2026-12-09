@@ -143,6 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupDogs()
         setupDogHouse()                     // 狗窝（见 AppDogHouse.swift）
         setupSnakes()                       // 蛇（见 AppSnake.swift）
+        setupAquarium()                     // 鱼缸（见 AppAquarium.swift）
         // "隐藏猫咪"只在这一次运行里有效：每次打开 App 都把猫显示出来。
         // 不然上次隐藏过、这次打开就什么都看不到，像是没打开一样。
         save.userHidden = false
@@ -576,6 +577,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if !options.debugTree { save.treePieces = room.tree.pieces }   // 测试时搭满的爬架不存
             save.treeOffset = room.tree.offset.map(Double.init)
             saveDogHouse()
+            saveAquarium()
         }
         save.treats = room?.treats.savedCount
         save.treatDay = room?.treats.day
