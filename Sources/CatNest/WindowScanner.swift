@@ -19,6 +19,10 @@ enum WindowScanner {
 
     /// 当前屏幕上能看到的窗口，从最前到最后排序（不包括我们自己的猫窗口）
     static func visibleWindows() -> [WindowInfo] {
+        Desk.hidingRoomWindows(cachedVisibleWindows())
+    }
+
+    private static func cachedVisibleWindows() -> [WindowInfo] {
         let now = CACurrentMediaTime()
         if now - cachedAt < cacheTTL, !cachedList.isEmpty {
             return cachedList

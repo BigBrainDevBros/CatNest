@@ -62,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var awaitingStarter = false                 // 全新存档，还没选：这时不存档、不来流浪猫
     var starterPicker: StarterPickerController?
     var starterRoll: StarterRoll?               // 选择面板上"摇"好的样子和名字
+    var fullscreenRoom: FullscreenRoomController?   // 全屏小屋（开着时不是 nil，见 FullscreenRoom.swift）
     /// 选好以后调用（蛇、鱼缸的代码在这里登记：根据 save.snakes / save.aquarium 把它们摆到桌面上）
     var starterChosenHooks: [@MainActor (StarterPet) -> Void] = []
     /// 教程气泡要指着"它"的时候，它在哪（蛇、鱼缸的代码在这里登记自己的位置）
@@ -781,6 +782,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func spaceOrAppChanged() {
+        roomCheckFrontApp()
         checkFullscreen()
         // 切换桌面有动画，等一会儿再检查一次（连着切好几次只算最后一次）
         fullscreenRecheck?.invalidate()

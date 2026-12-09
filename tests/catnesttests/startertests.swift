@@ -129,3 +129,62 @@ final class StarterTests: XCTestCase {
         XCTAssertNotNil(StarterArt.cat(coat: .random()))
     }
 }
+
+/// 全屏小屋：天色、颜色、地面
+@MainActor
+final class FullscreenRoomTests: XCTestCase {
+    func testSkyPhaseFollowsTheClock() {
+        XCTAssertEqual(SkyPhase.at(hour: 6, minute: 0), .dawn)
+        XCTAssertEqual(SkyPhase.at(hour: 12, minute: 0), .day)
+        XCTAssertEqual(SkyPhase.at(hour: 18, minute: 0), .sunset)
+        XCTAssertEqual(SkyPhase.at(hour: 23, minute: 0), .night)
+        XCTAssertEqual(SkyPhase.at(hour: 2, minute: 30), .night)
+        XCTAssertEqual(SkyPhase.at(hour: 4, minute: 59), .night)
+        XCTAssertEqual(SkyPhase.at(hour: 5, minute: 0), .dawn)
+    }
+
+    func testThemeAndTimeChangeTheColors() {
+        let day = RoomColors.make(theme: .classicWood, phase: .day)
+        let night = RoomColors.make(theme: .classicWood, phase: .night)
+        XCTAssertNotEqual(day.skyTop, night.skyTop)
+        XCTAssertEqual(day.wall, night.wall)
+        let lantern = RoomColors.make(theme: .nightLantern, phase: .day)
+        XCTAssertNotEqual(day.wall, lantern.wall)
+        XCTAssertEqual(mixHex(0x000000, 0xFFFFFF, 0.5), 0x808080)
+        XCTAssertEqual(mixHex(0x102030, 0xFFFFFF, 0), 0x102030)
+    }
+
+    func testRoomViewOnlyRedrawsWhenTheSkyMoves() {
+        let v = RoomView(frame: NSRect(x: 0, y: 0, width: 800, height: 500))
+        let cal = Calendar.current
+        v.fixedDate = cal.date(bySettingHour: 23, minute: 1, second: 0, of: Date())
+        XCTAssertTrue(v.refreshSky())
+        XCTAssertEqual(v.phase, .night)
+        v.fixedDate = cal.date(bySettingHour: 23, minute: 4, second: 0, of: Date())
+        XCTAssertFalse(v.refreshSky())          // 同一个 10 分钟里：不重画
+        v.fixedDate = cal.date(bySettingHour: 7, minute: 30, second: 0, of: Date())
+        XCTAssertTrue(v.refreshSky())
+        XCTAssertEqual(v.phase, .day)
+    }
+
+    func testRoomFloorSpansTheWholeScreen() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        defer { Desk.roomFrame = nil }
+        Desk.roomFrame = screen.frame
+        let t = Terrain.of(screen)
+        XCTAssertEqual(t.floorY, screen.visibleFrame.minY)
+        XCTAssertEqual(t.minX, screen.visibleFrame.minX)
+        XCTAssertEqual(t.maxX, screen.visibleFrame.maxX)
+        XCTAssertNil(t.dock)
+    }
+
+    func testWindowsUnderTheRoomAreHidden() {
+        defer { Desk.roomFrame = nil }
+        let inside = WindowInfo(id: 1, ownerPID: 9, layer: 0, alpha: 1, isOnScreen: true, frame: CGRect(x: 100, y: 100, width: 300, height: 200))
+        let outside = WindowInfo(id: 2, ownerPID: 9, layer: 0, alpha: 1, isOnScreen: true, frame: CGRect(x: 3000, y: 100, width: 300, height: 200))
+        Desk.roomFrame = nil
+        XCTAssertEqual(Desk.hidingRoomWindows([inside, outside]).count, 2)
+        Desk.roomFrame = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        XCTAssertEqual(Desk.hidingRoomWindows([inside, outside]).map(\.id), [2])
+    }
+}

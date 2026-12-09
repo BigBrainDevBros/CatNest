@@ -22,7 +22,7 @@ enum WindowScanner {
 
     /// 屏幕上能看到的窗口，从最前到最后（不包括我们自己的）
     static func visibleWindows() -> [WindowInfo] {
-        Backend.windows().filter { $0.ownerPID != myPID }
+        Desk.hidingRoomWindows(Backend.windows().filter { $0.ownerPID != myPID })
     }
 
     static func window(id: CGWindowID) -> WindowInfo? { Backend.window(id) }

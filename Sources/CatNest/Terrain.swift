@@ -135,6 +135,14 @@ struct Terrain {
     }
 }
 
+extension Desk {
+    /// 全屏小屋开着时，那块屏幕上别的程序的窗口都被小屋挡住了：猫不能再跳上去
+    @MainActor static func hidingRoomWindows(_ list: [WindowInfo]) -> [WindowInfo] {
+        guard let r = roomFrame else { return list }
+        return list.filter { !$0.frame.intersects(r) }
+    }
+}
+
 extension Terrain {
     /// 算出某块屏幕现在的地形（不需要猫：没有猫的时候，柜子和狗也要知道地面在哪）
     @MainActor

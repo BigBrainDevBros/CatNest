@@ -9,13 +9,15 @@ import CoreGraphics
 
 /// 菜单里的小功能
 extension AppDelegate {
-    func setupInteractions() {}
+    func setupInteractions() {
+        setupFullscreenRoom()
+    }
 
     /// "一起玩"子菜单
     func playMenuActions() -> [MenuAction] { [] }
 
     /// 菜单里的开关
     func topMenuActions() -> [MenuAction] {
-        [starterMenuAction()].compactMap { $0 }
+        [starterMenuAction(), awaitingStarter ? nil : roomMenuAction()].compactMap { $0 }
     }
 }

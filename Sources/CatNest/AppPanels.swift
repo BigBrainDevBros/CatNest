@@ -160,6 +160,7 @@ extension AppDelegate {
                 }
                 self.save.activeTheme = theme
                 self.room.applyTheme(theme)
+                self.fullscreenRoom?.apply(theme: theme)
                 self.shopIconCache.removeAll()
                 self.shop.refreshIfVisible()
                 self.persist()
