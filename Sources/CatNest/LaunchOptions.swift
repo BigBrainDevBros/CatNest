@@ -14,6 +14,7 @@ struct LaunchOptions {
     var debugShop = false           // --debug-shop：临时多给 2000 条小鱼干，把商店里每样东西都买一遍（测试用）
     var debugTree = false           // --debug-tree：临时搭满猫爬架（不存档），自动演示猫在上面的动作
     var debugDogHouse = false       // --debug-doghouse：临时送一个 3 级狗窝（不用买，也不存档）
+    var debugAquarium = false       // --debug-aquarium：临时送一个大鱼缸，每种水生动物各一只（不存档）
     var debugCabinet = false        // --debug-cabinet：自动演示开柜子、拖玩具
     var debugPanel = false          // --debug-panel：启动 3 秒后自动弹出信息面板
     var debugNeeds: [Double]?       // --debug-needs 饱食,精力,心情,亲密度：临时指定状态（测试用）
@@ -48,6 +49,7 @@ extension LaunchOptions {
         options.debugKibble = arguments.contains("--debug-kibble")
         options.debugTree = arguments.contains("--debug-tree")
         options.debugDogHouse = arguments.contains("--debug-doghouse")
+        options.debugAquarium = arguments.contains("--debug-aquarium")
         options.debugShop = arguments.contains("--debug-shop")
         options.debugWalk = arguments.contains("--debug-walk")
         options.debugTutorial = arguments.contains("--debug-tutorial")

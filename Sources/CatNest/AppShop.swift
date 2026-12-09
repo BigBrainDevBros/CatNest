@@ -110,6 +110,8 @@ extension AppDelegate {
             return dogShopItem()
         case .dogHouse:
             return dogHouseShopItem()
+        case .aquarium, .aquaGoldfish, .aquaClownfish, .aquaJellyfish, .aquaAxolotl, .aquaTurtle, .aquaOrca:
+            return aquariumShopItem(id)                     // 鱼缸和水生动物（见 AppAquarium.swift）
         case .toy:
             let next = room.toys.filter(\.locked).min { ($0.slot ?? 99) < ($1.slot ?? 99) }
             let iconKind = next?.kind ?? .yarn
@@ -190,6 +192,9 @@ extension AppDelegate {
         case .dogHouse:
             addFish(-price)
             buyDogHouse()                                    // 买 / 升级狗窝（见 AppDogHouse.swift）
+        case .aquarium, .aquaGoldfish, .aquaClownfish, .aquaJellyfish, .aquaAxolotl, .aquaTurtle, .aquaOrca:
+            addFish(-price)
+            buyAquarium(id)                                  // 买 / 升级鱼缸、领养水生动物（见 AppAquarium.swift）
         }
         Log.debug("商店：买了 \(id.rawValue)，还剩 \(save.fish ?? 0) 条小鱼干")
         persist()

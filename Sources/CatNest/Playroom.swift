@@ -108,6 +108,7 @@ final class Playroom {
         art.apply(theme: theme)
         tree.invalidateArt()
         dogHouse?.invalidateArt()
+        aquarium?.invalidateArt()
         cabinet.refresh()
         requestFrame()
     }
@@ -124,7 +125,8 @@ final class Playroom {
         if hidden { return 0 }
         let dogFPS = dogs.map { $0.desiredFPS(hidden: hidden) }.max() ?? 0
         let houseFPS: Double = dogHouse?.wantsFPS ?? 0
-        return max(dogFPS, thingsFPS, houseFPS)
+        let tankFPS: Double = aquarium?.wantsFPS ?? 0
+        return max(dogFPS, thingsFPS, houseFPS, tankFPS)
     }
 
     private var thingsFPS: Double {
@@ -169,6 +171,7 @@ final class Playroom {
         ground = Floor(y: t.groundY, minX: cabinet.rightEdge + 3, maxX: min(bowl.pos.x - bowl.halfWidth, bowl.leftEdge) - 6)
         tree.step(now: now, dt: dt, ground: ground)
         dogHouse?.step(now: now, dt: dt, ground: ground)
+        aquarium?.step(now: now, dt: dt, ground: ground)
         // 猫条架子挂在碗和饮水机的正上方；喂食器 / 水箱升级变高了，架子也跟着往上挪
         let shelfX = (bowl.pos.x - bowl.halfWidth + fountain.pos.x + fountain.halfWidth) / 2
         let base = max(bowl.pos.y, fountain.pos.y)
@@ -193,6 +196,7 @@ final class Playroom {
         guard ready else { return }
         tree.render(now: now, hidden: hidden)
         dogHouse?.render(now: now, hidden: hidden)
+        aquarium?.render(now: now, hidden: hidden)
         cabinet.render(now: now, hidden: hidden)
         bowl.render(now: now, hidden: hidden)
         fountain.render(now: now, hidden: hidden)
