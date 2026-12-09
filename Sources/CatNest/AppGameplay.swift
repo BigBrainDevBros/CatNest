@@ -105,6 +105,20 @@ extension AppDelegate {
         if cats.contains(where: { $0.affinities.values.contains(where: { $0 >= 0.5 }) }) {
             awardBadge(.bestFriends)
         }
+        let catIDs = Set(cats.map { $0.id.uuidString })
+        let dogIDs = Set(dogs.map { $0.id.uuidString })
+        if dogs.contains(where: { dog in dog.affinities.contains { catIDs.contains($0.key) && $0.value >= 0.25 } }) {
+            awardBadge(.crossSpeciesPals)
+        }
+        if dogs.contains(where: { $0.learnedTricks.count >= DogTrick.allCases.count }) {
+            awardBadge(.trickMaster)
+        }
+        if dogRecords.contains(where: { (($0.treatsFed ?? 0) + ($0.brushes ?? 0)) >= 5 }) {
+            awardBadge(.fluffyPup)
+        }
+        if dogs.count >= 2 && dogs.contains(where: { dog in dog.affinities.contains { dogIDs.contains($0.key) && $0.key != dog.id.uuidString && $0.value >= 0.2 } }) {
+            awardBadge(.packLeader)
+        }
         if NSScreen.screens.count > 1, let primary = NSScreen.screens.first?.frame {
             if cats.contains(where: { !primary.insetBy(dx: -2, dy: -2).contains($0.pos) }) {
                 awardBadge(.multiScreen)
@@ -228,6 +242,7 @@ extension AppDelegate {
             awardDailyCareBonusIfNeeded()
             awardBadge(.firstPurr)
             completeWish(.petCat)
+            if dogs.isEmpty { completeWish(.pamperPet) }
             audioCues.play(.purr)
             var habits = save.ownerHabits ?? OwnerHabits()
             habits.recordHour(Calendar.current.component(.hour, from: Date()))

@@ -13,6 +13,10 @@ enum BadgeID: String, Codable, CaseIterable {
     case themeDesigner
     case multiScreen
     case catpediaMaster
+    case crossSpeciesPals
+    case trickMaster
+    case fluffyPup
+    case packLeader
 
     var title: String {
         switch self {
@@ -28,12 +32,19 @@ enum BadgeID: String, Codable, CaseIterable {
         case .themeDesigner: return L10n.tr("Interior Designer", "软装设计师", "軟裝設計師")
         case .multiScreen: return L10n.tr("Screen Explorer", "跨屏探险家", "跨屏探險家")
         case .catpediaMaster: return L10n.tr("Catpedia Scholar", "猫猫图鉴通", "貓貓圖鑑通")
+        case .crossSpeciesPals: return L10n.tr("Cross-Species Pals", "猫狗一家亲", "貓狗一家親")
+        case .trickMaster: return L10n.tr("Trick Master", "训犬大师", "訓犬大師")
+        case .fluffyPup: return L10n.tr("Fluffy & Pampered", "蓬松小甜心", "蓬鬆小甜心")
+        case .packLeader: return L10n.tr("Pack Harmony", "汪汪小分队", "汪汪小分隊")
         }
     }
 
     var rewardFish: Int {
         switch self {
         case .hundredHours, .toyCollector, .fullTree, .catpediaMaster: return 50
+        case .trickMaster: return 40
+        case .crossSpeciesPals, .packLeader: return 30
+        case .fluffyPup: return 25
         default: return 20
         }
     }
@@ -44,6 +55,7 @@ enum WishKind: String, Codable, CaseIterable {
     case playToy
     case feedTreat
     case refillBowl
+    case pamperPet
 
     var title: String {
         switch self {
@@ -51,6 +63,7 @@ enum WishKind: String, Codable, CaseIterable {
         case .playToy: return L10n.tr("Play with a toy", "陪猫咪玩一次玩具", "陪貓咪玩一次玩具")
         case .feedTreat: return L10n.tr("Share a cat treat", "喂一根猫条", "餵一根貓條")
         case .refillBowl: return L10n.tr("Top up food or water", "加满猫粮或饮水", "加滿貓糧或飲水")
+        case .pamperPet: return L10n.tr("Pamper a pup or cat", "照顾小狗或陪猫咪互动", "照顧小狗或陪貓咪互動")
         }
     }
 
