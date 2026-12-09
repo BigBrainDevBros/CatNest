@@ -25,6 +25,7 @@ final class Playroom {
     private(set) var treats: TreatShelf!        // 猫条架子
     private(set) var tree: CatTree!             // 猫爬架（在商店里一块一块买）
     var dogs: [Dog] = []                        // 小狗（见 Dog.swift），也在 Dock 上活动
+    let social = PetSocialCoordinator()         // 多宠自发社交互动引擎
     /// 你点了一个没解锁的玩具：AppDelegate 看小鱼干够不够，够就扣掉并返回 true
     var onUnlockRequest: (@MainActor (Toy) -> Bool)?
     var onRefill: (@MainActor (Station) -> Void)?
@@ -173,6 +174,9 @@ final class Playroom {
             toy.step(now: now, dt: dt, ground: ground)
         }
         for dog in dogs { dog.step(now: now, dt: dt, floor: ground) }
+        if !hidden {
+            social.step(now: now, cats: cats, dogs: dogs, calmMode: loop?.calmMode == true)
+        }
         ready = true
     }
 
