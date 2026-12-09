@@ -279,7 +279,9 @@ final class InfoPanelView: NSView {
         case .nextCat: return "›"
         case .shop: return L10n.tr("🛒 Fish Shop", "🛒 小鱼干商店", "🛒 小魚乾商店")
         case .redeem: return L10n.tr("🎁 Redeem", "🎁 兑换码", "🎁 兌換碼")
-        case .hide: return L10n.tr("🙈 Hide Cat", "🙈 隐藏猫咪", "🙈 隱藏貓咪")
+        case .hide: return info?.isHousehold == true
+            ? L10n.tr("🙈 Hide Pets", "🙈 隐藏宠物", "🙈 隱藏寵物")
+            : L10n.tr("🙈 Hide Cat", "🙈 隐藏猫咪", "🙈 隱藏貓咪")
         case .quit: return L10n.tr("👋 Quit", "👋 退出", "👋 退出")
         case .giveAway: return info?.giveAwayTitle ?? ""
         case .close: return ""
@@ -318,7 +320,7 @@ final class InfoPanelView: NSView {
         let renameWidth = max(46, renameTitle.size().width + 16)
         let closeLeft = bounds.width - 33
         let maxNameWidth = info.canRename ? max(40, closeLeft - renameWidth - 10 - left) : max(40, closeLeft - 6 - left)
-        let nameText = NSAttributedString(string: info.name + " " + info.sexSymbol,
+        let nameText = NSAttributedString(string: info.sexSymbol.isEmpty ? info.name : info.name + " " + info.sexSymbol,
                                           attributes: [.font: Self.font(20, .bold), .foregroundColor: C.text])
         let drawnNameWidth = min(nameText.size().width, maxNameWidth)
         nameText.draw(with: NSRect(x: left, y: pad + 2, width: maxNameWidth, height: 26),
@@ -336,6 +338,11 @@ final class InfoPanelView: NSView {
         NSAttributedString(string: info.coatSummary, attributes: [.font: Self.font(12, .medium), .foregroundColor: C.sub, .paragraphStyle: coatPara])
             .draw(with: NSRect(x: left, y: pad + 57, width: max(40, b.width - pad - left), height: 18),
                   options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        if info.isHousehold {
+            drawHousehold(info)                 // 没有猫：不画爱心、成长条和猫的四个状态
+            drawButtons(info)
+            return
+        }
         // 亲密度：5 颗像素爱心，几级就亮几颗（夹紧右边界，避免长标签挤出面板）
         let heartsX = min(chip.maxX + 10, b.width - pad - 5 * 18 + 4)
         for i in 0..<5 {
@@ -393,7 +400,39 @@ final class InfoPanelView: NSView {
             .draw(with: NSRect(x: pad, y: 260, width: b.width - pad * 2, height: 18),
                   options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
-        // 按钮
+        drawButtons(info)
+    }
+
+    /// 一只猫都没有时，面板中间这一块：陪伴时长、一段温柔的话、家里有几只宠物
+    private func drawHousehold(_ info: MenuInfo) {
+        let b = bounds
+        let row1: CGFloat = 104
+        draw(L10n.tr("Companion Time", "陪伴时长", "陪伴時長"), at: NSPoint(x: pad, y: row1), font: Self.font(13, .medium), color: C.sub)
+        drawRight(info.companionText, rightX: b.width - pad, y: row1 - 1, font: Self.font(14, .bold), color: C.text)
+        draw(info.growthLine, at: NSPoint(x: pad, y: row1 + 24), font: Self.font(12, .medium), color: C.accentDark)
+        let row2: CGFloat = 150
+        if !info.fedLine.isEmpty {
+            draw(info.fedLine, at: NSPoint(x: pad, y: row2), font: Self.font(13, .medium), color: C.text)
+        }
+        let fishText = "🐟 \(info.fish)" + (info.nextToyPrice.map { L10n.tr(" · next toy \($0)", " · 下个玩具 \($0)", " · 下個玩具 \($0)") } ?? "")
+        drawRight(fishText, rightX: b.width - pad, y: row2, font: Self.font(12, .bold), color: C.accentDark)
+        // 一段说明，放在浅色的小纸条里
+        let note = NSRect(x: pad, y: 176, width: b.width - pad * 2, height: 78)
+        fillCut(note, C.paperDark)
+        let para = NSMutableParagraphStyle()
+        para.lineBreakMode = .byWordWrapping
+        NSAttributedString(string: info.householdNote, attributes: [.font: Self.font(11.5, .medium), .foregroundColor: C.text, .paragraphStyle: para])
+            .draw(with: note.insetBy(dx: 9, dy: 7), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        let linePara = NSMutableParagraphStyle()
+        linePara.lineBreakMode = .byTruncatingTail
+        NSAttributedString(string: info.traitLine, attributes: [.font: Self.font(12, .bold), .foregroundColor: C.text, .paragraphStyle: linePara])
+            .draw(with: NSRect(x: pad, y: 262, width: b.width - pad * 2, height: 18),
+                  options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+    }
+
+    /// 下面那些按钮、大小、"送给新家"
+    private func drawButtons(_ info: MenuInfo) {
+        let b = bounds
         for button in [Button.feed, .water, .cabinet, .adopt, .shop, .redeem, .hide, .quit, .scaleDown, .scaleUp] { drawButton(button) }
         if info.catCount > 1 {
             drawButton(.prevCat)

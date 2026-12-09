@@ -34,6 +34,11 @@ extension AppDelegate {
             room.attractionSources.append { [weak room] in
                 room?.snakes.flatMap { $0.attractions } ?? []
             }
+            // 开局选了蛇：马上把它放到桌面上，教程也指着它
+            starterChosenHooks.append { [unowned self] pet in
+                if pet == .snake { self.syncSnakeRecords() }
+            }
+            starterFrames[.snake] = { [unowned self] in self.room.snakes.first?.spriteFrame }
         }
         let panel = SnakePanelController()
         panel.infoProvider = { [unowned self] in self.snakePanelInfo() }

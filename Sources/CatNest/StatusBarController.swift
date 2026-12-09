@@ -30,6 +30,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let ghostItem = NSMenuItem()
     private let focusItem = NSMenuItem()
     private let fullscreenItem = NSMenuItem()
+    private let playItem = NSMenuItem()                 // "一起玩"子菜单（激光笔、集合、拍照……）
+    private let playMenu = NSMenu()
+    private var topItems: [NSMenuItem] = []             // 全屏小屋、选第一只宠物这些开关（每次刷新重建）
+    private var playActions: [MenuAction] = []
+    private var topActions: [MenuAction] = []
     private let languageItem = NSMenuItem()
     private let languageMenu = NSMenu()
     private let quitItem = NSMenuItem()
@@ -131,6 +136,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         fullscreenItem.target = self
         menu.addItem(fullscreenItem)
 
+        playMenu.autoenablesItems = false           // 灰色的小提示要保持灰色
+        playItem.submenu = playMenu
+        playItem.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil)
+        menu.addItem(playItem)
+
         menu.addItem(.separator())
         languageItem.submenu = languageMenu
         menu.addItem(languageItem)
@@ -178,6 +188,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         companionItem.title = info.companionLine
         growthItem.title = info.growthLine
         fedItem.title = info.fedLine
+        // 没有猫的时候：空着的那几行不显示，猫条也不显示
+        coatItem.isHidden = info.coatLine.isEmpty
+        growthItem.isHidden = info.growthLine.isEmpty
+        fedItem.isHidden = info.fedLine.isEmpty
+        treatsItem.isHidden = info.isHousehold
         fishItem.title = L10n.tr("Fish treats: \(info.fish)", "小鱼干：\(info.fish)", "小魚乾：\(info.fish)")
             + (info.nextToyPrice.map { L10n.tr(" (next toy: \($0))", "（下一个玩具要 \($0)）", "（下一個玩具要 \($0)）") } ?? "")
         shopItem.title = L10n.tr("Fish Shop…", "小鱼干商店…", "小魚乾商店…")
@@ -193,7 +208,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             treatsItem.title = L10n.tr("Cat treat shelf is full", "猫条架是满的", "貓條架是滿的")
             treatsItem.isEnabled = false
         }
-        diaryItem.title = L10n.tr("Cat Diary", "猫日记", "貓日記")
+        diaryItem.title = info.isHousehold ? L10n.tr("Pet Diary", "宠物日记", "寵物日記") : L10n.tr("Cat Diary", "猫日记", "貓日記")
         diaryMenu.removeAllItems()
         let lines = info.diaryLines.isEmpty ? [L10n.tr("Nothing yet", "还没有什么事", "還沒有什麼事")] : info.diaryLines
         for line in lines {
@@ -202,9 +217,11 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             diaryMenu.addItem(item)
         }
         feedItem.title = L10n.tr("Refill Food & Water", "加满猫粮和水", "加滿貓糧和水")
-        toggleItem.title = info.isHidden
-            ? L10n.tr("Show Cat", "显示猫咪", "顯示貓咪")
-            : L10n.tr("Hide Cat", "隐藏猫咪", "隱藏貓咪")
+        if info.isHousehold {
+            toggleItem.title = info.isHidden ? L10n.tr("Show Pets", "显示宠物", "顯示寵物") : L10n.tr("Hide Pets", "隐藏宠物", "隱藏寵物")
+        } else {
+            toggleItem.title = info.isHidden ? L10n.tr("Show Cat", "显示猫咪", "顯示貓咪") : L10n.tr("Hide Cat", "隐藏猫咪", "隱藏貓咪")
+        }
         toggleItem.image = NSImage(systemSymbolName: info.isHidden ? "eye" : "eye.slash",
                                    accessibilityDescription: nil)
         fullscreenItem.title = L10n.tr("Hide in Fullscreen", "全屏时隐藏", "全螢幕時隱藏")
@@ -228,7 +245,50 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         collectionItem.title = L10n.tr("Collection & Family Tree…", "图鉴与家族树…", "圖鑑與家族樹…")
         settingsItem.title = L10n.tr("Settings…", "设置…", "設定…")
         rebuildLanguageMenu()
+        rebuildActions(info)
         quitItem.title = L10n.tr("Quit CatNest", "退出 CatNest", "退出 CatNest")
+    }
+
+    /// "一起玩"子菜单和那几个开关：内容由 AppDelegate 给（MenuAction），这里只负责摆出来
+    private func rebuildActions(_ info: MenuInfo) {
+        playActions = info.playActions
+        playItem.title = L10n.tr("Play Together", "一起玩", "一起玩")
+        playItem.isHidden = playActions.isEmpty
+        playMenu.removeAllItems()
+        for (i, a) in playActions.enumerated() {
+            let item = NSMenuItem(title: a.title, action: #selector(playClicked(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = i
+            item.state = a.checked ? .on : .off
+            item.isEnabled = a.enabled
+            if let sym = a.symbol { item.image = NSImage(systemSymbolName: sym, accessibilityDescription: nil) }
+            playMenu.addItem(item)
+        }
+        topActions = info.topActions
+        topItems.forEach { menu.removeItem($0) }
+        topItems.removeAll()
+        guard var at = menu.items.firstIndex(of: playItem) else { return }
+        for (i, a) in topActions.enumerated() {
+            let item = NSMenuItem(title: a.title, action: #selector(topClicked(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = i
+            item.state = a.checked ? .on : .off
+            item.isEnabled = a.enabled
+            if let sym = a.symbol { item.image = NSImage(systemSymbolName: sym, accessibilityDescription: nil) }
+            menu.insertItem(item, at: at)
+            at += 1
+            topItems.append(item)
+        }
+    }
+
+    @objc private func playClicked(_ sender: NSMenuItem) {
+        guard playActions.indices.contains(sender.tag) else { return }
+        playActions[sender.tag].run()
+    }
+
+    @objc private func topClicked(_ sender: NSMenuItem) {
+        guard topActions.indices.contains(sender.tag) else { return }
+        topActions[sender.tag].run()
     }
 
     private func rebuildLanguageMenu() {

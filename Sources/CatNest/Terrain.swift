@@ -75,6 +75,9 @@ enum DockLocator {
 enum Desk {
     /// 正被全屏 App 占着的屏幕。全屏时那块屏幕没有 Dock，猫会落到屏幕最底边。
     static var fullscreenFrames: [CGRect] = []
+    /// 全屏小屋开着的那块屏幕（见 FullscreenRoom.swift）；nil = 没开。
+    /// 开着的时候，地面是小屋的地板，整条屏幕都能走
+    static var roomFrame: CGRect?
 }
 
 /// 一块屏幕的"地形"。
@@ -132,10 +135,23 @@ struct Terrain {
     }
 }
 
-extension CatController {
-    /// 算出某块屏幕现在的地形
-    func terrain(_ screen: NSScreen) -> Terrain {
+extension Desk {
+    /// 全屏小屋开着时，那块屏幕上别的程序的窗口都被小屋挡住了：猫不能再跳上去
+    @MainActor static func hidingRoomWindows(_ list: [WindowInfo]) -> [WindowInfo] {
+        guard let r = roomFrame else { return list }
+        return list.filter { !$0.frame.intersects(r) }
+    }
+}
+
+extension Terrain {
+    /// 算出某块屏幕现在的地形（不需要猫：没有猫的时候，柜子和狗也要知道地面在哪）
+    @MainActor
+    static func of(_ screen: NSScreen) -> Terrain {
         let f = screen.frame, vf = screen.visibleFrame
+        if let room = Desk.roomFrame, room == f {
+            // 全屏小屋：地板就在 Dock / 任务栏的上沿，左右整条都能走
+            return Terrain(floorY: vf.minY, minX: vf.minX, maxX: vf.maxX, dock: nil)
+        }
         var dock: CGRect?
         let fullscreen = Desk.fullscreenFrames.contains(f)     // 全屏时没有 Dock
         let dockReserved = vf.minY - f.minY >= 20              // Dock 在底部而且没有自动隐藏
@@ -152,6 +168,11 @@ extension CatController {
         }
         return Terrain(floorY: f.minY, minX: vf.minX, maxX: vf.maxX, dock: dock)
     }
+}
+
+extension CatController {
+    /// 算出某块屏幕现在的地形
+    func terrain(_ screen: NSScreen) -> Terrain { Terrain.of(screen) }
 
     var currentTerrain: Terrain {
         guard let screen = screenUnder(pos) else {

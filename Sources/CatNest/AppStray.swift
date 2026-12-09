@@ -48,7 +48,7 @@ extension AppDelegate {
             return
         }
         guard loop.isRunning, !save.userHidden, workflowContext == .normal, !focusSession.isActive else { return }
-        guard giveaway.visit == nil else { return }    // 送走的宠物正回来做客：这次先不来
+        guard giveaway.visit == nil, !awaitingStarter else { return }    // 还没选第一只动物：先不来    // 送走的宠物正回来做客：这次先不来
         if options.debugStray {
             guard Date().timeIntervalSince(launchedAt) > 3 else { return }
         } else {
