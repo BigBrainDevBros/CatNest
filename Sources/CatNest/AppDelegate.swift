@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var walk: WalkController?                   // 正在散步的窗口
     var walkNeedAtStart = 0.0                   // 出门时它有多想出门（决定有没有额外奖励）
     var nextDogLook = DogLook.random()          // 商店里下一只能领养的狗长什么样
+    let snakeKeeper = SnakeKeeper()             // 蛇的面板、商店里下一条蛇（见 AppSnake.swift）
     private var userWasAway = false
     // 下面这些给 AppGameplay.swift 里的玩法逻辑用
     var diaryThrottle: [String: Date] = [:]     // 同一类事多久才再记一次日记
@@ -126,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         setupDogs()
         setupDogHouse()                     // 狗窝（见 AppDogHouse.swift）
+        setupSnakes()                       // 蛇（见 AppSnake.swift）
         // "隐藏猫咪"只在这一次运行里有效：每次打开 App 都把猫显示出来。
         // 不然上次隐藏过、这次打开就什么都看不到，像是没打开一样。
         save.userHidden = false
@@ -288,6 +290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let n = save.strayFriend?.name { used.insert(n) }     // 流浪猫的名字也别重
         if let n = stray?.record.name { used.insert(n) }
         used.formUnion(givenNames)                              // 送走的宠物的名字也别重
+        used.formUnion(room?.snakes.map(\.name) ?? [])          // 蛇的名字也别重
         let pool = SaveData.localizedNames
         return pool.filter { !used.contains($0) }.randomElement()
             ?? L10n.tr("Cat \(records.count + 1)", "小猫\(records.count + 1)", "小貓\(records.count + 1)")
@@ -557,6 +560,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         rememberStray()
         syncGivenPets()
         if room != nil { syncDogRecords() }
+        syncSnakeRecords()                          // 蛇（见 AppSnake.swift）
         if let first = records.first {              // 外层这几项留着，万一换回旧版本还能读
             save.name = first.name
             save.coat = first.coat

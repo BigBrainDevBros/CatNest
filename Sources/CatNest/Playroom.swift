@@ -124,7 +124,8 @@ final class Playroom {
         if hidden { return 0 }
         let dogFPS = dogs.map { $0.desiredFPS(hidden: hidden) }.max() ?? 0
         let houseFPS: Double = dogHouse?.wantsFPS ?? 0
-        return max(dogFPS, thingsFPS, houseFPS)
+        let snakeFPS: Double = snakes.map { $0.desiredFPS(hidden: hidden) }.max() ?? 0
+        return max(dogFPS, thingsFPS, houseFPS, snakeFPS)
     }
 
     private var thingsFPS: Double {
@@ -183,6 +184,7 @@ final class Playroom {
             toy.step(now: now, dt: dt, ground: ground)
         }
         for dog in dogs { dog.step(now: now, dt: dt, floor: ground) }
+        for snake in snakes { snake.step(now: now, dt: dt, floor: ground) }
         if !hidden {
             social.step(now: now, cats: cats, dogs: dogs, calmMode: loop?.calmMode == true)
         }
@@ -199,6 +201,7 @@ final class Playroom {
         treats.render(now: now, hidden: hidden)
         for toy in toys { toy.render(now: now, hidden: hidden) }
         for dog in dogs { dog.render(now: now, hidden: hidden) }
+        for snake in snakes { snake.render(now: now, hidden: hidden) }
     }
 
     // MARK: - 加粮加水

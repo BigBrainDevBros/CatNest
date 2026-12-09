@@ -110,6 +110,8 @@ extension AppDelegate {
             return dogShopItem()
         case .dogHouse:
             return dogHouseShopItem()
+        case .snake:
+            return snakeShopItem()                          // 领养小蛇（见 AppSnake.swift）
         case .toy:
             let next = room.toys.filter(\.locked).min { ($0.slot ?? 99) < ($1.slot ?? 99) }
             let iconKind = next?.kind ?? .yarn
@@ -190,6 +192,8 @@ extension AppDelegate {
         case .dogHouse:
             addFish(-price)
             buyDogHouse()                                    // 买 / 升级狗窝（见 AppDogHouse.swift）
+        case .snake:
+            adoptSnake()                                     // 扣小鱼干、记日记都在 adoptSnake() 里
         }
         Log.debug("商店：买了 \(id.rawValue)，还剩 \(save.fish ?? 0) 条小鱼干")
         persist()
