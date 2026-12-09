@@ -129,6 +129,22 @@ enum DogPose: Hashable, CaseIterable {
     case dig        // 前爪刨地
     case trickPaw   // 坐着伸出前爪握手
     case cuddle     // 卷起来依偎打盹
+    // 下面是新加的动作
+    case dangle     // 被鼠标拎着后颈，四条腿在空中乱蹬
+    case yawn       // 坐着打哈欠
+    case scratch    // 坐着用后腿挠耳朵
+    case shake      // 站着甩毛（抖水）
+    case sneeze     // 打喷嚏（先仰头，再一低头"阿嚏"）
+    case tailChase  // 扭头追自己的尾巴
+    case zoom       // 疯跑：身子拉长、四腿一收一伸
+    case wagSit     // 坐着拼命摇尾巴
+    case howl       // 仰头嚎叫（哈士奇最爱）
+    case pant       // 跑完了张嘴喘气
+    case beg        // 后腿坐起来、前爪缩在胸前讨吃的
+    case nudge      // 低头用鼻子拱玩具
+    case drink      // 低头舔水
+    case carryToy   // 叼着地上的玩具走（玩具由 Dog 另外画在嘴边）
+    case rollSide   // 打滚到一半：侧躺、腿朝斜上方
 }
 
 /// 一帧小狗的"钥匙"，和猫的 SpriteKey 一个思路：同一把钥匙永远画出同一张图
@@ -150,7 +166,7 @@ enum DogArtist {
     private static let shift = 2        // 整只狗往右挪 2 格，给尾巴留地方
 
     /// 身体姿态
-    private enum Body { case stand, sit, lie, playBow, bellyUp, cuddle }
+    private enum Body { case stand, sit, lie, playBow, bellyUp, cuddle, dangle, beg, side }
 
     /// 画一帧需要的全部参数
     private struct Look {
@@ -169,6 +185,15 @@ enum DogArtist {
         var raisePaw = false            // 握手举起前爪
         var digFrame = 0                // 刨地动画帧
         var headTilt = 0                // 歪头方向（-1 / 0 / 1）
+        var muzzleLift = 0              // 嘴往上抬几格（仰头嚎叫）
+        var mouthWide = false           // 嘴张得很大（打哈欠、嚎叫）
+        var tongueLong = false          // 舌头伸得长长的（喘气）
+        var lap = false                 // 舌头往下伸（舔水）
+        var headBack = false            // 头扭到后面（追尾巴）
+        var scratchLeg = 0              // 后腿挠耳朵的第几帧（0 = 不挠）
+        var shakeDX = 0                 // 甩毛时身体往左 / 右甩几格
+        var motionLines = false         // 身边画几道"在动"的小线
+        var pawsUp = 0                  // 讨吃时前爪抬多高
     }
 
     private static func look(for key: DogKey) -> Look {
@@ -237,7 +262,7 @@ enum DogArtist {
             look.body = .sit
             look.tongue = false
             look.headTilt = f % 2 == 0 ? 1 : -1
-            look.headDY = f % 2
+            look.headDY = f % 2 == 0 ? -1 : 0           // 哈士奇耳朵高，再往上抬就被画布切掉了
             look.tailWag = f % 2 == 0 ? 0 : 1
         case .stretch:
             look.body = .playBow
@@ -268,8 +293,108 @@ enum DogArtist {
             look.tongue = false
             look.breath = f % 2
             look.tailWag = 0
+        default:
+            newLook(&look, key.pose, f)
         }
         return look
+    }
+
+    /// 新动作的参数（拆出来写，免得一个 switch 太长，编译器算不过来）
+    private static func newLook(_ look: inout Look, _ pose: DogPose, _ f: Int) {
+        let odd = f % 2 == 1
+        switch pose {
+        case .dangle:
+            look.body = .dangle
+            look.legPhase = f % 2
+            look.tongue = false
+            look.mouthOpen = odd
+            look.tailWag = odd ? 1 : -1
+        case .yawn:
+            look.body = .sit
+            look.eyesClosed = true
+            look.tongue = false
+            look.mouthWide = true
+            look.muzzleLift = odd ? 1 : 0
+            look.headDY = odd ? 1 : 0
+        case .scratch:
+            look.body = .sit
+            look.eyesClosed = true
+            look.tongue = true
+            look.scratchLeg = odd ? 2 : 1
+            look.headTilt = -1
+            look.headDY = -1
+        case .shake:
+            look.shakeDX = odd ? 1 : -1
+            look.tongue = false
+            look.eyesClosed = true
+            look.motionLines = true
+            look.tailWag = odd ? -1 : 1
+        case .sneeze:
+            look.eyesClosed = true
+            look.tongue = false
+            look.headDX = odd ? 1 : -1
+            look.headDY = odd ? -2 : 1
+            look.mouthOpen = odd
+        case .tailChase:
+            look.headBack = true
+            look.legPhase = odd ? 1 : 3
+            look.tailWag = odd ? 1 : -1
+            look.tongue = true
+        case .zoom:
+            look.legPhase = odd ? 5 : 4
+            look.lift = odd ? 0 : 2
+            look.headDY = -1
+            look.tongue = true
+            look.tailWag = 0
+        case .wagSit:
+            look.body = .sit
+            look.tailWag = odd ? 2 : -2
+            look.headDY = odd ? 1 : 0
+            look.tongue = true
+        case .howl:
+            look.body = .sit
+            look.eyesClosed = true
+            look.tongue = false
+            look.mouthOpen = true
+            look.mouthWide = odd
+            look.muzzleLift = 3
+            look.headDX = -1
+        case .pant:
+            look.mouthOpen = true
+            look.tongueLong = true
+            look.breath = f % 2
+            look.headDY = odd ? -1 : 0
+            look.tailWag = odd ? 1 : 0
+        case .beg:
+            look.body = .beg
+            look.pawsUp = odd ? 1 : 0
+            look.tongue = true
+            look.headDY = odd ? 0 : -1
+            look.tailWag = odd ? 1 : -1
+        case .nudge:
+            look.headDX = 2 + f % 2
+            look.headDY = -5
+            look.tongue = false
+            look.tailWag = odd ? 1 : -1
+        case .drink:
+            look.headDX = 1
+            look.headDY = -5
+            look.tongue = false
+            look.lap = !odd
+            look.tailWag = odd ? 1 : 0
+        case .carryToy:
+            look.tongue = false
+            look.legPhase = f % 4
+            look.tailWag = odd ? -1 : 1
+        case .rollSide:
+            look.body = .side
+            look.eyesClosed = true
+            look.tongue = true
+            look.legPhase = f % 2
+            look.tailWag = odd ? 1 : -1
+        default:
+            break
+        }
     }
 
     static func draw(_ key: DogKey, breed: DogBreed) -> PixelGrid {
@@ -290,6 +415,7 @@ enum DogArtist {
         var back = Part()       // 远处的腿和尾巴（先画，被身体挡住）
         var body = Part()
         var head = Part()
+        var front = Part()      // 盖在身体上面、要单独描边的东西（挠耳朵的后腿、讨吃的前爪）
         let hx: Double, hy: Double                  // 头的中心
 
         switch k.body {
@@ -308,12 +434,20 @@ enum DogArtist {
                     body.rect(baseX + near.dx, y0 + near.dy, baseX + 1 + near.dx, base, .fur)
                 }
             }
-            body.ellipse(cx: s + 12.5 + e / 2, cy: Double(base) + 4.5, rx: 7 + fat + e / 2, ry: 4.1 + fat, ink: { _, _ in .fur })
-            body.ellipse(cx: s + 18.5 + e, cy: Double(base) + 5.5, rx: 3.7 + fat, ry: 4.3 + fat, ink: { _, _ in .fur })
+            let sd = Double(k.shakeDX)                      // 甩毛：身子和头往相反方向甩
+            let zoom: Double = k.legPhase >= 4 ? 1 : 0      // 疯跑：身子拉长一点
+            let br = Double(k.breath) * 0.4                 // 喘气：胸口一鼓一鼓
+            body.ellipse(cx: s + 12.5 + e / 2 + sd, cy: Double(base) + 4.5, rx: 7 + fat + e / 2 + zoom, ry: 4.1 + fat, ink: { _, _ in .fur })
+            body.ellipse(cx: s + 18.5 + e + sd, cy: Double(base) + 5.5, rx: 3.7 + fat, ry: 4.3 + fat + br, ink: { _, _ in .fur })
             body.rect(shift + 8, base, shift + 16 + b.extra, base + 1, .fur)
-            tail(&back, b, x: s + 6.5, y: Double(base) + 8, wag: k.tailWag)
-            hx = s + 21.5 + e + Double(k.headDX)
-            hy = Double(base) + 11 + Double(k.headDY)
+            tail(&back, b, x: s + 6.5 + sd, y: Double(base) + 8, wag: k.tailWag)
+            if k.headBack {
+                hx = s + 15 + e / 2                         // 头扭到背上，嘴去够尾巴
+                hy = Double(base) + 9
+            } else {
+                hx = s + 21.5 + e + Double(k.headDX) - sd
+                hy = Double(base) + 11 + Double(k.headDY)
+            }
         case .sit:
             // 后腿收在屁股下面，前腿直直撑着（握手时近处前爪抬起伸向前方）
             let up = Double(L - 3)
@@ -327,10 +461,16 @@ enum DogArtist {
             } else {
                 body.rect(fx, y0, fx + 1, y0 + 6 + L - 3, .fur)                          // 近处的前腿
             }
-            body.rect(shift + 8, y0, shift + 11, y0 + 1, .fur)                           // 后脚
             tail(&back, b, x: s + 5.5, y: Double(y0) + 5, wag: k.tailWag)
             hx = s + 20 + e / 2 + Double(k.headDX)
             hy = Double(y0) + 16 + up + Double(k.headDY)
+            body.rect(shift + 8, y0, shift + 11, y0 + 1, .fur)                           // 后脚
+            if k.scratchLeg > 0 {
+                // 后腿从屁股后面抬起来，脚丫伸到耳朵后面挠（两帧一上一下）
+                let fx = Int(hx) - 7 + b.extra / 4, fy = Int(hy) + (k.scratchLeg == 2 ? 1 : -1)
+                limb(&back, shift + 9, y0 + 7, fx, fy, .furShade)
+                back.rect(fx - 1, fy, fx + 1, fy + 1, .furShade)
+            }
         case .lie:
             // 整只狗摊在地上，前爪伸到前面
             let br = Double(k.breath) * 0.4
@@ -368,22 +508,103 @@ enum DogArtist {
             tail(&back, b, x: s + 8.5, y: Double(y0) + 3.5, wag: 0)
             hx = s + 20.5 + e / 3 + Double(k.headDX)
             hy = Double(y0) + 6.8 + Double(k.headDY)
+        case .dangle:
+            // 被拎着后颈：身子竖着垂下来，四条腿在空中一前一后地蹬
+            let kick = k.legPhase, other = 1 - k.legPhase
+            body.ellipse(cx: s + 13, cy: Double(y0) + 10.5 + e / 4, rx: 3.2 + fat, ry: 5.8 + e / 4, ink: { _, _ in .fur })
+            let hip = y0 + 6, chest = y0 + 12 + b.extra / 2
+            limb(&back, shift + 12, hip, shift + 14 + other, y0 - 1, .furShade)               // 远处后腿：往下耷拉
+            limb(&body, shift + 10, hip, shift + 9 + kick, y0 - 1, .fur)                      // 近处后腿
+            limb(&back, shift + 14, chest + 1, shift + 17 + other, chest - L - 2, .furShade)   // 远处前腿：往前下方耷拉
+            limb(&body, shift + 15, chest, shift + 18 + kick, chest - L - 3, .fur)            // 近处前腿
+            // 尾巴垂在屁股后面
+            limb(&back, shift + 8, y0 + 6, shift + 6 + kick, y0 + 2 + (b.tail == .stub ? 3 : 0), .fur)
+            hx = s + 17.5 + Double(k.headDX)
+            hy = Double(y0) + 18 + Double(k.headDY)
+        case .beg:
+            // 讨吃的：坐在后腿上、身子立直，两只前爪弯着缩在胸前
+            let up = Double(L - 3)
+            body.ellipse(cx: s + 12.5 + e / 4, cy: Double(y0) + 4, rx: 5.5 + fat, ry: 3.8 + fat, ink: { _, _ in .fur })          // 屁股
+            body.ellipse(cx: s + 15 + e / 4, cy: Double(y0) + 10.5 + up, rx: 4.2 + fat, ry: 6 + fat, ink: { _, _ in .fur })     // 立直的身子
+            body.rect(shift + 13, y0, shift + 18, y0 + 1, .fur)                                  // 后脚掌
+            let py = y0 + 10 + L - 3 + k.pawsUp + b.extra / 4
+            back.rect(shift + 17, py + 2, shift + 20, py + 3, .furShade)                         // 远处前爪
+            front.rect(shift + 18, py, shift + 21, py + 1, .fur)                                 // 近处前爪
+            front.add(shift + 21, py - 1, .fur)
+            tail(&back, b, x: s + 6.5, y: Double(y0) + 2.5, wag: k.tailWag)
+            hx = s + 18 + e / 4 + Double(k.headDX)
+            hy = Double(y0) + 17 + up + Double(k.headDY)
+        case .side:
+            // 打滚到一半：侧躺着，四条腿朝斜上方乱蹬
+            body.ellipse(cx: s + 14 + e / 2, cy: Double(y0) + 3.8, rx: 7.2 + fat + e / 2, ry: 3.6 + fat, ink: { _, _ in .fur })
+            let legXs = [shift + 9, shift + 12, shift + 16 + b.extra, shift + 19 + b.extra]
+            for (i, lx) in legXs.enumerated() {
+                let len = 4 + L / 2 + ((i % 2) == k.legPhase ? 1 : 0)
+                let tip = lx + 2 + (i / 2)                  // 前腿往前歪一点
+                if i % 2 == 0 {
+                    limb(&back, lx, y0 + 6, tip, y0 + 6 + len, .furShade)
+                } else {
+                    limb(&body, lx, y0 + 6, tip, y0 + 6 + len, .fur)
+                }
+            }
+            tail(&back, b, x: s + 6.5, y: Double(y0) + 2.5, wag: k.tailWag)
+            hx = s + 22.5 + e + Double(k.headDX)
+            hy = Double(y0) + 5.5 + Double(k.headDY)
         }
-        drawHead(&head, cx: hx, cy: hy, b, tilt: k.headTilt)
 
         g.stamp(back, outline: .silhouette)
         g.stamp(body, outline: .silhouette)
+        g.stamp(front, outline: .full)
+        if k.motionLines { addMotionLines(&g, k, b, base: base) }
+        if k.headBack {
+            // 头扭到后面：先在另一张画布上画好一个朝右的头，左右翻过来，再贴到身体上
+            paintMarks(&g, b, hx: s + 21.5 + e, hy: Double(base) + 11, base: base, feet: y0)
+            var hg = PixelGrid(width: width, height: height)
+            let fx = Double(width - 1) - hx
+            var hp = Part()
+            drawHead(&hp, cx: fx, cy: hy, b, tilt: k.headTilt, lift: k.muzzleLift)
+            hg.stamp(hp, outline: .silhouette)
+            if b.ears == .floppy { floppyEar(&hg, cx: fx, cy: hy) }
+            paintMarks(&hg, b, hx: fx, hy: hy, base: -10, feet: -10)
+            let m = drawFace(&hg, k, b, cx: Int(fx.rounded(.down)), cy: Int(hy.rounded(.down)))
+            hg.flipHorizontally()
+            for y in 0..<height {
+                for x in 0..<width where hg[x, y] != .clear { g[x, y] = hg[x, y] }
+            }
+            return (width - 1 - m.x, m.y)
+        }
+        drawHead(&head, cx: hx, cy: hy, b, tilt: k.headTilt, lift: k.muzzleLift)
         g.stamp(head, outline: .silhouette)
         if b.ears == .floppy { floppyEar(&g, cx: hx, cy: hy) }
         paintMarks(&g, b, hx: hx, hy: hy, base: k.body == .stand ? base : y0 + 2, feet: y0)
         return drawFace(&g, k, b, cx: Int(hx.rounded(.down)), cy: Int(hy.rounded(.down)))
     }
 
+    /// 一条两格粗的腿（从 (x0, y0) 画到 (x1, y1)）
+    private static func limb(_ p: inout Part, _ x0: Int, _ y0: Int, _ x1: Int, _ y1: Int, _ ink: Ink) {
+        p.line(x0, y0, x1, y1, ink)
+        p.line(x0 + 1, y0, x1 + 1, y1, ink)
+    }
+
+    /// 甩毛时身体两边的小短线（只画在空白处）
+    private static func addMotionLines(_ g: inout PixelGrid, _ k: Look, _ b: DogBuild, base: Int) {
+        let left = shift + 2 + k.shakeDX, right = shift + 29 + b.extra + k.shakeDX
+        for (i, x) in [left, left - 1, right, right + 1].enumerated() {
+            let y0 = base + 3 + (i % 2) * 3
+            for y in y0...(y0 + 1) where g[x, y] == .clear { g[x, y] = .outline }
+        }
+    }
+
+    /// 被拎起来时，鼠标抓的是哪一格（后颈，朝右时）
+    static let dangleGrip = (x: 16, y: 17)
+
     /// 走路时四条腿的位置：dx 前后挪，dy 抬起来多少。顺序：后远、后近、前远、前近
     private static func legOffsets(phase: Int, stride s: Int) -> [(dx: Int, dy: Int)] {
         switch phase {
         case 1: return [(s, 1), (-s, 0), (-s, 0), (s, 1)]
         case 3: return [(-s, 0), (s, 1), (s, 1), (-s, 0)]
+        case 4: return [(2, 1), (1, 1), (-2, 1), (-1, 1)]       // 疯跑：四条腿收到肚子下面
+        case 5: return [(-3, 0), (-2, 1), (3, 0), (2, 1)]       // 疯跑：前后腿伸得开开的
         default: return [(0, 0), (0, 0), (0, 0), (0, 0)]
         }
     }
@@ -416,7 +637,7 @@ enum DogArtist {
     }
 
     /// 圆脑袋 + 耳朵 + 嘴
-    private static func drawHead(_ p: inout Part, cx: Double, cy: Double, _ b: DogBuild, tilt: Int = 0) {
+    private static func drawHead(_ p: inout Part, cx: Double, cy: Double, _ b: DogBuild, tilt: Int = 0, lift: Int = 0) {
         let r: Double = b.fluffy ? 5.6 : 5.0
         p.ellipse(cx: cx, cy: cy, rx: r, ry: r - 0.6, ink: { _, _ in .fur })
         let top = Int((cy + r - 0.6).rounded(.down))
@@ -437,8 +658,8 @@ enum DogArtist {
             break               // 垂耳盖在头上，最后单独画
         }
         // 嘴
-        let sn = Double(b.snout)
-        p.ellipse(cx: cx + 4.3 + sn * 0.7, cy: cy - 1.5, rx: 2.2 + sn * 0.6, ry: 1.7, ink: { _, _ in .fur })
+        let sn = Double(b.snout), up = Double(lift)
+        p.ellipse(cx: cx + 4.3 + sn * 0.7 - up * 0.5, cy: cy - 1.5 + up * 1.1, rx: 2.2 + sn * 0.6, ry: 1.7, ink: { _, _ in .fur })
     }
 
     /// 垂下来的耳朵：盖在脑袋侧面，颜色深一点。只在耳朵后边和下边描一道线，
@@ -488,11 +709,40 @@ enum DogArtist {
         } else {
             for (dx, dy) in [(1, 0), (2, 0), (1, 1), (2, 1)] { g[cx + dx, cy + dy] = .eye }
         }
-        // 鼻子
-        let nx = cx + 6 + b.snout, ny = cy - 1
+        // 鼻子（仰头时鼻子跟着嘴往上、往回挪）
+        let m = k.muzzleLift
+        let nx = cx + 6 + b.snout - (m + 1) / 2, ny = cy - 1 + m
         for (dx, dy) in [(0, 0), (1, 0), (0, -1), (1, -1)] { g[nx + dx, ny + dy] = .dogNose }
         // 嘴巴和舌头
-        if k.mouthOpen {
+        if k.mouthWide {
+            // 张大嘴：上下两道嘴唇，中间是舌头
+            for x in (nx - 2)...(nx + 1) { g[x, ny - 2] = .outline }
+            g[nx - 2, ny - 3] = .outline
+            g[nx - 1, ny - 3] = .tongue
+            g[nx, ny - 3] = .tongue
+            g[nx + 1, ny - 3] = .outline
+            for x in (nx - 1)...nx { g[x, ny - 4] = .outline }
+        } else if k.tongueLong {
+            // 喘气：张着嘴，舌头长长地耷拉下来
+            g[nx - 1, ny - 2] = .outline
+            g[nx, ny - 2] = .outline
+            let bottom = ny - 4 - k.breath
+            for y in bottom...(ny - 3) {
+                g[nx - 1, y] = .tongue
+                g[nx, y] = .tongue
+                g[nx - 2, y] = .outline
+                g[nx + 1, y] = .outline
+            }
+            g[nx, bottom] = .blush
+            g[nx - 1, bottom - 1] = .outline
+            g[nx, bottom - 1] = .outline
+        } else if k.lap {
+            // 舔水：舌头往下伸
+            g[nx - 1, ny - 2] = .tongue
+            g[nx - 1, ny - 3] = .tongue
+            g[nx, ny - 3] = .tongue
+            g[nx - 1, ny - 4] = .blush
+        } else if k.mouthOpen {
             g[nx - 1, ny - 2] = .outline
             g[nx, ny - 2] = .outline
             g[nx - 1, ny - 3] = .tongue

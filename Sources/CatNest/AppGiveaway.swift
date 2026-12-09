@@ -153,8 +153,8 @@ extension AppDelegate {
     /// 把一只狗从桌面上拿掉，它的小窗口也收起来
     private func removeDogFromDesk(_ dog: Dog) {
         room.dogs.removeAll { $0 === dog }
+        dog.removeFromDesk()                // 先从狗窝出来、放下嘴里的玩具，再收起窗口
         dog.isOut = true
-        dog.render(now: CACurrentMediaTime(), hidden: true)
         if panelDogID == dog.id {
             dogPanel.close()
             panelDogID = nil
