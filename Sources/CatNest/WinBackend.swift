@@ -679,10 +679,12 @@ enum Backend {
     // MARK: - 系统自带的提示框
 
     /// okCancel = true：有"确定 / 取消"两个按钮，点确定返回 true
-    static func messageBox(title: String, text: String, okCancel: Bool, warning: Bool) -> Bool {
+    static func messageBox(title: String, text: String, okCancel: Bool, warning: Bool, cancelIsDefault: Bool = false) -> Bool {
         let MB_OKCANCEL: UINT = 0x1, MB_ICONQUESTION: UINT = 0x20, MB_ICONWARNING: UINT = 0x30,
             MB_ICONINFORMATION: UINT = 0x40, MB_SETFOREGROUND: UINT = 0x10000, MB_TOPMOST: UINT = 0x40000
+        let MB_DEFBUTTON2: UINT = 0x100     // 默认按钮是第二个（"取消"）
         var flags = MB_SETFOREGROUND | MB_TOPMOST
+        if cancelIsDefault { flags |= MB_DEFBUTTON2 }
         flags |= okCancel ? MB_OKCANCEL : 0
         flags |= warning ? MB_ICONWARNING : (okCancel ? MB_ICONQUESTION : MB_ICONINFORMATION)
         return Int(MessageBoxW(nil, wide(text), wide(title), flags)) == K.IDOK

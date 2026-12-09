@@ -52,6 +52,6 @@ enum Backend {
     static func trayIconFrame() -> CGRect? { nil }
     static func popupMenu(_ items: [WinMenuEntry], at p: CGPoint) -> Int? { nil }
     static func askText(title: String, message: String, text: String, ok: String, cancel: String) -> String? { nil }
-    static func messageBox(title: String, text: String, okCancel: Bool, warning: Bool) -> Bool { false }
+    static func messageBox(title: String, text: String, okCancel: Bool, warning: Bool, cancelIsDefault: Bool = false) -> Bool { false }
 }
 #endif

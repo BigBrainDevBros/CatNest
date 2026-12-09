@@ -119,7 +119,7 @@ enum DogPose: Hashable, CaseIterable {
     case sniff      // 低头闻
     case hop        // 开心地蹦起来
     case bark       // 汪！
-    case leash      // 坐着、嘴里叼着牵引绳（想出门）
+    case leash      // 想出门：坐着抬头看你、使劲摇尾巴
     case carry      // 嘴里叼着球
     case playBow    // 玩耍鞠躬（前趴屁股翘，尾巴狂摇）
     case bellyUp    // 翻肚皮求摸
@@ -238,9 +238,10 @@ enum DogArtist {
             look.tongue = f % 2 == 0
             look.headDY = f % 2
         case .leash:
+            // 想出门：坐着、抬头看你、尾巴摇个不停（以前嘴里叼着垂到地上的绳子，看着像舌头，去掉了）
             look.body = .sit
             look.tongue = false
-            look.leash = true
+            look.headDY = f % 2
             look.tailWag = f % 2 == 0 ? -1 : 1
         case .carry:
             look.tongue = false

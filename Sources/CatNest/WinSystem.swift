@@ -284,8 +284,8 @@ extension AppDelegate {
     }
 
     /// Windows 的确定 / 取消按钮文字由系统决定，ok、cancel 用不上
-    func confirm(title: String, message: String, ok: String, cancel: String) -> Bool {
-        Backend.messageBox(title: title, text: message, okCancel: true, warning: false)
+    func confirm(title: String, message: String, ok: String, cancel: String, safeDefault: Bool = false) -> Bool {
+        Backend.messageBox(title: title, text: message, okCancel: true, warning: false, cancelIsDefault: safeDefault)
     }
 
     func notify(title: String, message: String, warning: Bool = false) {

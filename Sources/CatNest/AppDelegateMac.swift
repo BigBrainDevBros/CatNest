@@ -42,13 +42,18 @@ extension AppDelegate {
     }
 
     /// 弹一个"确定 / 取消"对话框，点了确定返回 true
-    func confirm(title: String, message: String, ok: String, cancel: String) -> Bool {
+    /// safeDefault：按回车 = "取消"（送走宠物这种不好撤销的事，免得打字时一个回车就确认了）
+    func confirm(title: String, message: String, ok: String, cancel: String, safeDefault: Bool = false) -> Bool {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
         alert.addButton(withTitle: ok)
         alert.addButton(withTitle: cancel)
+        if safeDefault {
+            alert.buttons[0].keyEquivalent = ""
+            alert.buttons[1].keyEquivalent = "\r"
+        }
         return alert.runModal() == .alertFirstButtonReturn
     }
 

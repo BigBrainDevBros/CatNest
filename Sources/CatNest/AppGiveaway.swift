@@ -68,7 +68,7 @@ extension AppDelegate {
                 "\(n)会搬去一个好人家生活，每过几天会回来看看你。\n送走以后不能撤销，不过它回来做客的时候，你随时可以把它接回家。",
                 "\(n)會搬去一個好人家生活，每過幾天會回來看看你。\n送走以後不能撤銷，不過牠回來做客的時候，你隨時可以把牠接回家。"),
             ok: L10n.tr("Give Away", "送给新家", "送給新家"),
-            cancel: L10n.tr("Keep", "再想想", "再想想")) else { return }
+            cancel: L10n.tr("Keep", "再想想", "再想想"), safeDefault: true) else { return }
         // 确认框开着的时候情况可能变了，再查一遍
         guard records.count > 1, let i = records.firstIndex(where: { $0.id == cat.id }) else { return }
         var r = records[i]
@@ -131,7 +131,7 @@ extension AppDelegate {
                 "\(n)会搬去一个好人家生活，每过几天会回来看看你。\n送走以后不能撤销，不过它回来做客的时候，你随时可以把它接回家。",
                 "\(n)會搬去一個好人家生活，每過幾天會回來看看你。\n送走以後不能撤銷，不過牠回來做客的時候，你隨時可以把牠接回家。"),
             ok: L10n.tr("Give Away", "送给新家", "送給新家"),
-            cancel: L10n.tr("Keep", "再想想", "再想想")) else { return }
+            cancel: L10n.tr("Keep", "再想想", "再想想"), safeDefault: true) else { return }
         guard !dog.isOut else { return }                    // 刚好出门散步了：先不送
         syncDogRecords()                                    // 先把它现在的状态记下来
         guard let i = dogRecords.firstIndex(where: { $0.id == dog.id }) else { return }
