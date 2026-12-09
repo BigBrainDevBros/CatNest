@@ -54,6 +54,7 @@ private enum Choice {
     case begWater                  // 渴了但没水
     case act(Act)                  // 做一个小动作
     case tree(TreeChoice)          // 跟猫爬架有关的事（见 CatTreeBehavior.swift）
+    case attraction(Attraction)    // 去看看鱼缸、蛇之类（见 Attraction.swift）
 }
 
 /// 行为决策：做完一件事之后，按权重随机挑下一件。
@@ -114,6 +115,7 @@ extension CatController {
         case .begWater: return "begWater"
         case .act(let act): return "act:\(act)"
         case .tree(let tc): return "tree:\(tc)"
+        case .attraction(let a): return "attraction:\(a.id)"
         }
     }
 
@@ -178,6 +180,9 @@ extension CatController {
             if !isCalm && (needs.level >= 2 || clingy), cursorTargetX() != nil { options.append(((clingy ? 18 : 8) * bias.curiosity, .visitCursor)) }
             for (w, act) in idleActs(onGround: true) { options.append((w, .act(act))) }
             for (w, c) in treeOptionsOnGround() { options.append((w, .tree(c))) }
+            if !isCalm, let room {
+                for a in room.attractions { options.append((a.weight * bias.curiosity, .attraction(a))) }
+            }
         case .tree(let id, _):
             if inCondo {
                 options = treeOptionsOnTree().map { ($0.0, .tree($0.1)) }
@@ -254,6 +259,8 @@ extension CatController {
             startAct(act, now)
         case .tree(let c):
             doTree(c, now)
+        case .attraction(let a):
+            visitAttraction(a, now)
         }
     }
 
@@ -355,6 +362,7 @@ extension CatController {
         pendingTreeWalk = false
         pendingScratch = false
         pendingVisit = false
+        pendingAttraction = nil
         pendingFriend = nil
         pendingClimb = false
         pendingJumpWindow = nil
@@ -371,6 +379,7 @@ extension CatController {
         pendingTreeWalk = false
         pendingScratch = false
         pendingVisit = false
+        pendingAttraction = nil
         pendingFriend = nil
         pendingClimb = false
         pendingJumpWindow = nil
@@ -419,6 +428,11 @@ extension CatController {
         if pendingVisit {
             pendingVisit = false
             arrivedAtCursor(now)
+            return
+        }
+        if let a = pendingAttraction {
+            pendingAttraction = nil
+            arrivedAtAttraction(a, now)
             return
         }
         if let friend = pendingFriend {
@@ -579,6 +593,7 @@ extension CatController {
         wasPetted(now)
         zoomiesLeft = 0
         pendingVisit = false
+        pendingAttraction = nil
         pendingFriend = nil
         pendingStation?.user = nil
         pendingStation = nil
@@ -624,6 +639,7 @@ extension CatController {
     func beginDrag(_ now: CFTimeInterval) {
         zoomiesLeft = 0
         pendingVisit = false
+        pendingAttraction = nil
         pendingFriend = nil
         pendingStation?.user = nil
         pendingStation = nil

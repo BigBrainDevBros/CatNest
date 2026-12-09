@@ -338,6 +338,7 @@ extension CatController {
     func dropPlans() {
         zoomiesLeft = 0
         pendingVisit = false
+        pendingAttraction = nil
         pendingFriend = nil
         pendingClimb = false
         pendingLaunch = nil

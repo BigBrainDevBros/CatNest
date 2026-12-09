@@ -85,6 +85,9 @@ struct SaveData: Codable {
     var lastSeasonKey: String? = nil    // 上次领过季节小鱼干问候的季节标识
     var dogHouse: DogHouseState? = nil  // 狗窝（nil = 还没买）
     var givenAway: [GivenPet]? = nil    // 送给别人的宠物，会定期回来看你
+    var starter: StarterPet? = nil      // 开局选的动物（老存档没有 = 猫）
+    var snakes: [SnakeRecord]? = nil    // 蛇（见 Snake.swift）
+    var aquarium: AquariumState? = nil  // 鱼缸和里面的水生动物（见 Aquarium.swift）
 
     enum CodingKeys: String, CodingKey {
         case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language, tutorialDone
@@ -94,6 +97,7 @@ struct SaveData: Codable {
         case unlockedAccessories, unlockedThemes, activeTheme, unlockedBadges, wishDay, completedWishes
         case strayNextAt, strayFriend, lastSeasonKey
         case dogHouse, givenAway
+        case starter, snakes, aquarium
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -191,6 +195,9 @@ extension SaveData {
         lastSeasonKey = try c.decodeIfPresent(String.self, forKey: .lastSeasonKey)
         dogHouse = try c.decodeIfPresent(DogHouseState.self, forKey: .dogHouse)
         givenAway = try c.decodeIfPresent([GivenPet].self, forKey: .givenAway)
+        starter = try c.decodeIfPresent(StarterPet.self, forKey: .starter)
+        snakes = try c.decodeIfPresent([SnakeRecord].self, forKey: .snakes)
+        aquarium = try c.decodeIfPresent(AquariumState.self, forKey: .aquarium)
     }
 }
 

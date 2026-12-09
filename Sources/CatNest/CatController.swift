@@ -121,6 +121,7 @@ final class CatController: NSObject, PixelMouseHandler {
     var needs = Needs()
     var zoomiesLeft = 0                 // 疯跑还剩几趟
     var pendingVisit = false            // 正走向鼠标，到了就坐下陪你
+    var pendingAttraction: Attraction?  // 正走向一个好奇点（鱼缸、蛇……见 Attraction.swift）
     var thoughtKind: Particle.Kind?     // 头顶正在冒的小图（小鱼 / 乌云）
     var thoughtUntil: CFTimeInterval = 0
     var nextThoughtAt: CFTimeInterval = 0
