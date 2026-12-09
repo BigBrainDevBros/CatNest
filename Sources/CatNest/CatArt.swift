@@ -19,15 +19,18 @@ enum CatCanvas {
 /// 姿势
 enum Pose: Hashable, CaseIterable {
     case stand, walk, crouch, leap, sit, lick, loaf, sleep, eat, dangle
-    case swat       // 伸爪子拍
-    case sniff      // 低头闻
-    case scratch    // 站起来磨爪子
-    case roll       // 肚皮朝天打滚 / 抱着玩具蹬
-    case stretch    // 伸懒腰：前爪往前趴，屁股撅起来
-    case yawn       // 打哈欠
-    case earScratch // 后腿挠耳朵
-    case beg        // 站起来，两只前爪一起作揖
-    case treat      // 坐着舔猫条
+    case swat        // 伸爪子拍
+    case sniff       // 低头闻
+    case scratch     // 站起来磨爪子
+    case roll        // 肚皮朝天打滚 / 抱着玩具蹬
+    case stretch     // 伸懒腰：前爪往前趴，屁股撅起来
+    case yawn        // 打哈欠
+    case earScratch  // 后腿挠耳朵
+    case beg         // 站起来，两只前爪一起作揖
+    case treat       // 坐着舔猫条
+    case headTilt    // 歪头好奇
+    case snuggle     // 团成毛球依偎
+    case happyBounce // 开心小跳
 }
 
 /// 一帧画面的"钥匙"：姿势 + 第几帧 + 是否闭眼 + 朝向。同一把钥匙永远画出同一张图，所以可以缓存。
@@ -126,6 +129,12 @@ struct CatArtist {
             drawScratch(&g, frame: key.frame % 2)
         case .roll:
             drawRoll(&g, frame: key.frame % 2)
+        case .headTilt:
+            drawSit(&g, tailFrame: key.frame, eyes: eyes, lickFrame: nil, extra: .headTilt(key.frame % 2))
+        case .snuggle:
+            drawSnuggle(&g, breath: key.frame % 2)
+        case .happyBounce:
+            drawHappyBounce(&g, frame: key.frame % 2)
         }
         if key.facingLeft { g.flipHorizontally() }
         return g
@@ -325,6 +334,7 @@ struct CatArtist {
         case yawn(open: Bool)
         case earScratch(Int)
         case treat(Int)
+        case headTilt(Int)
     }
 
     private func drawSit(_ g: inout PixelGrid, tailFrame: Int, eyes: EyeState, lickFrame: Int?, extra: SitExtra = .none) {
@@ -360,13 +370,16 @@ struct CatArtist {
         let licking = lickFrame != nil
         var bob = (lickFrame ?? 1) % 2 == 0 ? -1 : 0      // 舔的时候头一点一点
         var mouth = Mouth.closed
+        var headShiftX = 0
+        var tiltDir = 0
         switch extra {
         case .yawn(let open): if open { bob = 1; mouth = .open }     // 打哈欠：仰头张大嘴
         case .earScratch(let f): bob = f == 0 ? 0 : -1
         case .treat(let f): bob = f == 0 ? -1 : 0; mouth = f == 0 ? .tongue : .closed
+        case .headTilt(let f): headShiftX = f == 0 ? 1 : -1; tiltDir = f == 0 ? 1 : -1
         case .none: break
         }
-        let hx0 = (chestX0 + chestX1) / 2 + 1 - d.headW / 2
+        let hx0 = (chestX0 + chestX1) / 2 + 1 - d.headW / 2 + headShiftX
         let hy0 = foot + torsoH - 2 + bob
         let c = hx0 + d.headW / 2
 
@@ -388,7 +401,7 @@ struct CatArtist {
             if lf == 0 || lf == 2 { g[c, hy0] = .tongue }
         } else {
             drawLeg(&g, x: chestX1 - legWidth + 1, bottom: foot, top: foot + torsoH / 2, far: false, outline: .full)
-            drawHead(&g, x0: hx0, y0: hy0, eyes: eyes, mouth: mouth)
+            drawHead(&g, x0: hx0, y0: hy0, eyes: eyes, mouth: mouth, tilt: tiltDir)
         }
         if case .earScratch(let f) = extra {
             // 后腿从屁股那里抬起来，够到脸旁边，一上一下地挠
@@ -496,6 +509,51 @@ struct CatArtist {
         drawHead(&g, x0: lx1 - d.headW / 2 - 1, y0: foot, eyes: .closed)
     }
 
+    // MARK: - 依偎团成一团
+
+    private func drawSnuggle(_ g: inout PixelGrid, breath: Int) {
+        let d = dims
+        let lw = d.bodyW, lh = d.bodyH + breath
+        let lx0 = cx - lw / 2
+        let lx1 = lx0 + lw - 1
+
+        drawTail(&g, from: (lx0, foot + 1), path: Self.tailGround, sway: 0, maxLen: 6)
+        var body = Part()
+        body.roundRect(lx0, foot, lx1, foot + lh - 1, radius: 3) { x, y in
+            let lx = x - lx0, ly = y - foot
+            if ly == 0 { return fur(.belly) }
+            return fur(.back, stripe: lx % 3 == 1)
+        }
+        g.stamp(body, outline: .silhouette)
+        drawHead(&g, x0: lx1 - d.headW / 2 - 2, y0: foot + 1, eyes: .closed)
+    }
+
+    // MARK: - 开心小跳
+
+    private func drawHappyBounce(_ g: inout PixelGrid, frame: Int) {
+        let d = dims
+        let lift = frame == 1 ? 2 : 0
+        let span = d.bodyW + d.headW - 3 + 2
+        let bx0 = cx - span / 2 + 2
+        let bx1 = bx0 + d.bodyW - 1
+        let by0 = foot + d.legH + lift
+        let by1 = by0 + d.bodyH - 1
+
+        drawTail(&g, from: (bx0, by1 - 1), path: Self.tailUp, sway: frame)
+        drawLeg(&g, x: bx0 + 1, bottom: foot + lift, top: by0, far: true)
+        drawLeg(&g, x: bx1 - legWidth, bottom: foot + lift, top: by0, far: true)
+        var body = Part()
+        body.roundRect(bx0, by0, bx1, by1, radius: 2) { x, y in
+            let lx = x - bx0, ly = y - by0
+            if ly < 2 { return fur(lx >= d.bodyW - 4 ? .chest : .belly) }
+            return fur(.back, stripe: lx % 3 == 1)
+        }
+        g.stamp(body, outline: .silhouette)
+        drawLeg(&g, x: bx0 + 2, bottom: foot + lift, top: by0, far: false)
+        drawLeg(&g, x: bx1 - legWidth - 1, bottom: foot + lift + (frame == 1 ? 1 : 0), top: by0, far: false)
+        drawHead(&g, x0: bx1 - 2, y0: by1 - 2 + (frame == 1 ? 1 : 0), eyes: .closed)
+    }
+
     // MARK: - 被拎起来（正面，四肢下垂）
 
     private func drawDangle(_ g: inout PixelGrid, swing: Int) {
@@ -542,8 +600,9 @@ struct CatArtist {
             let region: Region = i >= n - 2 ? .tailTip : .tail
             let ink = fur(region, stripe: i % 2 == 1)
             p.add(base.0 + dx, base.1 + dy, ink)
-            if dims.bodyW >= 14 && i < n - 1 {          // 成年猫尾巴粗一点
+            if dims.bodyW >= 14 {                       // 成年猫尾巴更蓬松毛茸茸
                 p.add(base.0 + dx, base.1 + dy + 1, ink)
+                if i == n - 1 { p.add(base.0 + dx - 1, base.1 + dy, ink) }
             }
         }
         g.stamp(p, outline: .silhouette)
@@ -568,12 +627,13 @@ struct CatArtist {
     /// 头：正脸，两只耳朵，眼睛，粉鼻子，腮红
     private enum Mouth { case closed, open, tongue }
 
-    private func drawHead(_ g: inout PixelGrid, x0: Int, y0: Int, eyes: EyeState, mouth: Mouth = .closed) {
+    private func drawHead(_ g: inout PixelGrid, x0: Int, y0: Int, eyes: EyeState, mouth: Mouth = .closed, tilt: Int = 0) {
         let w = dims.headW, h = dims.headH
         let c = x0 + w / 2                 // 脸的中线
         let gap = w / 2 - 2                // 眼睛离中线的距离
         let eyeY = y0 + h / 2 - 1
         let noseY = eyeY - 1
+        let isPlushAdult = h >= 9
 
         var p = Part()
         p.roundRect(x0, y0, x0 + w - 1, y0 + h - 1, radius: 2) { x, y in
@@ -585,24 +645,45 @@ struct CatArtist {
                 || (ly == h / 2 && (x == x0 || x == x0 + w - 1))
             return fur(forehead ? .forehead : .head, stripe: stripe)
         }
-        // 耳朵：底宽 2~3 格的小三角
+        // 成年猫圆润脸颊绒毛（让大猫看起来毛茸茸、更可爱）
+        if isPlushAdult {
+            p.add(x0 - 1, noseY, fur(.head))
+            p.add(x0 - 1, noseY + 1, fur(.head))
+            p.add(x0 + w, noseY, fur(.head))
+            p.add(x0 + w, noseY + 1, fur(.head))
+        }
+        // 耳朵：底宽 2~3 格的小三角；歪头时一只耳朵微微立起
         let earBase = w >= 11 ? 3 : 2
+        let leftLift = tilt < 0 ? 1 : 0
+        let rightLift = tilt > 0 ? 1 : 0
         for r in 0..<earBase {
             for i in 0..<(earBase - r) {
-                p.add(x0 + 1 + i, y0 + h + r, fur(.ear))
-                p.add(x0 + w - 2 - i, y0 + h + r, fur(.ear))
+                p.add(x0 + 1 + i, y0 + h + r + leftLift, fur(.ear))
+                p.add(x0 + w - 2 - i, y0 + h + r + rightLift, fur(.ear))
             }
         }
         g.stamp(p, outline: .full)
 
-        g[x0 + 2, y0 + h] = .innerEar
-        g[x0 + w - 3, y0 + h] = .innerEar
+        g[x0 + 2, y0 + h + leftLift] = .innerEar
+        g[x0 + w - 3, y0 + h + rightLift] = .innerEar
 
         switch eyes {
         case .open:
-            for ex in [c - gap, c + gap] {
-                g[ex, eyeY] = .eye
-                g[ex, eyeY + 1] = .eye
+            if isPlushAdult {
+                // 成年猫圆亮大眼 + 白色眼神高光
+                let leftX = c - gap
+                let rightX = c + gap - 1
+                for ex in [leftX, rightX] {
+                    g[ex, eyeY] = .eye
+                    g[ex + 1, eyeY] = .eye
+                    g[ex, eyeY + 1] = .white
+                    g[ex + 1, eyeY + 1] = .eye
+                }
+            } else {
+                for ex in [c - gap, c + gap] {
+                    g[ex, eyeY] = .eye
+                    g[ex, eyeY + 1] = .eye
+                }
             }
         case .closed:
             for ex in [c - gap - 1, c - gap, c + gap, c + gap + 1] { g[ex, eyeY] = .lid }
@@ -619,6 +700,10 @@ struct CatArtist {
         }
         g[c - gap - 1, noseY] = .blush
         g[c + gap + 1, noseY] = .blush
+        if isPlushAdult {
+            g[c - gap - 2, noseY] = .blush
+            g[c + gap + 2, noseY] = .blush
+        }
         if let accessory {
             drawAccessory(&g, accessory, x0: x0, y0: y0, w: w, h: h, c: c, gap: gap, eyeY: eyeY)
         }

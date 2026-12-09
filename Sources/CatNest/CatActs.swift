@@ -31,6 +31,9 @@ enum Act: Equatable {
     case pawBat         // 挥爪逗玩（靠近鼠标或地上玩耍）
     case slowBlink      // 亲密慢眨眼（表达喜爱）
     case sunbathe       // 晒太阳打盹
+    case headTilt       // 歪头好奇张望
+    case snuggle        // 依偎团成一团
+    case happyBounce    // 开心小跳
     case nap            // 不是动作本身：表示"接着睡觉"（软垫床上先踩奶再睡）
 
     var displayName: String {
@@ -53,6 +56,9 @@ enum Act: Equatable {
         case .pawBat: return L10n.tr("Paw Bat", "挥爪逗玩", "揮爪逗玩")
         case .slowBlink: return L10n.tr("Slow Blink", "慢眨眼", "慢眨眼")
         case .sunbathe: return L10n.tr("Sunbathe", "晒太阳", "曬太陽")
+        case .headTilt: return L10n.tr("Head Tilt", "歪头好奇", "歪頭好奇")
+        case .snuggle: return L10n.tr("Snuggle", "依偎打盹", "依偎打盹")
+        case .happyBounce: return L10n.tr("Happy Bounce", "开心小跳", "開心小跳")
         case .nap: return L10n.tr("Nap", "睡觉", "睡覺")
         }
     }
@@ -78,6 +84,9 @@ enum Act: Equatable {
         case .pawBat: return 1.6
         case .slowBlink: return 2.4
         case .sunbathe: return 6.0
+        case .headTilt: return 2.4
+        case .snuggle: return 5.5
+        case .happyBounce: return 1.8
         case .nap: return 0
         }
     }
@@ -98,23 +107,27 @@ extension CatController {
         }
         Log.debug("\(name) \(act.displayName)")
         setActivity(.acting(act), now, duration: act.duration)
-        if act == .hop || act == .purr || act == .knead { happyUntil = max(happyUntil, activityEnd) }
+        if act == .hop || act == .purr || act == .knead || act == .happyBounce || act == .snuggle {
+            happyUntil = max(happyUntil, activityEnd)
+        }
     }
 
     /// 没事做的时候可以挑的小动作，带权重。onGround = 在地上（有些动作在窗口顶上不合适）
     func idleActs(onGround: Bool) -> [(Double, Act)] {
         let lively: Double = traits.contains(.lively) ? 2 : 1
         var list: [(Double, Act)] = [(5, .stretch), ((needs.isSleepy ? 12 : 5) * (traits.contains(.sleepy) ? 2 : 1), .yawn), (6, .earScratch)]
+        if traits.contains(.curious) || emotion == .curious { list.append((5, .headTilt)) }
         if needs.mood > 0.55 { list.append((4, .knead)) }
         if needs.mood > 0.7 { list.append((3, .purr)) }
         if needs.level >= 3 { list.append((3.5, .slowBlink)) }
+        if needs.isSleepy || emotion == .affectionate { list.append((4, .snuggle)) }
         let hour = Calendar.current.component(.hour, from: Date())
         if onGround && (9...16).contains(hour) && (quirk == .sunSeeker || traits.contains(.zen) || Bool.random()) {
             list.append((quirk == .sunSeeker ? 7 : 3, .sunbathe))
         }
         if onGround {
             if !needs.isSleepy { list += [(4 * lively, .spin), (5 * lively, .wiggle)] }
-            if needs.mood > 0.65 && !needs.isSleepy { list.append((3 * lively, .hop)) }
+            if needs.mood > 0.65 && !needs.isSleepy { list += [(3 * lively, .hop), (3.5 * lively, .happyBounce)] }
             if (traits.contains(.playful) || traits.contains(.lively)) && !needs.isSleepy {
                 list.append((3 * lively, .pawBat))
             }
@@ -172,6 +185,14 @@ extension CatController {
             nextActFxAt = now + 0.45
             particles.append(Particle(kind: .sparkle, x: facingLeft ? CGFloat(box.minX) - 2 : CGFloat(box.maxX) + 1,
                                       y: CGFloat(box.minY) + 4, vx: facingLeft ? -2 : 2, vy: 3, age: 0, life: 0.6))
+        case .acting(.happyBounce):
+            nextActFxAt = now + 0.45
+            particles.append(Particle(kind: .heart, x: CGFloat(box.minX) + CGFloat(box.width) * 0.5,
+                                      y: CGFloat(box.maxY), vx: .random(in: -1...1), vy: 5, age: 0, life: 0.9))
+        case .acting(.snuggle):
+            nextActFxAt = now + 1.4
+            particles.append(Particle(kind: .note, x: CGFloat(box.maxX) - 2, y: CGFloat(box.maxY) - 1,
+                                      vx: .random(in: -1...1), vy: 3.5, age: 0, life: 1.4))
         default:
             break
         }
@@ -220,6 +241,12 @@ extension CatController {
             key.pose = .sit; key.frame = 0; key.eyesClosed = (p > 0.2 && p < 0.75)
         case .sunbathe:
             key.pose = .roll; key.frame = Int(t * 1.2) % 2; key.eyesClosed = true
+        case .headTilt:
+            key.pose = .headTilt; key.frame = Int(t * 1.8) % 2; key.eyesClosed = false
+        case .snuggle:
+            key.pose = .snuggle; key.frame = Int(t * 1.1) % 2; key.eyesClosed = true
+        case .happyBounce:
+            key.pose = .happyBounce; key.frame = Int(t * 5) % 2; key.eyesClosed = true
         }
     }
 
@@ -230,6 +257,7 @@ extension CatController {
         let p = min(1, t / max(0.05, activityEnd - activityStart))
         switch act {
         case .hop: return (0, (abs(sin(p * 2 * .pi)) * 5).rounded())      // 连蹦两下
+        case .happyBounce: return (0, (abs(sin(p * 3 * .pi)) * 3.5).rounded())
         case .wiggle: return (Int(t * 12) % 2 == 0 ? -1 : 1, 0)
         default: return (0, 0)
         }

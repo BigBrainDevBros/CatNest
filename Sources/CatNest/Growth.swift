@@ -56,13 +56,12 @@ enum LifeStage: Int, CaseIterable {
         }
     }
 
-    /// 体型逐级变大：奶猫头大身子小，成年猫身体更长、腿更长
+    /// 体型逐级变大：奶猫圆润娇小，小猫修长活泼，成年猫丰满蓬松且保留可爱小脚掌
     var dims: Dims {
         switch self {
-        // 奶猫和小猫腿细、带小脚掌；成年猫身子大，腿粗一点（2 格）比例才对
         case .kitten: return Dims(bodyW: 9, bodyH: 5, legH: 2, headW: 9, headH: 7, tailLen: 5, legW: 1, paws: true)
-        case .young: return Dims(bodyW: 12, bodyH: 6, legH: 3, headW: 9, headH: 7, tailLen: 7, legW: 1, paws: true)
-        case .adult: return Dims(bodyW: 16, bodyH: 7, legH: 4, headW: 11, headH: 8, tailLen: 9, legW: 2, paws: false)
+        case .young: return Dims(bodyW: 11, bodyH: 6, legH: 3, headW: 9, headH: 7, tailLen: 7, legW: 1, paws: true)
+        case .adult: return Dims(bodyW: 14, bodyH: 8, legH: 3, headW: 11, headH: 9, tailLen: 9, legW: 2, paws: true)
         }
     }
 
