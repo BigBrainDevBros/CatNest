@@ -35,6 +35,7 @@ final class Toy: PixelMouseHandler {
     var onGround = false
     var facingLeft = false
     var heldByUser = false              // 被你用鼠标拎着
+    var thrownByUser = false            // 刚被你扔出去、还没落地（飞到柜子上就直接收进去）
     var carriedByCat = false            // 被猫叼在嘴里（由猫的窗口画）
     var occupied = false                // 猫在箱子里（箱子由猫的窗口画）
     weak var claimedBy: CatController?  // 哪只猫正在玩它（别的猫就不来抢了）

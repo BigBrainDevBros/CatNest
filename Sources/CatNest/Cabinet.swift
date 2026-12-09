@@ -78,10 +78,15 @@ final class Cabinet: PixelMouseHandler {
         isOpen && shelfPanel.isVisible && shelfPanel.frame.insetBy(dx: -6, dy: -6).contains(p)
     }
 
-    /// 柜子开着、鼠标在柜身上（扔进去也算放回柜子）
+    /// 碰到柜身（开着关着都算）：玩具碰到这里就能直接放回柜子
     func isOverBody(_ p: CGPoint) -> Bool {
-        isOpen && CGRect(x: pos.x - 12.5 * ps, y: pos.y, width: 25 * ps, height: 16 * ps).contains(p)
+        let w: CGFloat = isOpen ? 25 : 21               // 开着的时候门往两边打开，范围宽一点
+        let top = platform.y - pos.y + 3 * ps
+        return CGRect(x: pos.x - w / 2 * ps, y: pos.y - 2 * ps, width: w * ps, height: top + 2 * ps).contains(p)
     }
+
+    /// 拖着玩具碰到柜子时自己打开的门（松手或拖走后再关上）
+    var openedForToy = false
 
     /// 鼠标在置物架的第几格（不管格子里有没有玩具）
     func slotIndex(at p: CGPoint) -> Int? {

@@ -6,6 +6,19 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Study Mode (`Sources/CatNest/StudyTimer.swift`, `Sources/CatNest/StudyClock.swift`, `Sources/CatNest/StudyClockArt.swift`, `Sources/CatNest/AppStudy.swift`)**: Turn on Study Mode from the menu or tray and a wooden sign clock drops down on a rope in the top-right corner. Shake it (or click it) to start: 25 minutes of study, then a 5-minute break, repeating until you turn it off. Drag the sign to swing it; it stays upright and sways along its rope. Right-click it to pause or resume. Pets stay calm while you study, celebrate each finished round, and you earn 15 fish per round. Debug flag: `--debug-study` (40-second study, 20-second break).
+- **Miss You Notification (`Sources/CatNest/MissYou.swift`, `Sources/CatNest/MissYouMac.swift`)**: If your pets have not been on the desktop for 24 hours, because they were hidden or CatNest was closed, a notification says your pet misses you. On Mac it arrives even when CatNest is closed, and clicking it brings the pets back. On Windows a tray balloon appears while CatNest is running. Debug flag: `--debug-missyou` (15 seconds).
+
+### Changed
+
+- **Easier Toy Storage (`Sources/CatNest/Cabinet.swift`, `Sources/CatNest/Playroom.swift`)**: A toy you drag onto the cabinet goes straight in, even when the cabinet is closed. The door opens as soon as the toy touches it. A toy you throw at the cabinet also goes in.
+
+### Removed
+
+- **25-Minute Focus Session**: Replaced by Study Mode.
+
 ---
 
 ## [0.8.0] - 2026-12-09

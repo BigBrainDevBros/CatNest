@@ -137,7 +137,7 @@ extension AppDelegate {
 
     /// 菜单里的开关
     func topMenuActions() -> [MenuAction] {
-        [starterMenuAction(), awaitingStarter ? nil : roomMenuAction()].compactMap { $0 }
+        [starterMenuAction(), awaitingStarter ? nil : roomMenuAction()].compactMap { $0 } + (awaitingStarter ? [] : studyMenuActions())
     }
 
     /// 要玩之前：宠物藏着的话先放出来

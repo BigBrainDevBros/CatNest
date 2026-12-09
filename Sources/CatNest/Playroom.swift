@@ -28,6 +28,7 @@ final class Playroom {
     var dogHouse: DogHouse?                     // 狗窝（见 DogHouse.swift）；nil = 还没买
     var snakes: [Snake] = []                    // 蛇（见 Snake.swift）
     var aquarium: Aquarium?                     // 鱼缸（见 Aquarium.swift）；nil = 还没有
+    var studyClock: StudyClock?                 // 学习模式的木牌时钟（见 StudyClock.swift）；nil = 没开
     /// 谁有"猫会好奇的地方"就往这里登记一个函数（见 Attraction.swift）
     var attractionSources: [@MainActor () -> [Attraction]] = []
     var attractions: [Attraction] { attractionSources.flatMap { $0() } }
@@ -127,7 +128,8 @@ final class Playroom {
         let houseFPS: Double = dogHouse?.wantsFPS ?? 0
         let snakeFPS: Double = snakes.map { $0.desiredFPS(hidden: hidden) }.max() ?? 0
         let tankFPS: Double = aquarium?.wantsFPS ?? 0
-        return max(dogFPS, thingsFPS, houseFPS, snakeFPS, tankFPS)
+        let clockFPS: Double = studyClock?.wantsFPS ?? 0
+        return max(dogFPS, thingsFPS, houseFPS, snakeFPS, tankFPS, clockFPS)
     }
 
     private var thingsFPS: Double {
@@ -173,6 +175,7 @@ final class Playroom {
         tree.step(now: now, dt: dt, ground: ground)
         dogHouse?.step(now: now, dt: dt, ground: ground)
         aquarium?.step(now: now, dt: dt, ground: ground)
+        studyClock?.step(now: now, dt: dt, area: screen.visibleFrame)
         // 猫条架子挂在碗和饮水机的正上方；喂食器 / 水箱升级变高了，架子也跟着往上挪
         let shelfX = (bowl.pos.x - bowl.halfWidth + fountain.pos.x + fountain.halfWidth) / 2
         let base = max(bowl.pos.y, fountain.pos.y)
@@ -185,6 +188,16 @@ final class Playroom {
                 toy.pos = CGPoint(x: .random(in: lo...hi), y: ground.y)
             }
             toy.step(now: now, dt: dt, ground: ground)
+            // 被你扔出去的玩具飞到柜子上：直接收进去
+            if toy.thrownByUser {
+                if toy.inCabinet || toy.heldByUser || toy.onGround {
+                    toy.thrownByUser = false
+                } else if touchesCabinet(toy, mouse: nil) {
+                    toy.thrownByUser = false
+                    store(toy, slot: nil)
+                    Log.debug("\(toy.kind.displayName) 飞进了柜子")
+                }
+            }
         }
         for dog in dogs { dog.step(now: now, dt: dt, floor: ground) }
         for snake in snakes { snake.step(now: now, dt: dt, floor: ground) }
@@ -199,6 +212,7 @@ final class Playroom {
         tree.render(now: now, hidden: hidden)
         dogHouse?.render(now: now, hidden: hidden)
         aquarium?.render(now: now, hidden: hidden)
+        studyClock?.render(now: now, hidden: hidden)
         cabinet.render(now: now, hidden: hidden)
         bowl.render(now: now, hidden: hidden)
         fountain.render(now: now, hidden: hidden)
@@ -238,28 +252,53 @@ final class Playroom {
         requestFrame()
     }
 
-    /// 松手：按顺序看落在哪 —— 置物架上 → 猫身上 → 打开的柜子里 → 都不是就掉到地上
+    /// 松手：按顺序看落在哪 —— 置物架上 → 碰着柜子 → 猫身上 → 都不是就掉到地上
     func endUserDrag(_ toy: Toy, at p: CGPoint) {
         toy.heldByUser = false
         toy.panel.level = PetPanel.Layer.toys
         cabinet.hoverSlot = nil
         if cabinet.isOverShelf(p) {
             store(toy, slot: cabinet.slotIndex(at: p))          // 放进指定的格子（可以和别的玩具换位置）
+        } else if touchesCabinet(toy, mouse: p) {
+            store(toy, slot: nil)                               // 碰到柜子就直接放进去（关着也行）
         } else if let cat = cats.first(where: { $0.isUnder(p) }) {
             cat.receiveToy(toy, CACurrentMediaTime())          // 扔到猫身上：猫马上开始玩
-        } else if cabinet.isOverBody(p) {
-            store(toy, slot: nil)
         } else {
             toy.vel = toy.drag.throwVelocity
             toy.onGround = false
+            toy.thrownByUser = true
         }
+        closeCabinetOpenedForToy()
         requestFrame()
+    }
+
+    /// 玩具（或者拎着它的鼠标）碰到柜子了没有
+    func touchesCabinet(_ toy: Toy, mouse p: CGPoint?) -> Bool {
+        if let p, cabinet.isOverBody(p) { return true }
+        let half = 4 * CatCanvas.pixelSize
+        let corners = [toy.pos, CGPoint(x: toy.pos.x - half, y: toy.pos.y), CGPoint(x: toy.pos.x + half, y: toy.pos.y),
+                       CGPoint(x: toy.pos.x, y: toy.pos.y + 2 * half)]
+        return corners.contains { cabinet.isOverBody($0) }
+    }
+
+    /// 拖玩具时自己打开的柜门：用完关上
+    private func closeCabinetOpenedForToy() {
+        guard cabinet.openedForToy else { return }
+        cabinet.openedForToy = false
+        if cabinet.isOpen { cabinet.setOpen(false) }
     }
 
     func requestFrame() { loop?.requestFrame() }
 
     /// 拖动中：经过置物架时高亮目标格子
     func toyDragged(_ toy: Toy, to p: CGPoint) {
+        let touching = touchesCabinet(toy, mouse: p)
+        if touching && !cabinet.isOpen {
+            cabinet.setOpen(true)                   // 碰到柜子：门自己打开，告诉你"松手就放进去"
+            cabinet.openedForToy = true
+        } else if !touching && cabinet.openedForToy && !cabinet.isOverShelf(p) {
+            closeCabinetOpenedForToy()              // 拖走了：再关上
+        }
         cabinet.hoverSlot = cabinet.isOverShelf(p) ? cabinet.slotIndex(at: p) : nil
     }
 

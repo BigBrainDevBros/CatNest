@@ -292,25 +292,90 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Kinship.kittens(of: dad, and: stray, among: all), 0)
     }
 
-    func testFocusSessionLifecycleAndCompletion() {
-        var session = FocusSession()
-        XCTAssertFalse(session.isActive)
-        XCTAssertNil(session.remainingLabel)
+    func testStudyTimerCyclesStudyAndRest() {
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+        var timer = StudyTimer()
+        XCTAssertEqual(timer.phase, .ready)
+        XCTAssertFalse(timer.isStudying)
+        XCTAssertNil(timer.advance(at: t0.addingTimeInterval(9999)))   // 还没摇：不会自己开始
 
-        session.start(minutes: 25)
-        XCTAssertTrue(session.isActive)
-        XCTAssertEqual(session.remainingSeconds, 1500, accuracy: 0.01)
-        XCTAssertNotNil(session.remainingLabel)
+        timer.start(at: t0)
+        XCTAssertTrue(timer.isStudying)
+        XCTAssertEqual(timer.remaining(at: t0.addingTimeInterval(600)), 900, accuracy: 0.01)
+        XCTAssertEqual(timer.progress(at: t0.addingTimeInterval(750)), 0.5, accuracy: 0.001)
+        XCTAssertNil(timer.advance(at: t0.addingTimeInterval(1499)))
 
-        XCTAssertFalse(session.tick(dt: 600))
-        XCTAssertEqual(session.remainingSeconds, 900, accuracy: 0.01)
-        XCTAssertTrue(session.tick(dt: 900))
-        XCTAssertFalse(session.isActive)
-        XCTAssertEqual(session.completedCount, 1)
+        // 学完 25 分钟 → 休息 5 分钟，算一轮
+        XCTAssertEqual(timer.advance(at: t0.addingTimeInterval(1500)), .study)
+        XCTAssertEqual(timer.phase, .rest)
+        XCTAssertEqual(timer.rounds, 1)
+        XCTAssertEqual(timer.remaining(at: t0.addingTimeInterval(1500)), 300, accuracy: 0.01)
 
-        session.start(minutes: 10)
-        session.stop()
-        XCTAssertFalse(session.isActive)
-        XCTAssertEqual(session.remainingSeconds, 0, accuracy: 0.01)
+        // 休息完 → 接着学习
+        XCTAssertEqual(timer.advance(at: t0.addingTimeInterval(1800)), .rest)
+        XCTAssertEqual(timer.phase, .study)
+        XCTAssertEqual(timer.rounds, 1)
+    }
+
+    func testStudyTimerPauseSkipAndLongSleep() {
+        let t0 = Date(timeIntervalSince1970: 2_000_000)
+        var timer = StudyTimer()
+        timer.start(at: t0)
+        timer.pause(at: t0.addingTimeInterval(100))
+        XCTAssertTrue(timer.isPaused)
+        XCTAssertFalse(timer.isStudying)
+        // 暂停的时候时间不走
+        XCTAssertNil(timer.advance(at: t0.addingTimeInterval(5000)))
+        XCTAssertEqual(timer.remaining(at: t0.addingTimeInterval(5000)), 1400, accuracy: 0.01)
+        timer.resume(at: t0.addingTimeInterval(5000))
+        XCTAssertEqual(timer.remaining(at: t0.addingTimeInterval(5000)), 1400, accuracy: 0.01)
+
+        // 跳过学习：直接休息，不算一轮
+        timer.skip(at: t0.addingTimeInterval(5100))
+        XCTAssertEqual(timer.phase, .rest)
+        XCTAssertEqual(timer.rounds, 0)
+
+        // 电脑睡了一整天：醒来只往前走一段
+        XCTAssertEqual(timer.advance(at: t0.addingTimeInterval(90_000)), .rest)
+        XCTAssertEqual(timer.phase, .study)
+        XCTAssertEqual(timer.remaining(at: t0.addingTimeInterval(90_000)), 1500, accuracy: 0.01)
+    }
+
+    func testStudyClockArtDrawsAndSwingsUpright() {
+        XCTAssertEqual(StudyClockArt.clockText(1500), "25:00")
+        XCTAssertEqual(StudyClockArt.clockText(65), "01:05")
+        XCTAssertEqual(StudyClockArt.clockText(-3), "00:00")
+        XCTAssertEqual(StudyClockArt.textWidth("25:00"), 21)
+        for phase in [StudyTimer.Phase.ready, .study, .rest] {
+            let face = StudyFace(phase: phase, seconds: 754, progress: 0.4, paused: false, rounds: 2)
+            let flat = StudyClockArt.draw(face)
+            guard let box = flat.boundingBox else { return XCTFail("木牌是空的") }
+            XCTAssertGreaterThan(box.minY, 0)
+            // 摆到最大角度，木牌也不能出画布，而且还是竖着的（只挪位置、形状不变）
+            let plankBox = StudyClockArt.plank(face).boundingBox
+            for a in [-StudyClockArt.maxAngle, StudyClockArt.maxAngle] {
+                let r = StudyClockArt.draw(face, angle: a)
+                guard let rb = r.boundingBox else { return XCTFail("摆了以后是空的") }
+                XCTAssertGreaterThan(rb.minX, 0)
+                XCTAssertLessThan(rb.maxX, StudyClockArt.w - 1)
+                let o = StudyClockArt.swingOffset(a)
+                XCTAssertEqual(r[StudyClockArt.cardX0 + o.dx, StudyClockArt.cardY1 + o.dy], .white)
+                XCTAssertNotNil(plankBox)
+            }
+        }
+    }
+}
+
+final class MissYouTests: XCTestCase {
+    func testMessagesMentionThePetAndVary() {
+        var titles = Set<String>()
+        for v in 0..<4 {
+            let m = MissYou.message(name: "汤圆", variant: v)
+            XCTAssertTrue(m.title.contains("汤圆"))
+            XCTAssertFalse(m.body.isEmpty)
+            titles.insert(m.title)
+        }
+        XCTAssertEqual(titles.count, 4)
+        XCTAssertEqual(MissYou.delay, 24 * 3600)
     }
 }

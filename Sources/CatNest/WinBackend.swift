@@ -101,6 +101,8 @@ private enum K {
     static let NIF_MESSAGE: UINT = 0x01
     static let NIF_ICON: UINT = 0x02
     static let NIF_TIP: UINT = 0x04
+    static let NIF_INFO: UINT = 0x10
+    static let NIIF_INFO: DWORD = 0x01
     static let MF_STRING: UINT = 0x0000
     static let MF_GRAYED: UINT = 0x0001
     static let MF_CHECKED: UINT = 0x0008
@@ -598,6 +600,25 @@ enum Backend {
         trayTip = tooltip
         var nid = trayData()
         nid.uFlags = K.NIF_TIP
+        _ = Shell_NotifyIconW(K.NIM_MODIFY, &nid)
+    }
+
+    /// 从托盘图标冒一个气泡提醒（Windows 10/11 会显示成右下角的通知）
+    static func trayBalloon(title: String, text: String) {
+        guard trayAdded else { return }
+        var nid = trayData()
+        nid.uFlags = K.NIF_INFO
+        nid.dwInfoFlags = K.NIIF_INFO
+        let body = Array(text.utf16.prefix(255)) + [0]
+        withUnsafeMutableBytes(of: &nid.szInfo) { raw in
+            let p = raw.bindMemory(to: UInt16.self)
+            for (i, c) in body.enumerated() where i < p.count { p[i] = c }
+        }
+        let head = Array(title.utf16.prefix(63)) + [0]
+        withUnsafeMutableBytes(of: &nid.szInfoTitle) { raw in
+            let p = raw.bindMemory(to: UInt16.self)
+            for (i, c) in head.enumerated() where i < p.count { p[i] = c }
+        }
         _ = Shell_NotifyIconW(K.NIM_MODIFY, &nid)
     }
 

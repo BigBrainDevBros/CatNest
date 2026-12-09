@@ -28,7 +28,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let toggleItem = NSMenuItem()
     private let calmItem = NSMenuItem()
     private let ghostItem = NSMenuItem()
-    private let focusItem = NSMenuItem()
     private let fullscreenItem = NSMenuItem()
     private let playItem = NSMenuItem()                 // "一起玩"子菜单（激光笔、集合、拍照……）
     private let playMenu = NSMenu()
@@ -52,7 +51,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     var onToggleHidden: (@MainActor () -> Void)?
     var onToggleCalm: (@MainActor () -> Void)?
     var onToggleGhost: (@MainActor () -> Void)?
-    var onToggleFocus: (@MainActor () -> Void)?
     var onToggleFullscreen: (@MainActor () -> Void)?
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
     var onUpdate: (@MainActor () -> Void)?          // 一键更新到新版本
@@ -126,11 +124,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         ghostItem.image = NSImage(systemSymbolName: "hand.raised.slash", accessibilityDescription: nil)
         ghostItem.target = self
         menu.addItem(ghostItem)
-
-        focusItem.action = #selector(focusClicked)
-        focusItem.image = NSImage(systemSymbolName: "timer", accessibilityDescription: nil)
-        focusItem.target = self
-        menu.addItem(focusItem)
 
         fullscreenItem.action = #selector(fullscreenClicked)
         fullscreenItem.target = self
@@ -232,13 +225,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         calmItem.state = info.calmMode ? .on : .off
         ghostItem.title = L10n.tr("Ghost Mode (Click-Through)", "穿透模式（不挡点击）", "穿透模式（不擋點擊）")
         ghostItem.state = info.ghostMode ? .on : .off
-        if let rem = info.focusRemainingLabel {
-            focusItem.title = L10n.tr("Stop Focus (\(rem) left)", "停止专注（剩余 \(rem)）", "停止專注（剩餘 \(rem)）")
-            focusItem.state = .on
-        } else {
-            focusItem.title = L10n.tr("Start 25m Focus Session", "开始 25 分钟专注", "開始 25 分鐘專注")
-            focusItem.state = .off
-        }
         languageItem.title = L10n.tr("Language", "语言", "語言")
         redeemItem.title = L10n.tr("Redeem Code…", "兑换码…", "兌換碼…")
         tutorialItem.title = L10n.tr("Show Tutorial", "新手教程", "新手教學")
@@ -316,7 +302,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func toggleClicked() { onToggleHidden?() }
     @objc private func calmClicked() { onToggleCalm?() }
     @objc private func ghostClicked() { onToggleGhost?() }
-    @objc private func focusClicked() { onToggleFocus?() }
     @objc private func updateClicked() { onUpdate?() }
     @objc private func fullscreenClicked() { onToggleFullscreen?() }
     @objc private func languageSelected(_ sender: NSMenuItem) {

@@ -25,6 +25,8 @@ struct LaunchOptions {
     var debugBreed = false          // --debug-breed：凑够两只猫（配合 --preview-stage adult --debug-fast 测繁殖）
     var debugDogActs = false        // --debug-dog-acts：狗把每个动作轮流做几秒，方便用眼睛检查（见 DogActs.swift）
     var debugSnake = false          // --debug-snake：每种蛇临时来一条（不存档，见 AppSnake.swift）
+    var debugStudy = false          // --debug-study：一打开就挂学习木牌并开始，学 40 秒、休息 20 秒
+    var debugMissYou = false        // --debug-missyou："好久没见"的通知 15 秒后就弹（不用等 24 小时）
     var debugStarter = false        // --debug-starter：用一个只在内存里的新存档，弹出"选第一只动物"（不碰真存档）
 }
 
@@ -63,6 +65,8 @@ extension LaunchOptions {
         options.debugSnake = arguments.contains("--debug-snake")
         options.debugUpdate = arguments.contains("--debug-update")
         options.debugRename = arguments.contains("--debug-rename")
+        options.debugStudy = arguments.contains("--debug-study")
+        options.debugMissYou = arguments.contains("--debug-missyou")
         options.debugStarter = arguments.contains("--debug-starter")
         if let v = value(after: "--debug-needs") {
             options.debugNeeds = v.split(separator: ",").compactMap { Double($0) }

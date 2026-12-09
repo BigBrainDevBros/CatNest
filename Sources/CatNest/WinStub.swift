@@ -49,6 +49,7 @@ enum Backend {
 
     static func setTrayIcon(pixels: [UInt32], width: Int, height: Int, tooltip: String) {}
     static func setTrayTooltip(_ tooltip: String) {}
+    static func trayBalloon(title: String, text: String) {}
     static func trayIconFrame() -> CGRect? { nil }
     static func popupMenu(_ items: [WinMenuEntry], at p: CGPoint) -> Int? { nil }
     static func askText(title: String, message: String, text: String, ok: String, cancel: String) -> String? { nil }

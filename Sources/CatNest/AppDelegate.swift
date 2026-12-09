@@ -56,7 +56,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var shopIconCache: [String: CGImage] = [:]
     var workflowContext: WorkflowContext = .normal
     var workflowFrontmostBundleID: String?
-    var focusSession = FocusSession()
+    var study = StudyState()            // 学习模式（见 AppStudy.swift）
+    var missYou = MissYouState()        // 好久没见的通知（见 MissYou.swift）
     private var slowTickCount = 0
     private var fullscreenRecheck: Timer?
     // 开局选第一只动物（见 AppStarter.swift、StarterPicker.swift）
@@ -158,7 +159,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusBar.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
         statusBar.onToggleCalm = { [unowned self] in self.toggleManualCalm() }
         statusBar.onToggleGhost = { [unowned self] in self.toggleGhostMode() }
-        statusBar.onToggleFocus = { [unowned self] in self.toggleFocusSession() }
         statusBar.onToggleFullscreen = { [unowned self] in self.toggleHideInFullscreen() }
         statusBar.onTutorial = { [unowned self] in self.startTutorial() }
         statusBar.onCollection = { [unowned self] in self.openCollection() }
@@ -224,6 +224,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if options.debugRename { after(3) { [unowned self] in self.debugRename() } }
         if options.debugBreed { after(2.5) { [unowned self] in self.debugBreed() } }
         observeSystemEvents()
+        setupMissYou()                      // 好久没见的通知（见 MissYou.swift）
+        if options.debugStudy {
+            after(2) { [unowned self] in self.startStudyMode() }
+            after(5) { [unowned self] in self.beginStudying() }
+        }
         startTimers()
         audioCues.enabled = save.soundEnabled ?? false
         audioCues.volume = save.soundVolume ?? 0.35
@@ -242,6 +247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         walk?.close()                       // 正在散步：算它散完了这一段，再存档
+        refreshMissYou(force: true)         // 关掉了：从现在起 24 小时没回来，就提醒你
         persist()
         store.flush()
     }
@@ -462,17 +468,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         gameplayTick()
         strayTick()
         giveawayTick()
-        if focusSession.tick(dt: 1.5) {
-            cats.forEach { $0.celebrate() }
-            addFish(FocusSession.rewardFish)
-            var habits = save.ownerHabits ?? OwnerHabits()
-            habits.recordHour(Calendar.current.component(.hour, from: Date()))
-            save.ownerHabits = habits
-            writeDiary(L10n.tr("Finished a 25m focus session with your cats", "和猫咪一起完成了 25 分钟专注", "和貓咪一起完成了 25 分鐘專注"))
-            evaluateWorkflow(hasFullscreen: !Desk.fullscreenFrames.isEmpty)
-            statusBar.refresh()
-            persist()
-        }
+        studyTick()
+        missYouTick()
         for cat in cats {
             guard let r = record(of: cat) else { continue }
             let s = stage(for: r)
@@ -517,7 +514,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let state = WorkflowMonitor.currentState(
             hasFullscreen: hasFullscreen,
             config: config,
-            manualCalm: (save.calmModeManual == true) || focusSession.isActive
+            manualCalm: (save.calmModeManual == true) || isStudying
         )
         workflowContext = state.context
         if let bid = state.frontmostBundleID, bid != workflowFrontmostBundleID {
@@ -546,16 +543,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         GhostMode.enabled = next
         statusBar.refresh()
         persist()
-    }
-
-    func toggleFocusSession() {
-        if focusSession.isActive {
-            focusSession.stop()
-        } else {
-            focusSession.start(minutes: 25)
-        }
-        evaluateWorkflow(hasFullscreen: !Desk.fullscreenFrames.isEmpty)
-        statusBar.refresh()
     }
 
     func persist() {
@@ -651,6 +638,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func setUserHidden(_ hidden: Bool) {
         save.userHidden = hidden
+        refreshMissYou(force: true)         // 藏起来：从现在起数 24 小时
         loop.hiddenByUser = hidden || awaitingStarter       // 还没选第一只动物：一直先藏着
         persist()
     }
@@ -756,7 +744,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         info.hideInFullscreen = save.hideInFullscreen ?? false
         info.calmMode = loop?.calmMode ?? false
         info.ghostMode = save.ghostMode == true
-        info.focusRemainingLabel = focusSession.remainingLabel
         info.workflowLabel = workflowContext == .normal ? nil : workflowContext.displayName
         if walk == nil, let dog = dogMostWantingWalk {
             info.walkDogTitle = L10n.tr("Walk \(dog.name)", "带\(dog.name)去散步", "帶\(dog.name)去散步")

@@ -227,7 +227,7 @@ extension AppDelegate {
             list = GiveAwayRules.debugPrimed(list, launchedAt: launchedAt)
             save.givenAway = list
         }
-        let busy = stray != nil || !giveaway.departing.isEmpty || focusSession.isActive
+        let busy = stray != nil || !giveaway.departing.isEmpty || isStudying
         guard GiveAwayRules.canStartVisit(running: loop.isRunning, hidden: save.userHidden,
                                           normalContext: workflowContext == .normal, otherVisit: busy) else { return }
         guard let i = GiveAwayRules.nextDueIndex(list, now: Date()) else { return }
