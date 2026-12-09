@@ -27,6 +27,8 @@ final class InfoPanelController: NSObject {
     var onShop: (@MainActor (CGRect) -> Void)?     // 打开小鱼干商店（传入猫的位置，商店弹在猫上方）
     var onRedeem: (@MainActor () -> Void)?
     var onSwitchCat: (@MainActor (Int) -> Void)?
+    var onGiveAway: (@MainActor () -> Void)?        // 送给新家（见 AppGiveaway.swift）
+    var onTakeBack: (@MainActor () -> Void)?        // 把回来做客的猫接回家
 
     private let panel: PetPanel
     private let view: InfoPanelView
@@ -135,8 +137,14 @@ final class InfoPanelController: NSObject {
             close()                                  // 先关面板，再弹输入框
             onRename?()
         case .adopt:
-            if view.info?.canAdopt == true { onAdopt?() }
+            if view.info?.canAdopt == true {
+                if view.info?.isVisitor == true { onTakeBack?() } else { onAdopt?() }
+            }
             refresh()
+        case .giveAway:
+            guard view.info?.canGiveAway == true else { return }
+            close()                                  // 先关面板，再弹确认框
+            onGiveAway?()
         case .scaleDown:
             onScale?(-1)
         case .scaleUp:
@@ -174,9 +182,9 @@ final class InfoPanelView: NSView {
     override func accessibilityRole() -> NSAccessibility.Role? { .popover }
     override func accessibilityLabel() -> String? { info?.title ?? "CatNest Info Panel" }
     #endif
-    enum Button: CaseIterable { case feed, water, cabinet, adopt, shop, redeem, hide, quit, rename, scaleDown, scaleUp, prevCat, nextCat, close }
+    enum Button: CaseIterable { case feed, water, cabinet, adopt, shop, redeem, hide, quit, rename, scaleDown, scaleUp, prevCat, nextCat, giveAway, close }
 
-    static let size = NSSize(width: 288, height: 503)
+    static let size = NSSize(width: 288, height: 543)
     var info: MenuInfo? { didSet { needsDisplay = true } }
     var portrait: CGImage? { didSet { needsDisplay = true } }
     var onButton: ((Button) -> Void)?
@@ -206,6 +214,8 @@ final class InfoPanelView: NSView {
         static let quitShade = NSColor(rgb: 0xE5A898)
         static let muted = NSColor(rgb: 0xE4D3B6)
         static let mutedShade = NSColor(rgb: 0xD2BE9C)
+        static let soft = NSColor(rgb: 0xFBE1D3)        // "送给新家"：淡淡的粉色，不抢眼
+        static let softShade = NSColor(rgb: 0xEDC2AD)
     }
 
     override var isFlipped: Bool { true }
@@ -231,6 +241,7 @@ final class InfoPanelView: NSView {
         case .rename: return renameRect
         case .scaleDown: return NSRect(x: bounds.width - pad - 126, y: top + (h + 8) * 4, width: 30, height: 26)
         case .scaleUp: return NSRect(x: bounds.width - pad - 30, y: top + (h + 8) * 4, width: 30, height: 26)
+        case .giveAway: return NSRect(x: pad, y: top + (h + 8) * 4 + 40, width: bounds.width - pad * 2, height: 26)   // 最下面单独一行
         case .prevCat: return (info?.catCount ?? 1) > 1 ? NSRect(x: pad + 3, y: pad + 72 - 21, width: 18, height: 18) : .zero
         case .nextCat: return (info?.catCount ?? 1) > 1 ? NSRect(x: pad + 72 - 21, y: pad + 72 - 21, width: 18, height: 18) : .zero
         case .close: return NSRect(x: bounds.width - 33, y: 12, width: 21, height: 21)
@@ -252,6 +263,9 @@ final class InfoPanelView: NSView {
         case .cabinet: return (info?.cabinetOpen ?? false)
             ? L10n.tr("🧸 Close Toy Box", "🧸 关上玩具柜", "🧸 關上玩具櫃")
             : L10n.tr("🧸 Open Toy Box", "🧸 打开玩具柜", "🧸 打開玩具櫃")
+        case .adopt where info?.isVisitor == true: return (info?.canAdopt ?? false)
+            ? L10n.tr("🏠 Take It Back", "🏠 接回家", "🏠 接回家")
+            : L10n.tr("🏠 Home Full", "🏠 家里满啦", "🏠 家裡滿啦")
         case .adopt where info?.isStray == true: return (info?.canAdopt ?? false)
             ? L10n.tr("🐾 Take It In", "🐾 收养它", "🐾 收養牠")
             : L10n.tr("🐾 House Full", "🐾 家里满啦", "🐾 家裡滿啦")
@@ -267,6 +281,7 @@ final class InfoPanelView: NSView {
         case .redeem: return L10n.tr("🎁 Redeem", "🎁 兑换码", "🎁 兌換碼")
         case .hide: return L10n.tr("🙈 Hide Cat", "🙈 隐藏猫咪", "🙈 隱藏貓咪")
         case .quit: return L10n.tr("👋 Quit", "👋 退出", "👋 退出")
+        case .giveAway: return info?.giveAwayTitle ?? ""
         case .close: return ""
         }
     }
@@ -389,26 +404,46 @@ final class InfoPanelView: NSView {
         draw(L10n.tr("Overall Size", "所有东西的大小", "所有東西的大小"), at: NSPoint(x: pad, y: down.minY + 5), font: Self.font(12, .medium), color: C.sub)
         let pct = NSAttributedString(string: "\(info.sizePercent)%", attributes: [.font: Self.font(13, .bold), .foregroundColor: C.text])
         pct.draw(at: NSPoint(x: (down.maxX + up.minX) / 2 - pct.size().width / 2, y: down.midY - pct.size().height / 2))
+        // 最下面：一条虚线隔开，再放"送给新家"（不常用，所以放在最底下、颜色也淡一点）
+        let sepY = rect(for: .giveAway).minY - 8
+        var dx = pad
+        while dx < b.width - pad {
+            NSRect(x: dx, y: sepY, width: u, height: u).paint(C.paperDark)
+            dx += u * 2
+        }
+        drawButton(.giveAway)
         drawCloseButton()
     }
 
     private func drawButton(_ button: Button) {
         let r = rect(for: button)
         let isQuit = button == .quit
-        let disabled = button == .adopt && info?.canAdopt == false
+        let isSoft = button == .giveAway
+        let disabled = (button == .adopt && info?.canAdopt == false) || (isSoft && info?.canGiveAway != true)
         let down = !disabled && pressed == button && hover == button
-        let fill = disabled ? C.muted : (down ? C.buttonDown : (hover == button ? C.buttonHover : (isQuit ? C.quit : C.button)))
+        let idle = isQuit ? C.quit : (isSoft ? C.soft : C.button)
+        let fill = disabled ? C.muted : (down ? C.buttonDown : (hover == button ? C.buttonHover : idle))
         fillCut(r, C.outline)
         let inner = r.insetBy(dx: u, dy: u)
         inner.paint(fill)
         if !down {                                  // 底下一条深色，像按钮的厚度；按下去时消失
             NSRect(x: inner.minX, y: inner.maxY - u, width: inner.width, height: u)
-                .paint(disabled ? C.mutedShade : (isQuit && hover != button ? C.quitShade : C.buttonShade))
+                .paint(shade(for: button, disabled: disabled))
         }
+        let fontSize: CGFloat = isSoft ? 12 : 13
         let text = NSAttributedString(string: title(for: button),
-                                      attributes: [.font: Self.font(13, .bold), .foregroundColor: disabled ? C.sub : C.text])
+                                      attributes: [.font: Self.font(fontSize, .bold), .foregroundColor: disabled ? C.sub : C.text])
         let s = text.size()
         text.draw(at: NSPoint(x: r.midX - s.width / 2, y: r.midY - s.height / 2 - (down ? 0 : 1.5) + (down ? 1 : 0)))
+    }
+
+    /// 按钮底下那条"厚度"的颜色
+    private func shade(for button: Button, disabled: Bool) -> NSColor {
+        if disabled { return C.mutedShade }
+        if hover == button { return C.buttonShade }
+        if button == .quit { return C.quitShade }
+        if button == .giveAway { return C.softShade }
+        return C.buttonShade
     }
 
     /// 一颗 7×6 格的像素爱心（每格 2pt）

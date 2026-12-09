@@ -48,6 +48,7 @@ extension AppDelegate {
             return
         }
         guard loop.isRunning, !save.userHidden, workflowContext == .normal, !focusSession.isActive else { return }
+        guard giveaway.visit == nil else { return }    // 送走的宠物正回来做客：这次先不来
         if options.debugStray {
             guard Date().timeIntervalSince(launchedAt) > 3 else { return }
         } else {
@@ -134,19 +135,26 @@ extension AppDelegate {
         guard let since = s.leavingSince else {
             guard now >= s.leaveAt, cat.activity != .dragged else { return }
             stray?.leavingSince = now
-            cat.isLeaving = true
-            if case .ground = cat.surface { cat.headForExit(CACurrentMediaTime()) }
+            startWalkingOff(cat)
             return
         }
+        if walkOffStep(cat, since: since, now: now) { finishVisit() }
+    }
+
+    /// 让一只猫开始往外走（流浪猫回家、送走的猫去新家都用它）
+    func startWalkingOff(_ cat: CatController) {
+        cat.isLeaving = true
+        if case .ground = cat.surface, cat.activity != .dragged { cat.headForExit(CACurrentMediaTime()) }
+    }
+
+    /// 往外走的猫每 1.5 秒看一次：走到头了（或者一分钟还没走到）返回 true，该让它消失了
+    func walkOffStep(_ cat: CatController, since: Double, now: Double) -> Bool {
         let onGround: Bool
         if case .ground = cat.surface { onGround = cat.activity != .airborne && cat.activity != .dragged } else { onGround = false }
-        if onGround && abs(cat.pos.x - cat.exitX) < 6 {
-            finishVisit()
-        } else if now - since > 60 {
-            finishVisit()                               // 一分钟还没走到（被拖着玩、在爬架上……）就直接走
-        } else if onGround, !cat.isWalkingToExit {
-            cat.headForExit(CACurrentMediaTime())
-        }
+        if onGround && abs(cat.pos.x - cat.exitX) < 6 { return true }
+        if now - since > 60 { return true }             // 一分钟还没走到（被拖着玩、在爬架上……）就直接走
+        if onGround, !cat.isWalkingToExit { cat.headForExit(CACurrentMediaTime()) }
+        return false
     }
 
     /// 流浪猫走了

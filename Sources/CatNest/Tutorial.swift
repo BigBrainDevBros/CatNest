@@ -9,7 +9,7 @@ import CoreGraphics
 
 /// 新手教程的一步：标题、说明，还有气泡要指着谁
 struct TutorialStep {
-    enum Target { case cat, feeders, treats, cabinet, menuBar, stray }
+    enum Target { case cat, feeders, treats, cabinet, menuBar, stray, visitor }   // visitor：送走后回来做客的宠物
     var target: Target
     var title: String
     var body: String
