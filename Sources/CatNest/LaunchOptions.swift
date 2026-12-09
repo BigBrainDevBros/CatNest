@@ -20,6 +20,7 @@ struct LaunchOptions {
     var debugUpdate = false         // --debug-update：马上检查更新，有新版就自动装（测试一键更新用）
     var debugStray = false          // --debug-stray：3 秒后来一只流浪猫，待 90 秒就走（加 --debug-breed：10 秒后它直接生小猫）
     var debugBreed = false          // --debug-breed：凑够两只猫（配合 --preview-stage adult --debug-fast 测繁殖）
+    var debugDogActs = false        // --debug-dog-acts：狗把每个动作轮流做几秒，方便用眼睛检查（见 DogActs.swift）
 }
 
 extension LaunchOptions {
@@ -50,6 +51,7 @@ extension LaunchOptions {
         options.debugPanel = arguments.contains("--debug-panel")
         options.debugBreed = arguments.contains("--debug-breed")
         options.debugStray = arguments.contains("--debug-stray")
+        options.debugDogActs = arguments.contains(DogDebug.flag)
         options.debugUpdate = arguments.contains("--debug-update")
         options.debugRename = arguments.contains("--debug-rename")
         if let v = value(after: "--debug-needs") {
