@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."            # 切到项目根目录
 
 APP_NAME="CatNest"
-VERSION="0.8.0"
+VERSION="0.8.1"
 BUNDLE_ID="com.catnest.app"         # 以后注册了 Apple 开发者账号，改成你自己的反向域名
 MIN_MACOS="13.0"
 OUT="build"

@@ -6,6 +6,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+---
+
+## [0.8.1] - 2026-12-09
+
 ### Added
 
 - **Study Mode (`Sources/CatNest/StudyTimer.swift`, `Sources/CatNest/StudyClock.swift`, `Sources/CatNest/StudyClockArt.swift`, `Sources/CatNest/AppStudy.swift`)**: Turn on Study Mode from the menu or tray and a wooden sign clock drops down on a rope in the top-right corner. Shake it (or click it) to start: 25 minutes of study, then a 5-minute break, repeating until you turn it off. Drag the sign to swing it; it stays upright and sways along its rope. Right-click it to pause or resume. Pets stay calm while you study, celebrate each finished round, and you earn 15 fish per round. Debug flag: `--debug-study` (40-second study, 20-second break).
