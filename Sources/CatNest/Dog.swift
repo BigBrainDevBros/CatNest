@@ -100,6 +100,7 @@ final class Dog: PixelMouseHandler {
     var learnedTricks: Set<DogTrick>
     var affinities: [String: Double]
     var emotion: Emotion = .content
+    var isVisitor = false               // 送给别人后回来看你的狗：不进存档的 dogs（见 AppGiveaway.swift）
     var debugFast = false
 
     /// 出去散步了：桌面上的这只先藏起来
@@ -425,6 +426,11 @@ final class Dog: PixelMouseHandler {
         set(run ? .run : .walk, now, 30)
         facingLeft = x < pos.x
     }
+
+    // MARK: - 狗窝
+
+    /// 狗窝被点了：住在里面的狗醒过来、钻出来（DogHouse 调用；具体动作在这里写）
+    func wakeUpInHouse() {}
 
     // MARK: - Care Actions
 

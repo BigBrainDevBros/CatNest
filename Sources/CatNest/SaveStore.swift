@@ -83,6 +83,8 @@ struct SaveData: Codable {
     var strayNextAt: Double? = nil  // 陪伴时钟走到这里，下一只流浪猫来串门
     var strayFriend: CatRecord? = nil   // 在你家吃过饭的流浪猫：下次多半还是它来
     var lastSeasonKey: String? = nil    // 上次领过季节小鱼干问候的季节标识
+    var dogHouse: DogHouseState? = nil  // 狗窝（nil = 还没买）
+    var givenAway: [GivenPet]? = nil    // 送给别人的宠物，会定期回来看你
 
     enum CodingKeys: String, CodingKey {
         case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language, tutorialDone
@@ -91,6 +93,7 @@ struct SaveData: Codable {
         case workflowConfig, calmModeManual, ghostMode, immortalMode, soundEnabled, soundVolume, launchAtLogin, ownerHabits
         case unlockedAccessories, unlockedThemes, activeTheme, unlockedBadges, wishDay, completedWishes
         case strayNextAt, strayFriend, lastSeasonKey
+        case dogHouse, givenAway
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -186,6 +189,8 @@ extension SaveData {
         strayNextAt = try c.decodeIfPresent(Double.self, forKey: .strayNextAt)
         strayFriend = try c.decodeIfPresent(CatRecord.self, forKey: .strayFriend)
         lastSeasonKey = try c.decodeIfPresent(String.self, forKey: .lastSeasonKey)
+        dogHouse = try c.decodeIfPresent(DogHouseState.self, forKey: .dogHouse)
+        givenAway = try c.decodeIfPresent([GivenPet].self, forKey: .givenAway)
     }
 }
 

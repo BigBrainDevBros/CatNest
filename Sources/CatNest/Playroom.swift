@@ -25,6 +25,7 @@ final class Playroom {
     private(set) var treats: TreatShelf!        // 猫条架子
     private(set) var tree: CatTree!             // 猫爬架（在商店里一块一块买）
     var dogs: [Dog] = []                        // 小狗（见 Dog.swift），也在 Dock 上活动
+    var dogHouse: DogHouse?                     // 狗窝（见 DogHouse.swift）；nil = 还没买
     let social = PetSocialCoordinator()         // 多宠自发社交互动引擎
     /// 你点了一个没解锁的玩具：AppDelegate 看小鱼干够不够，够就扣掉并返回 true
     var onUnlockRequest: (@MainActor (Toy) -> Bool)?
