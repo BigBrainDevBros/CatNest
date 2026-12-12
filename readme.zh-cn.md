@@ -13,6 +13,8 @@
 
 [English](readme.md) · [更新日志](changelog.md) · [安全政策](security.md) · [MIT 许可证](license)
 
+[AMFI World](https://amfi-disable.github.io/) · [AMFI Studio](https://amfi-disable.github.io/#studio)
+
 </div>
 
 ---
