@@ -6,14 +6,18 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    name: Publish Release
+  package:
+    name: Build Release Assets
     runs-on: macos-15
+    outputs:
+      artifact-id: ${{ steps.stage.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Build Universal Bundle
         run: |
           ./scripts/build-app.sh
@@ -21,8 +25,38 @@ jobs:
           cd build
           shasum -a 256 "CatNest-${VERSION}.zip" > "CatNest-${VERSION}.sha256"
           cp "CatNest-${VERSION}.zip" CatNest.zip
+      - name: Stage Release Assets
+        id: stage
+        uses: actions/upload-artifact@v4
+        with:
+          name: catnest-release-${{ github.run_attempt }}
+          path: |
+            build/*.zip
+            build/*.sha256
+          if-no-files-found: error
+
+  publish:
+    name: Publish Release
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Release Assets
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact-id }}
+          merge-multiple: true
+          path: build
+      - name: Verify Release Assets
+        working-directory: build
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          sha256sum --check -- "CatNest-${VERSION}.sha256"
+          cmp -- "CatNest-${VERSION}.zip" CatNest.zip
       - name: Upload Release Assets
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"

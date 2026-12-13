@@ -16,3 +16,9 @@ swift test
 python3 scripts/check-repository.py
 bash -n install.sh && bash -n scripts/build-app.sh
 ```
+
+## Standards Pilot
+
+Use DocC for API behaviour callers need to understand and `// MARK:` for major responsibilities. Explain save-format assumptions and recovery beside the code that maintains them. Use the SwiftPM tests and installer syntax check for release changes.
+
+Run `ruby .github/scripts/check-pilot.rb CatNest` from the workspace root after staging. Run `actionlint` from this repository for workflow changes.
