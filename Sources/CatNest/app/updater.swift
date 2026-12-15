@@ -28,6 +28,11 @@ struct UpdateRelease: Sendable, Equatable {
     let version: String     // "0.6.4"
     let zipURL: URL         // 发布里的 CatNest.zip
     let pageURL: URL        // 发布页，自动更新不了时打开它
+    var sha256: String? = nil   // GitHub 给 CatNest.zip 算好的指纹（小写十六进制）；老的发布没有就是 nil
+
+    init(version: String, zipURL: URL, pageURL: URL, sha256: String? = nil) {
+        self.version = version; self.zipURL = zipURL; self.pageURL = pageURL; self.sha256 = sha256
+    }
 
     /// 读 GitHub "最新发布" 接口返回的 JSON
     static func parse(_ data: Data) -> UpdateRelease? {
@@ -35,10 +40,24 @@ struct UpdateRelease: Sendable, Equatable {
               let tag = obj["tag_name"] as? String,
               let page = (obj["html_url"] as? String).flatMap(URL.init(string:)),
               let assets = obj["assets"] as? [[String: Any]],
-              let zip = assets.first(where: { ($0["name"] as? String) == "CatNest.zip" })?["browser_download_url"] as? String,
+              let asset = assets.first(where: { ($0["name"] as? String) == "CatNest.zip" }),
+              let zip = asset["browser_download_url"] as? String,
               let zipURL = URL(string: zip) else { return nil }
         let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
-        return UpdateRelease(version: version, zipURL: zipURL, pageURL: page)
+        // digest 长这样："sha256:86c6…"；别的算法或格式不对就当没有
+        var sha: String?
+        if let d = asset["digest"] as? String, d.hasPrefix("sha256:") {
+            let hex = String(d.dropFirst(7)).lowercased()
+            if hex.count == 64, hex.allSatisfy({ $0.isHexDigit }) { sha = hex }
+        }
+        return UpdateRelease(version: version, zipURL: zipURL, pageURL: page, sha256: sha)
+    }
+
+    /// 下载下来的文件和 GitHub 给的指纹对得上吗？发布没给指纹时放行（老版本的发布）
+    static func matches(_ bytes: [UInt8], sha256 expected: String?) -> Bool {
+        guard let expected else { return true }
+        let got = SHA256Lite.hash(bytes).map { String(format: "%02x", $0) }.joined()
+        return got == expected
     }
 }
 
@@ -47,7 +66,7 @@ import AppKit
 
 /// 检查更新、一键更新（只有 Mac 版有）。
 /// 打开 20 秒后去 GitHub 看一眼最新版本，之后每 6 小时看一次；有新版就告诉 AppDelegate。
-/// 点"更新"：下载 CatNest.zip → 解压 → 检查是不是 CatNest → 退出自己（会存档）→
+/// 点"更新"：下载 CatNest.zip → 核对 SHA-256 → 解压 → 检查是不是 CatNest → 退出自己（会存档）→
 /// 一个小脚本等我们退出后换掉旧的 .app，再把新的打开。存档在别的地方，不受影响。
 @MainActor
 final class Updater {
@@ -118,7 +137,12 @@ final class Updater {
             // 下载好的临时文件在这个回调结束后就会被删掉，所以解压也在这里做（后台线程）
             let result: Result<URL, UpdateError>
             if let file {
-                result = Result { try Self.unpack(zip: file, version: release.version, bundleID: bundleID) }
+                result = Result {
+                    // 先核对指纹：下载断了、被换了，都不解压
+                    let bytes = [UInt8]((try? Data(contentsOf: file)) ?? Data())
+                    guard UpdateRelease.matches(bytes, sha256: release.sha256) else { throw UpdateError.badChecksum }
+                    return try Self.unpack(zip: file, version: release.version, bundleID: bundleID)
+                }
                     .mapError { $0 as? UpdateError ?? .other($0.localizedDescription) }
             } else {
                 result = .failure(.other(error?.localizedDescription ?? "download failed"))
@@ -128,11 +152,12 @@ final class Updater {
     }
 
     enum UpdateError: Error {
-        case notCatNest, wrongVersion(String), other(String)
+        case notCatNest, wrongVersion(String), badChecksum, other(String)
         var text: String {
             switch self {
             case .notCatNest: return L10n.tr("the download is not CatNest", "下载到的不是 CatNest", "下載到的不是 CatNest")
             case .wrongVersion(let v): return L10n.tr("the download is version \(v)", "下载到的是 \(v) 版", "下載到的是 \(v) 版")
+            case .badChecksum: return L10n.tr("the download is damaged, try again", "下载的文件不完整或被改过，请再试一次", "下載的檔案不完整或被改過，請再試一次")
             case .other(let s): return s
             }
         }

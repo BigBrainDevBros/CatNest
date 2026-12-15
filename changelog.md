@@ -6,6 +6,15 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- **Safer Updates (`Sources/CatNest/app/updater.swift`)**: The in-app updater now checks the SHA-256 that GitHub reports for `CatNest.zip` before it unpacks anything. A broken or swapped download shows an error and the old version keeps running. Releases without a reported SHA-256 update as before.
+- **Source Layout**: Source files moved into feature folders (`app`, `cats`, `dogs`, `snakes`, `aquarium`, `study`, `world`, `ui`, `save`, `platform`) and every file name is lowercase. `scripts/check-repository.py` now checks lowercase names under `Sources`, `tests` and `scripts`, and fails on a Swift file longer than 900 lines. Rules are in `contributing.md`.
+
+### Added
+
+- Save compatibility and needs tests (`tests/catnesttests/savecompattests.swift`): oldest single-cat saves, unknown future fields, empty saves, export and import, and the needs floors and bond levels.
+
 ---
 
 ## [0.8.1] - 2026-12-09
