@@ -256,6 +256,23 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(r?.version, "0.6.4")
         XCTAssertEqual(r?.zipURL.absoluteString, "https://example.com/CatNest.zip")
         XCTAssertNil(UpdateRelease.parse(Data("{\"tag_name\": \"v1\", \"assets\": []}".utf8)))
+        XCTAssertNil(r?.sha256, "老的发布没有 digest")
+    }
+
+    /// 自动更新核对 GitHub 给的 SHA-256：对得上才解压，没给指纹的老发布放行
+    func testUpdateChecksum() {
+        let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"   // "abc" 的 SHA-256
+        let json = """
+        {"tag_name": "v0.8.2", "html_url": "https://github.com/BigBrainDevBros/CatNest/releases/tag/v0.8.2",
+         "assets": [{"name": "CatNest.zip", "browser_download_url": "https://example.com/CatNest.zip", "digest": "sha256:\(abc.uppercased())"}]}
+        """
+        let r = UpdateRelease.parse(Data(json.utf8))
+        XCTAssertEqual(r?.sha256, abc)
+        XCTAssertTrue(UpdateRelease.matches(Array("abc".utf8), sha256: r?.sha256))
+        XCTAssertFalse(UpdateRelease.matches(Array("abd".utf8), sha256: r?.sha256))
+        XCTAssertTrue(UpdateRelease.matches(Array("anything".utf8), sha256: nil))
+        let weird = json.replacingOccurrences(of: "sha256:", with: "md5:")
+        XCTAssertNil(UpdateRelease.parse(Data(weird.utf8))?.sha256)
     }
 
     /// 近亲不生小猫：父母和孩子、兄弟姐妹（同父或同母）都算；没血缘的、流浪猫不算
