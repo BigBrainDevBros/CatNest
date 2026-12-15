@@ -35,13 +35,13 @@ When you open CatNest for the first time, a 9-step tutorial walks you through th
 
 ## Source Map (`Sources/CatNest/`)
 
-- `AppDelegate.swift`: Menu bar status item, panel lifecycle, and global hotkeys.
-- `CatWindow.swift` / `CatController.swift`: Transparent overlay window, physics, and autonomous state machine.
-- `CatArtist.swift` / `Coat.swift`: Procedural pixel-art cat renderer and coat genetics.
+- `app/appdelegate.swift`: Menu bar status item, panel lifecycle, and global hotkeys.
+- `CatWindow.swift` / `cats/catcontroller.swift`: Transparent overlay window, physics, and autonomous state machine.
+- `CatArtist.swift` / `cats/coat.swift`: Procedural pixel-art cat renderer and coat genetics.
 - `InfoPanelView.swift`: Right-click status panel, progress bars, and action buttons.
 - `ShopView.swift`: Fish Shop UI and upgrades.
-- `L10n.swift`: English, Simplified Chinese, and Traditional Chinese localization.
-- `DevTools.swift`: CLI preview generators (`--panel-preview`, `--shop-preview`, `--iconset`).
+- `app/l10n.swift`: English, Simplified Chinese, and Traditional Chinese localization.
+- `app/devtools.swift`: CLI preview generators (`--panel-preview`, `--shop-preview`, `--iconset`).
 
 ## Packaging As An App Bundle
 

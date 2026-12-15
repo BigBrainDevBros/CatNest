@@ -231,64 +231,64 @@ Dock 最左端有一个小橱柜：**单击**打开，上方会弹出置物架�
 
 | 文件 | 干什么的 |
 |---|---|
-| `Coat.swift` | 毛色"基因"（底色、虎斑、白斑）和调色板。以后做遗传就改这里 |
-| `PixelArt.swift` | 像素画布：画色块、自动描边、左右翻转、转成图片 |
-| `Growth.swift` | 成长阶段：奶猫 / 小猫 / 成年猫的阈值、体型、走路速度 |
-| `CatArt.swift` | "画家"：用代码画出每个姿势的每一帧，并缓存起来 |
-| `CompanionClock.swift` | 陪伴时长计时器（只在 App 开着且 Mac 没睡时走） |
-| `SaveStore.swift` | 存档的数据结构和 JSON 读写 |
-| `WindowScanner.swift` | 查询其他 App 的窗口位置（用来跳上去、判断是不是全屏） |
-| `Terrain.swift` | 地形：找到 Dock 的真实位置和宽度，决定地面在哪、猫能走多远 |
-| `PetWindow.swift` | 通用的透明小窗口、按顺序画小图的视图、鼠标事件协议（猫、玩具、柜子共用） |
-| `ToyArt.swift` | 玩具图鉴：10 种玩具的属性（大小、摩擦、弹性、猫有多喜欢），以及用代码画玩具、柜子、置物架 |
-| `Toy.swift` | 一个玩具：物理（滚、弹、掉落）、被点击时的反应（老鼠跑、激光点、泡泡）、被拖动 |
-| `Cabinet.swift` | 小橱柜：开关门、柜子顶面（猫能站）、置物架上的格子和拖进拖出 |
-| `Feeder.swift` | 喂食碗和自动饮水机：还剩多少、谁在用、点击加满、自动喂食器和水箱的升级、从空到满的像素画 |
-| `Treats.swift` | 猫条：架子（每天三根、点击、拖动）、离开架子的猫条和从碗里抓出来的猫粮（拎着、掉落、躺在地上、被吃）、它们的像素画 |
-| `CatActs.swift` | 小动作（伸懒腰、打哈欠、挠耳朵、转圈、踩奶、蹦、扑……）和猫吃猫条的整个过程 |
-| `Journal.swift` | 几个数据类型：性格、猫身上发生的"事件"、日记的一条 |
-| `AppGameplay.swift` | 玩法规则：补性格、发小鱼干、解锁玩具、写日记、跟电脑互动 |
-| `DogArt.swift` | 小狗的 6 个品种和毛色、用代码画小狗的每个姿势（同一副身体按品种拉长、缩短、换耳朵尾巴和花纹） |
-| `Dog.swift` | 桌面上的一只小狗：走、坐、趴、睡、闻、叼着绳子等你，单击 / 右键；还有"家里最多养几只"的规则 |
-| `WalkPanel.swift` | 遛狗的草地窗口：草地上发生的事（花、蝴蝶、球、小鱼干、小狗追来追去）和怎么画出来 |
-| `PromoStore.swift` | 兑换码：只存"加盐指纹"，不存兑换码原文 |
-| `SHA256Lite.swift` | 纯 Swift 的 SHA-256，Windows 没有 CryptoKit 时给兑换码用 |
-| `DogPanel.swift` | 右键小狗弹出的面板 |
-| `AppDog.swift` | 养狗的规则：领养、出门、散步回来的奖励、存档、商店里的"领养小狗" |
-| `Tutorial.swift` | 新手教程：每一步的文字、会跟着目标走的气泡窗口、气泡的画法和按钮 |
-| `Playroom.swift` | "游戏室"：管着柜子和所有玩具，处理拖放、存档，把玩具的事情告诉猫 |
-| `CatController.swift` | 主循环：每帧更新（先玩具后猫）、动态帧率、一层层画出猫和叼着的玩具、鼠标拖拽 |
-| `CatPhysics.swift` | 物理：重力、抛物线跳跃、落地（Dock、窗口、柜子顶）、跟着窗口走 |
-| `CatBehavior.swift` | 状态机：当前在做什么、下一步随机做什么（包括去玩玩具、爬柜子） |
-| `GameLoop.swift` | 总循环：全 App 唯一的计时器，每帧更新玩具和每只猫，再把它们画出来 |
-| `CatInteract.swift` | 顺毛、揉肚皮、甩晕、扑鼠标、猫和猫蹭蹭、生小猫 |
-| `CatNeeds.swift` | 饱食度、精力、心情、亲密度的规则，以及它们带来的行为：去吃饭喝水、讨食讨水、闷闷不乐、疯跑、找你、迎接、送玩具 |
-| `CatPlay.swift` | 猫怎么玩每一种玩具：走过去、拍、扑、叼、钻箱子、跳起来够东西…… |
-| `StatusBarController.swift` | 菜单栏图标和菜单 |
-| `MenuInfo.swift` | 菜单里要显示的那些字（名字、毛色、陪伴时长、日记……），Mac 菜单栏和 Windows 托盘共用 |
-| `CatTree.swift` | 猫爬架：每一层的位置和种类、像素画、荡来荡去的毛线球、拖动爬架、点门点球 |
-| `CatTreeBehavior.swift` | 猫在爬架上的行为：一层层跳、抢位置、进出猫窝、磨爪、拍球、往下拍、跳下来 |
-| `ShopPanel.swift` | 小鱼干商店的窗口：六张卡片、价格、按钮状态，全部用代码画 |
-| `AppShop.swift` | 商店的规则：价格表、买了每样东西之后发生什么、撒猫薄荷 |
-| `InfoPanel.swift` | 右键弹出的信息面板：全部用代码画（像素木框、进度条、按钮），自己处理悬停和点击 |
-| `AppDelegate.swift` | 总管：启动时装配一切，管理每只猫的存档、领养、出生、大小，监听睡眠 / 切换桌面 / 显示器变化 |
-| `CatNestApp.swift` | Mac 版程序入口（`@main`） |
-| `AppDelegateMac.swift` | 只有 Mac 才有的部分：监听睡眠、切换桌面、显示器变化，弹出改名的对话框 |
-| `LaunchOptions.swift` | 解析命令行参数（`--debug` 那些），两个系统共用 |
-| `Platform.swift` | 计时器、延时、读键盘鼠标空闲时间：Mac 和 Windows 各有一份实现，共用代码只调这里 |
-| `Log.swift` | 调试日志（`--debug` 时打印） |
-| `WindowInfo.swift` | "别的程序的一个窗口"的数据结构 |
-| `PixelInput.swift` | 鼠标事件协议，以及窗口什么时候让鼠标穿过去 |
-| `WinKit.swift` | Windows 版第一部分：模仿 AppKit 的颜色、字体、文字、图片和画布，让共用代码在 Windows 上也能画东西 |
-| `WinWindows.swift` | Windows 版第二部分：模仿 AppKit 的屏幕、鼠标事件、视图和窗口，把画好的东西交给后端显示 |
-| `WinSystem.swift` | Windows 版第三部分：找别的窗口、托盘图标和菜单、Windows 版程序入口 |
-| `WinBackend.swift` | 真正调用 Win32 的那一层：透明分层窗口、托盘、任务栏位置、键盘计数、文字渲染、主循环 |
-| `WinStub.swift` | `WinBackend` 的空壳：只在 Mac 上跑 `scripts/check-windows.sh` 做类型检查时用 |
-| `DevTools.swift` | 调试日志、导出精灵图和图标 |
+| `cats/coat.swift` | 毛色"基因"（底色、虎斑、白斑）和调色板。以后做遗传就改这里 |
+| `world/pixelart.swift` | 像素画布：画色块、自动描边、左右翻转、转成图片 |
+| `cats/growth.swift` | 成长阶段：奶猫 / 小猫 / 成年猫的阈值、体型、走路速度 |
+| `cats/catart.swift` | "画家"：用代码画出每个姿势的每一帧，并缓存起来 |
+| `study/companionclock.swift` | 陪伴时长计时器（只在 App 开着且 Mac 没睡时走） |
+| `save/savestore.swift` | 存档的数据结构和 JSON 读写 |
+| `platform/windowscanner.swift` | 查询其他 App 的窗口位置（用来跳上去、判断是不是全屏） |
+| `world/terrain.swift` | 地形：找到 Dock 的真实位置和宽度，决定地面在哪、猫能走多远 |
+| `platform/petwindow.swift` | 通用的透明小窗口、按顺序画小图的视图、鼠标事件协议（猫、玩具、柜子共用） |
+| `world/toyart.swift` | 玩具图鉴：10 种玩具的属性（大小、摩擦、弹性、猫有多喜欢），以及用代码画玩具、柜子、置物架 |
+| `world/toy.swift` | 一个玩具：物理（滚、弹、掉落）、被点击时的反应（老鼠跑、激光点、泡泡）、被拖动 |
+| `world/cabinet.swift` | 小橱柜：开关门、柜子顶面（猫能站）、置物架上的格子和拖进拖出 |
+| `world/feeder.swift` | 喂食碗和自动饮水机：还剩多少、谁在用、点击加满、自动喂食器和水箱的升级、从空到满的像素画 |
+| `world/treats.swift` | 猫条：架子（每天三根、点击、拖动）、离开架子的猫条和从碗里抓出来的猫粮（拎着、掉落、躺在地上、被吃）、它们的像素画 |
+| `cats/catacts.swift` | 小动作（伸懒腰、打哈欠、挠耳朵、转圈、踩奶、蹦、扑……）和猫吃猫条的整个过程 |
+| `cats/journal.swift` | 几个数据类型：性格、猫身上发生的"事件"、日记的一条 |
+| `app/appgameplay.swift` | 玩法规则：补性格、发小鱼干、解锁玩具、写日记、跟电脑互动 |
+| `dogs/dogart.swift` | 小狗的 6 个品种和毛色、用代码画小狗的每个姿势（同一副身体按品种拉长、缩短、换耳朵尾巴和花纹） |
+| `dogs/dog.swift` | 桌面上的一只小狗：走、坐、趴、睡、闻、叼着绳子等你，单击 / 右键；还有"家里最多养几只"的规则 |
+| `ui/walkpanel.swift` | 遛狗的草地窗口：草地上发生的事（花、蝴蝶、球、小鱼干、小狗追来追去）和怎么画出来 |
+| `save/promostore.swift` | 兑换码：只存"加盐指纹"，不存兑换码原文 |
+| `save/sha256lite.swift` | 纯 Swift 的 SHA-256，Windows 没有 CryptoKit 时给兑换码用 |
+| `dogs/dogpanel.swift` | 右键小狗弹出的面板 |
+| `app/appdog.swift` | 养狗的规则：领养、出门、散步回来的奖励、存档、商店里的"领养小狗" |
+| `app/tutorial.swift` | 新手教程：每一步的文字、会跟着目标走的气泡窗口、气泡的画法和按钮 |
+| `world/playroom.swift` | "游戏室"：管着柜子和所有玩具，处理拖放、存档，把玩具的事情告诉猫 |
+| `cats/catcontroller.swift` | 主循环：每帧更新（先玩具后猫）、动态帧率、一层层画出猫和叼着的玩具、鼠标拖拽 |
+| `cats/catphysics.swift` | 物理：重力、抛物线跳跃、落地（Dock、窗口、柜子顶）、跟着窗口走 |
+| `cats/catbehavior.swift` | 状态机：当前在做什么、下一步随机做什么（包括去玩玩具、爬柜子） |
+| `world/gameloop.swift` | 总循环：全 App 唯一的计时器，每帧更新玩具和每只猫，再把它们画出来 |
+| `cats/catinteract.swift` | 顺毛、揉肚皮、甩晕、扑鼠标、猫和猫蹭蹭、生小猫 |
+| `cats/catneeds.swift` | 饱食度、精力、心情、亲密度的规则，以及它们带来的行为：去吃饭喝水、讨食讨水、闷闷不乐、疯跑、找你、迎接、送玩具 |
+| `cats/catplay.swift` | 猫怎么玩每一种玩具：走过去、拍、扑、叼、钻箱子、跳起来够东西…… |
+| `app/statusbarcontroller.swift` | 菜单栏图标和菜单 |
+| `app/menuinfo.swift` | 菜单里要显示的那些字（名字、毛色、陪伴时长、日记……），Mac 菜单栏和 Windows 托盘共用 |
+| `cats/cattree.swift` | 猫爬架：每一层的位置和种类、像素画、荡来荡去的毛线球、拖动爬架、点门点球 |
+| `cats/cattreebehavior.swift` | 猫在爬架上的行为：一层层跳、抢位置、进出猫窝、磨爪、拍球、往下拍、跳下来 |
+| `ui/shoppanel.swift` | 小鱼干商店的窗口：六张卡片、价格、按钮状态，全部用代码画 |
+| `app/appshop.swift` | 商店的规则：价格表、买了每样东西之后发生什么、撒猫薄荷 |
+| `ui/infopanel.swift` | 右键弹出的信息面板：全部用代码画（像素木框、进度条、按钮），自己处理悬停和点击 |
+| `app/appdelegate.swift` | 总管：启动时装配一切，管理每只猫的存档、领养、出生、大小，监听睡眠 / 切换桌面 / 显示器变化 |
+| `app/catnestapp.swift` | Mac 版程序入口（`@main`） |
+| `app/appdelegatemac.swift` | 只有 Mac 才有的部分：监听睡眠、切换桌面、显示器变化，弹出改名的对话框 |
+| `app/launchoptions.swift` | 解析命令行参数（`--debug` 那些），两个系统共用 |
+| `platform/platform.swift` | 计时器、延时、读键盘鼠标空闲时间：Mac 和 Windows 各有一份实现，共用代码只调这里 |
+| `app/log.swift` | 调试日志（`--debug` 时打印） |
+| `platform/windowinfo.swift` | "别的程序的一个窗口"的数据结构 |
+| `platform/pixelinput.swift` | 鼠标事件协议，以及窗口什么时候让鼠标穿过去 |
+| `platform/winkit.swift` | Windows 版第一部分：模仿 AppKit 的颜色、字体、文字、图片和画布，让共用代码在 Windows 上也能画东西 |
+| `platform/winwindows.swift` | Windows 版第二部分：模仿 AppKit 的屏幕、鼠标事件、视图和窗口，把画好的东西交给后端显示 |
+| `platform/winsystem.swift` | Windows 版第三部分：找别的窗口、托盘图标和菜单、Windows 版程序入口 |
+| `platform/winbackend.swift` | 真正调用 Win32 的那一层：透明分层窗口、托盘、任务栏位置、键盘计数、文字渲染、主循环 |
+| `platform/winstub.swift` | `WinBackend` 的空壳：只在 Mac 上跑 `scripts/check-windows.sh` 做类型检查时用 |
+| `app/devtools.swift` | 调试日志、导出精灵图和图标 |
 
 ### 关于 Dock 的位置
 
-macOS 没有公开的 API 能拿到 Dock 有多宽，所以 `Terrain.swift` 用了 WindowServer 的私有函数 `SLSGetDockRectWithReason`（开源窗口管理器 yabai 也在用）。它是在运行时用 `dlsym` 查找的：哪天苹果把它删了，猫会退回"整条屏幕底边都是 Dock 顶"的简单模式，不会崩溃。
+macOS 没有公开的 API 能拿到 Dock 有多宽，所以 `world/terrain.swift` 用了 WindowServer 的私有函数 `SLSGetDockRectWithReason`（开源窗口管理器 yabai 也在用）。它是在运行时用 `dlsym` 查找的：哪天苹果把它删了，猫会退回"整条屏幕底边都是 Dock 顶"的简单模式，不会崩溃。
 
 ## 打包成应用包
 
