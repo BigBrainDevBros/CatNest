@@ -9,6 +9,7 @@ All notable changes, features, and fixes for this project are documented in this
 ### Changed
 
 - **Safer Updates (`Sources/CatNest/app/updater.swift`)**: The in-app updater now checks the SHA-256 that GitHub reports for `CatNest.zip` before it unpacks anything. A broken or swapped download shows an error and the old version keeps running. Releases without a reported SHA-256 update as before.
+- **Installer (`install.sh`)**: The one-line installer no longer calls the GitHub API or needs `python3`. It downloads `CatNest.zip` directly with retries, checks its SHA-256, and explains failures in Chinese and English, including what to do when GitHub cannot be reached. `CATNEST_BASE_URL` can point it at a mirror. Releases now also ship a fixed-name `CatNest.sha256`.
 - **Source Layout**: Source files moved into feature folders (`app`, `cats`, `dogs`, `snakes`, `aquarium`, `study`, `world`, `ui`, `save`, `platform`) and every file name is lowercase. `scripts/check-repository.py` now checks lowercase names under `Sources`, `tests` and `scripts`, and fails on a Swift file longer than 900 lines. Rules are in `contributing.md`.
 
 ### Added

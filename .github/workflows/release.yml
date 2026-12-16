@@ -21,6 +21,7 @@ jobs:
           cd build
           shasum -a 256 "CatNest-${VERSION}.zip" > "CatNest-${VERSION}.sha256"
           cp "CatNest-${VERSION}.zip" CatNest.zip
+          shasum -a 256 CatNest.zip > CatNest.sha256
       - name: Upload Release Assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -31,12 +32,14 @@ jobs:
               "build/CatNest-${VERSION}.zip" \
               "build/CatNest-${VERSION}.sha256" \
               "build/CatNest.zip" \
+              "build/CatNest.sha256" \
               --clobber
           else
             gh release create "$GITHUB_REF_NAME" \
               "build/CatNest-${VERSION}.zip" \
               "build/CatNest-${VERSION}.sha256" \
               "build/CatNest.zip" \
+              "build/CatNest.sha256" \
               --title "CatNest ${GITHUB_REF_NAME}" \
               --generate-notes
           fi
