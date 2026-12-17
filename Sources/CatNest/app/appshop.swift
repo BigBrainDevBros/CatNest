@@ -272,8 +272,32 @@ extension AppDelegate {
             cancel: L10n.tr("Cancel", "取消", "取消"))
         guard let typed else { return }
 
-        let redeemed = Set(save.redeemedPromos ?? [])
-        switch PromoStore.redeem(typed, alreadyRedeemed: redeemed) {
+        let local = PromoStore.redeem(typed, alreadyRedeemed: Set(save.redeemedPromos ?? []))
+        #if canImport(AppKit) && !WINSHIM
+        if local == .invalid {
+            // App 里没有这个码：联网看看是不是新加的在线兑换码（见 promoonline.swift）
+            PromoStore.fetchOnline { [unowned self] online in
+                guard let online else {
+                    self.notify(title: L10n.tr("Can't Check The Code", "没法核对兑换码", "沒法核對兌換碼"),
+                                message: L10n.tr(
+                                    "CatNest couldn't reach the internet to check this code. Please connect and try again.",
+                                    "连不上网，没法核对这个兑换码。请联网后再试一次。",
+                                    "連不上網，沒法核對這個兌換碼。請連網後再試一次。"
+                                ), warning: true)
+                    return
+                }
+                // 等网的时候存档可能变了，重新读一遍领过哪些
+                self.finishRedeem(PromoStore.redeem(typed, alreadyRedeemed: Set(self.save.redeemedPromos ?? []), entries: online))
+            }
+            return
+        }
+        #endif
+        finishRedeem(local)
+    }
+
+    /// 告诉玩家兑换结果；兑换成功就发奖励、存档
+    private func finishRedeem(_ result: PromoStore.Result) {
+        switch result {
         case .empty:
             return
         case .invalid:

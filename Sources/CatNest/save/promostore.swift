@@ -20,7 +20,8 @@ enum PromoStore {
         case redeemed(id: String, fishReward: Int, treatReward: Int)
     }
 
-    private static let catalog: [Entry] = [
+    /// 写在 App 里的兑换码（不联网也能用）。以后新加的码放在线上，见 promoonline.swift
+    static let catalog: [Entry] = [
         Entry(
             id: "promo-2026-01",
             salt: "b3e272f1b3e5aedd",

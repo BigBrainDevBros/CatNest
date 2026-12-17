@@ -252,6 +252,9 @@ Dock 最左端有一个小橱柜：**单击**打开，上方会弹出置物架�
 | `dogs/dog.swift` | 桌面上的一只小狗：走、坐、趴、睡、闻、叼着绳子等你，单击 / 右键；还有"家里最多养几只"的规则 |
 | `ui/walkpanel.swift` | 遛狗的草地窗口：草地上发生的事（花、蝴蝶、球、小鱼干、小狗追来追去）和怎么画出来 |
 | `save/promostore.swift` | 兑换码：只存"加盐指纹"，不存兑换码原文 |
+| `save/promoonline.swift` | 在线兑换码：App 里查不到的码，联网去 Supabase 取最新列表再核对（只有 Mac 版） |
+| `app/cloudconfig.swift` | Supabase 项目地址和公开的发布密钥（安装统计、在线兑换码共用） |
+| `app/usagestats.swift` | 匿名安装统计：每天最多一次，只发随机 ID、版本号和 `mac` |
 | `save/sha256lite.swift` | 纯 Swift 的 SHA-256，Windows 没有 CryptoKit 时给兑换码用 |
 | `dogs/dogpanel.swift` | 右键小狗弹出的面板 |
 | `app/appdog.swift` | 养狗的规则：领养、出门、散步回来的奖励、存档、商店里的"领养小狗" |
@@ -289,6 +292,14 @@ Dock 最左端有一个小橱柜：**单击**打开，上方会弹出置物架�
 ### 关于 Dock 的位置
 
 macOS 没有公开的 API 能拿到 Dock 有多宽，所以 `world/terrain.swift` 用了 WindowServer 的私有函数 `SLSGetDockRectWithReason`（开源窗口管理器 yabai 也在用）。它是在运行时用 `dlsym` 查找的：哪天苹果把它删了，猫会退回"整条屏幕底边都是 Dock 顶"的简单模式，不会崩溃。
+
+### 加一个新兑换码（不用发新版本）
+
+1. 打开 Supabase 网页 → `catnest-stats` 项目 → SQL Editor。
+2. 运行 `select add_promo('兑换码原文', 小鱼干数量, 猫条数量, '备注');`，比如 `select add_promo('MEOW2027', 500, 2, '新年');`。返回的是这个码的编号（`online-日期-xxxxxx`）。
+3. 表里只存加盐指纹，不存原文。原文自己记好，发给玩家就行，大小写和前后空格都不影响。
+4. 停用一个码：`update promo_codes set active = false where id = '编号';`
+5. 只有 0.8.2 及以后的 Mac 版能用在线兑换码；更老的版本只认 App 里写好的码。
 
 ## 打包成应用包
 

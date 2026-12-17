@@ -8,9 +8,7 @@ import Foundation
 /// 服务器那边只能写不能读：这里用的发布密钥只能调用 `ping`，读不到表里的任何数据。
 /// 设置 → 通用 里可以关掉；关掉后一个字节都不再发。
 enum UsageStats {
-    static let endpoint = URL(string: "https://adsnypipxwyndzyjxcro.supabase.co/rest/v1/rpc/ping")!
-    /// Supabase 的"发布密钥"：本来就是给客户端公开用的，只能调用 ping
-    static let apiKey = "sb_publishable_KqMYixWYYS_dc3_xZkbBlg_py5rf1Lv"
+    static let endpoint = URL(string: CloudConfig.restBase + "/rpc/ping")!
 
     static let idKey = "CatNestStatsID"
     static let dayKey = "CatNestStatsDay"
@@ -72,7 +70,7 @@ extension UsageStats {
         var request = URLRequest(url: endpoint, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(apiKey, forHTTPHeaderField: "apikey")
+        request.setValue(CloudConfig.apiKey, forHTTPHeaderField: "apikey")
         request.httpBody = body(id: id, version: AppVersion.current, platform: "mac")
         URLSession.shared.dataTask(with: request) { _, response, _ in
             let ok = (response as? HTTPURLResponse).map { (200..<300).contains($0.statusCode) } ?? false

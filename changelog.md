@@ -8,6 +8,7 @@ All notable changes, features, and fixes for this project are documented in this
 
 ### Changed
 
+- **Online Promo Codes (`Sources/CatNest/save/promoonline.swift`, `Sources/CatNest/app/appshop.swift`, `Sources/CatNest/app/cloudconfig.swift`, `tests/catnesttests/promoonlinetests.swift`)**: New promo codes can be added on the server without a new release. A code the app doesn't know is checked against the online list (salted digests only; the typed code never leaves your Mac). The built-in codes still work offline. How to add one is in `docs/guide.zh-cn.md`.
 - **Given-Away Cats Stay In Their New Home (`Sources/CatNest/save/giveaway.swift`, `Sources/CatNest/app/appgiveaway.swift`)**: A cat you give away no longer comes back to visit, including cats given away before this update. Dogs still visit every 2 to 4 days and can be brought home.
 - **Remove The Cat Tree (`Sources/CatNest/app/appshop.swift`, `Sources/CatNest/cats/cattree.swift`)**: Right-click the cat tree to take it down. The fish treats spent on it are not refunded, and you can build a new one in the shop.
 - **Safer Updates (`Sources/CatNest/app/updater.swift`)**: The in-app updater now checks the SHA-256 that GitHub reports for `CatNest.zip` before it unpacks anything. A broken or swapped download shows an error and the old version keeps running. Releases without a reported SHA-256 update as before.
