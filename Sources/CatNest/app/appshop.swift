@@ -82,7 +82,7 @@ extension AppDelegate {
             let n = room.tree.pieces
             let detail = n < CatTree.maxPieces
                 ? L10n.tr("Next piece: \(CatTree.pieceName(n))\nBuilt one piece at a time", "下一块：\(CatTree.pieceName(n))\n一块一块往上搭", "下一塊：\(CatTree.pieceName(n))\n一塊一塊往上搭")
-                : L10n.tr("All built! Drag it to move it.\nClick it to call a cat over.", "全搭好啦！按住能拖着挪\n点一下叫猫上来玩", "全搭好啦！按住能拖著挪\n點一下叫貓上來玩")
+                : L10n.tr("All built! Drag it to move it.\nRight-click it to take it down.", "全搭好啦！按住能拖着挪\n右键它可以拆掉", "全搭好啦！按住能拖著挪\n右鍵它可以拆掉")
             return ShopItem(id: id, icon: cachedIcon("tree") { CatTree.draw(pieces: 2) },
                             name: L10n.tr("Cat Tree", "猫爬架", "貓爬架"), detail: detail,
                             levelText: "\(n)/\(CatTree.maxPieces)",
@@ -143,6 +143,30 @@ extension AppDelegate {
         room.bowl.level = 0.1
         room.bowl.consume()
         Log.debug("[商店演示] 把碗吃空了，等喂食器补粮")
+    }
+
+    // MARK: - 拆掉猫爬架
+
+    /// 右键猫爬架 → 确认后整个拆掉。花掉的小鱼干不退；以后可以在商店里从第一块重新搭。
+    func removeCatTree() {
+        guard room.tree.exists, !options.debugTree else { return }
+        let n = room.tree.pieces
+        guard confirm(
+            title: L10n.tr("Remove the cat tree?", "要拆掉猫爬架吗？", "要拆掉貓爬架嗎？"),
+            message: L10n.tr(
+                "All \(n) pieces will be taken down. The fish treats you spent on it are not refunded.\nYou can build a new one in the shop any time.",
+                "\(n) 块会全部拆掉，买爬架花的小鱼干不会退。\n以后想要可以在商店里重新搭。",
+                "\(n) 塊會全部拆掉，買爬架花的小魚乾不會退。\n以後想要可以在商店裡重新搭。"),
+            ok: L10n.tr("Remove", "拆掉", "拆掉"),
+            cancel: L10n.tr("Keep It", "留着", "留著"), safeDefault: true) else { return }
+        guard room.tree.exists else { return }               // 确认框开着时情况可能变了
+        // 正往爬架上去的猫：别去了。已经在爬架上 / 猫窝里的猫，脚下没东西会自己掉下来
+        for c in cats where c.treeGoal != nil || c.pendingTreeWalk { c.dropPlans() }
+        room.tree.setPieces(0)
+        room.tree.offset = nil                               // 以后重新搭时放回默认位置
+        writeDiary(L10n.tr("Took down the cat tree", "把猫爬架拆掉了", "把貓爬架拆掉了"))
+        Log.debug("拆掉了猫爬架（原来 \(n) 块）")
+        persist()
     }
 
     // MARK: - 买

@@ -1,6 +1,6 @@
 import Foundation
 
-/// 送给别人的宠物：存档里留一份它的记录，它每过几天会回来看你
+/// 送给别人的宠物：存档里留一份它的记录（起名时不和它重名）。狗每过几天会回来看你，猫不会
 struct GivenPet: Codable {
     enum Kind: String, Codable { case cat, dog }
     var kind: Kind
@@ -74,11 +74,16 @@ enum GiveAwayRules {
         now >= pet.nextVisitAt
     }
 
+    /// 会不会回来做客：只有狗会。送走的猫就留在新家，不再回来（老存档里送走的猫也一样）
+    static func comesBack(_ pet: GivenPet) -> Bool {
+        pet.kind == .dog
+    }
+
     /// 已经到时间的里面，等得最久的那一个（下标）。没有就是 nil。
-    /// 关了好几天 App 也只回来一次：一次只挑一个
+    /// 关了好几天 App 也只回来一次：一次只挑一个。送走的猫不算
     static func nextDueIndex(_ list: [GivenPet], now: Date) -> Int? {
         var best: Int?
-        for i in list.indices where isDue(list[i], now: now) {
+        for i in list.indices where comesBack(list[i]) && isDue(list[i], now: now) {
             if let b = best, list[b].nextVisitAt <= list[i].nextVisitAt { continue }
             best = i
         }

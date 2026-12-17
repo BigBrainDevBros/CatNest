@@ -199,7 +199,7 @@ final class CatTree: PixelMouseHandler {
         room.requestFrame()
     }
 
-    /// 测试用：直接设成几块
+    /// 直接设成几块（测试用；拆掉爬架时设成 0）
     func setPieces(_ n: Int) {
         pieces = min(max(n, 0), Self.maxPieces)
         baseKey = ""
@@ -507,7 +507,7 @@ final class CatTree: PixelMouseHandler {
     }
 
     func pixelRightMouseDown(_ v: PixelView, with event: NSEvent) {
-        room.onRightClick?(panel.frame)
+        if let ask = room.onTreeRightClick { ask() } else { room.onRightClick?(panel.frame) }
     }
 
     private func nearBall(_ p: CGPoint) -> Bool {

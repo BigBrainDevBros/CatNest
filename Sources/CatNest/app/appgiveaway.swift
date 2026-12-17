@@ -35,8 +35,8 @@ struct GiveawayState {
     var debugPrimed = false             // --debug-giveaway：启动时把回访时间提前过了没有
 }
 
-/// 送人：把猫或狗送给一个好人家。它不会忘了你，每过几天会回来看你一次，
-/// 待二三十分钟再回去。它回来的时候，右键它可以把它接回家。
+/// 送人：把猫或狗送给一个好人家。狗不会忘了你，每过几天会回来看你一次，
+/// 待二三十分钟再回去，回来的时候右键它可以把它接回家。猫送走了就不回来了。
 extension AppDelegate {
 
     /// 启动时把面板上的按钮接好（AppDelegate 里调用一次）
@@ -67,9 +67,9 @@ extension AppDelegate {
         guard confirm(
             title: L10n.tr("Give \(n) to a new home?", "要把\(n)送给新家吗？", "要把\(n)送給新家嗎？"),
             message: L10n.tr(
-                "\(n) will go live with a kind new family, and will come back to visit you every few days.\nThis can't be undone, but whenever \(n) visits you can bring it back home.",
-                "\(n)会搬去一个好人家生活，每过几天会回来看看你。\n送走以后不能撤销，不过它回来做客的时候，你随时可以把它接回家。",
-                "\(n)會搬去一個好人家生活，每過幾天會回來看看你。\n送走以後不能撤銷，不過牠回來做客的時候，你隨時可以把牠接回家。"),
+                "\(n) will go live with a kind new family and stay there.\nThis can't be undone: \(n) won't come back.",
+                "\(n)会搬去一个好人家，在那里安家。\n送走以后不能撤销，它不会再回来了。",
+                "\(n)會搬去一個好人家，在那裡安家。\n送走以後不能撤銷，牠不會再回來了。"),
             ok: L10n.tr("Give Away", "送给新家", "送給新家"),
             cancel: L10n.tr("Keep", "再想想", "再想想"), safeDefault: true) else { return }
         // 确认框开着的时候情况可能变了，再查一遍
@@ -87,9 +87,9 @@ extension AppDelegate {
         cat.spawnHearts(4)
         startWalkingOff(cat)
         giveaway.departing.append(DepartingCat(cat: cat, record: r, since: clock.total))
-        writeDiary(L10n.tr("\(n) moved to a new home. It will come back to visit", "\(n)搬去了新家，过几天会回来看你", "\(n)搬去了新家，過幾天會回來看你"))
+        writeDiary(L10n.tr("\(n) moved to a new home", "\(n)搬去了新家", "\(n)搬去了新家"))
         Log.debug("把猫 \(n) 送给了新家")
-        announceGivenAway(n)
+        announceGivenAway(n, comesBack: false)
         statusBar.refresh()
         persist()
     }
@@ -148,7 +148,7 @@ extension AppDelegate {
         after(1.6) { [weak self] in self?.removeDogFromDesk(dog) }
         writeDiary(L10n.tr("\(n) moved to a new home. It will come back to visit", "\(n)搬去了新家，过几天会回来看你", "\(n)搬去了新家，過幾天會回來看你"))
         Log.debug("把狗 \(n) 送给了新家")
-        announceGivenAway(n)
+        announceGivenAway(n, comesBack: true)
         statusBar.refresh()
         persist()
     }
@@ -357,8 +357,9 @@ extension AppDelegate {
         return giveaway.departing.last?.cat.spriteFrame
     }
 
-    private func announceGivenAway(_ n: String) {
+    private func announceGivenAway(_ n: String, comesBack: Bool) {
         guard !save.userHidden else { return }
+        guard comesBack else { return }                     // 送走的猫不回来，不用教怎么接回家
         tutorial.showNote(
             title: L10n.tr("\(n) moved to a new home", "\(n)搬去新家啦", "\(n)搬去新家囉"),
             body: L10n.tr("\(n) will come back to visit you every few days. When it does, right-click it to say hi, or to bring it back home.",

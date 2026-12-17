@@ -17,6 +17,7 @@ final class Playroom {
     weak var loop: GameLoop?
     var cats: [CatController] { loop?.cats ?? [] }
     var onRightClick: (@MainActor (CGRect) -> Void)?     // 右键玩具 / 柜子：弹出信息面板
+    var onTreeRightClick: (@MainActor () -> Void)?       // 右键猫爬架：问要不要拆掉（见 AppShop.swift）
     let art = ToyArtBook()
     private(set) var toys: [Toy] = []
     private(set) var cabinet: Cabinet!

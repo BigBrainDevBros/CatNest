@@ -10,6 +10,10 @@ final class GiveAwayTests: XCTestCase {
         return GivenPet(kind: .cat, cat: r, givenAt: base, nextVisitAt: next)
     }
 
+    private func dogPet(next: Date, name: String = "Biscuit") -> GivenPet {
+        GivenPet(kind: .dog, dog: DogRecord(name: name, look: .random(), bond: 10), givenAt: base, nextVisitAt: next)
+    }
+
     private func encoder() -> JSONEncoder {
         let e = JSONEncoder()
         e.dateEncodingStrategy = .iso8601
@@ -50,9 +54,9 @@ final class GiveAwayTests: XCTestCase {
     }
 
     func testDueCheckPicksOnlyOneOverdueVisit() {
-        let notYet = catPet(next: base.addingTimeInterval(3600), name: "A")
-        let overdue = catPet(next: base.addingTimeInterval(-10 * 86400), name: "B")   // 关了很多天
-        let alsoDue = catPet(next: base.addingTimeInterval(-60), name: "C")
+        let notYet = dogPet(next: base.addingTimeInterval(3600), name: "A")
+        let overdue = dogPet(next: base.addingTimeInterval(-10 * 86400), name: "B")   // 关了很多天
+        let alsoDue = dogPet(next: base.addingTimeInterval(-60), name: "C")
         XCTAssertFalse(GiveAwayRules.isDue(notYet, now: base))
         XCTAssertTrue(GiveAwayRules.isDue(overdue, now: base))
         XCTAssertTrue(GiveAwayRules.isDue(notYet, now: base.addingTimeInterval(3600)))
@@ -61,6 +65,16 @@ final class GiveAwayTests: XCTestCase {
         XCTAssertNil(GiveAwayRules.nextDueIndex([notYet], now: base))
         // 两个都到时间了：先来等得最久的那个，而且一次只来一个
         XCTAssertEqual(GiveAwayRules.nextDueIndex([notYet, alsoDue, overdue], now: base), 2)
+    }
+
+    func testGivenAwayCatsNeverComeBack() {
+        let cat = catPet(next: base.addingTimeInterval(-10 * 86400), name: "Cat")   // 早就"到时间"了
+        let dog = dogPet(next: base.addingTimeInterval(-60), name: "Dog")
+        XCTAssertFalse(GiveAwayRules.comesBack(cat))
+        XCTAssertTrue(GiveAwayRules.comesBack(dog))
+        XCTAssertNil(GiveAwayRules.nextDueIndex([cat], now: base))
+        // 猫等得再久也轮不到它：回来的是狗
+        XCTAssertEqual(GiveAwayRules.nextDueIndex([cat, dog], now: base), 1)
     }
 
     func testCanStartVisitOnlyWhenCalm() {
