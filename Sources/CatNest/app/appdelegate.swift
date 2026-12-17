@@ -197,6 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         infoPanel.onSwitchCat = { [unowned self] step in self.switchPanelCat(by: step) }
         setupGiveaway()                 // 送人、接回家的按钮
         room.onRightClick = { [unowned self] rect in self.showPanel(for: self.cats.first, near: rect) }   // 没有猫：显示"全家"
+        room.onTreeRightClick = { [unowned self] in self.removeCatTree() }
         setupInteractions()             // 激光笔、拍照、全屏小屋……（见 AppInteractions.swift）
 
         loop.start()
