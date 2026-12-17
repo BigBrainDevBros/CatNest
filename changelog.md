@@ -14,6 +14,7 @@ All notable changes, features, and fixes for this project are documented in this
 
 ### Added
 
+- **Anonymous Install Count (`Sources/CatNest/app/usagestats.swift`, `Sources/CatNest/ui/settingspanel.swift`, `tests/catnesttests/usagestatstests.swift`)**: Once a day CatNest sends a random ID, its version and `mac`, so we can count how many people installed it and how many still use it. Nothing about your cats or computer is sent. Turn it off in Settings > General. Details are in `security.md`.
 - Save compatibility and needs tests (`tests/catnesttests/savecompattests.swift`): oldest single-cat saves, unknown future fields, empty saves, export and import, and the needs floors and bond levels.
 
 ---

@@ -38,6 +38,7 @@ final class SettingsPanelController: NSWindowController {
     private let loginCheck = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let immortalCheck = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let fullscreenCheck = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    private let statsCheck = NSButton(checkboxWithTitle: "", target: nil, action: nil)
 
     private let meetCheck = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let presentCheck = NSButton(checkboxWithTitle: "", target: nil, action: nil)
@@ -85,6 +86,7 @@ final class SettingsPanelController: NSWindowController {
         loginCheck.state = s.launchAtLogin ? .on : .off
         immortalCheck.state = s.immortalMode ? .on : .off
         fullscreenCheck.state = s.hideInFullscreen ? .on : .off
+        statsCheck.state = UsageStats.enabled ? .on : .off
 
         meetCheck.state = s.workflow.autoQuietMeetings ? .on : .off
         presentCheck.state = s.workflow.autoQuietPresentations ? .on : .off
@@ -152,7 +154,16 @@ final class SettingsPanelController: NSWindowController {
         immortalCheck.target = self
         immortalCheck.action = #selector(immortalToggled)
 
-        [langLbl, langPop, sizeLbl, minusBtn, sizeLabel, plusBtn, loginCheck, fullscreenCheck, immortalCheck].forEach {
+        statsCheck.title = L10n.tr("Send Anonymous Install Count (Once a Day)", "发送匿名安装统计（每天一次）", "傳送匿名安裝統計（每天一次）")
+        statsCheck.toolTip = L10n.tr(
+            "Sends only a random ID, the CatNest version and \"mac\". No names, no save data. Helps us know how many people use CatNest.",
+            "只发送一个随机 ID、CatNest 版本号和 \"mac\"，不含名字和存档内容。用来知道有多少人在用 CatNest。",
+            "只傳送一個隨機 ID、CatNest 版本號和 \"mac\"，不含名字和存檔內容。用來知道有多少人在用 CatNest。")
+        statsCheck.frame = NSRect(x: 20, y: 32, width: 360, height: 22)
+        statsCheck.target = self
+        statsCheck.action = #selector(statsToggled)
+
+        [langLbl, langPop, sizeLbl, minusBtn, sizeLabel, plusBtn, loginCheck, fullscreenCheck, immortalCheck, statsCheck].forEach {
             v.addSubview($0)
         }
         return v
@@ -263,6 +274,7 @@ final class SettingsPanelController: NSWindowController {
     @objc private func loginToggled() { onToggleLaunchAtLogin?(loginCheck.state == .on) }
     @objc private func fullscreenToggled() { onToggleFullscreen?(fullscreenCheck.state == .on) }
     @objc private func immortalToggled() { onToggleImmortal?(immortalCheck.state == .on) }
+    @objc private func statsToggled() { UsageStats.enabled = statsCheck.state == .on }
 
     @objc private func workflowChanged() {
         var wf = stateProvider?().workflow ?? WorkflowConfig()

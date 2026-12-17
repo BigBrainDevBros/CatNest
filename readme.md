@@ -113,6 +113,13 @@ A Windows build lives on the `windows` branch and is not released yet. Every pus
 
 ---
 
+## Privacy And Anonymous Install Count
+
+CatNest keeps your cats and save file on your Mac. It goes online for two things only:
+
+- **Update check**: every 6 hours it asks GitHub for the latest release version.
+- **Anonymous install count**: once a day it sends a random ID made on first launch, the CatNest version, and `mac`. No names, no save data, no computer or account details. This is how we know how many people use CatNest. Turn it off in **Settings > General > Send Anonymous Install Count**, and nothing more is sent.
+
 ## Building From Source
 
 Requires macOS 13 or later with Xcode or Xcode Command Line Tools (`xcode-select --install`).

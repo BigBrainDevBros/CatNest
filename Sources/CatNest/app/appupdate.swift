@@ -43,6 +43,7 @@ extension AppDelegate {
         }
         updater = u
         u.start(firstCheckAfter: options.debugUpdate ? 2 : 20)
+        UsageStats.start()      // 匿名统计装了多少人（见 usagestats.swift，设置里可关）
         #endif
     }
 
