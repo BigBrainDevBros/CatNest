@@ -44,6 +44,16 @@ final class SaveCompatTests: XCTestCase {
         XCTAssertNil(save.petHomes?["terrarium"]?.offsetX)
     }
 
+    /// 小老虎：老存档没有就是 nil；新存档能读回来
+    func testTigersLoadAndOldSavesHaveNone() throws {
+        XCTAssertNil(try decode("{}").tigers)
+        let save = try decode("""
+        {"tigers": [{"id": "6F9619FF-8B86-D011-B42D-00CF4FC964FF", "name": "Tora", "adoptedAt": "2026-12-21T00:00:00Z"}]}
+        """)
+        XCTAssertEqual(save.tigers?.first?.name, "Tora")
+        XCTAssertNil(save.tigers?.first?.fullness)
+    }
+
     /// 缺字段也不报错：名字、日期这些都给默认值
     func testMissingRequiredFieldsGetDefaults() throws {
         let save = try decode("{}")

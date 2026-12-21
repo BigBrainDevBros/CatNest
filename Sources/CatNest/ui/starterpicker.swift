@@ -111,6 +111,7 @@ final class StarterPickerController: NSObject {
             .dog: DogArtBook(look: roll.dogLook, base: base).portrait(),
             .snake: StarterArt.snake(base: base),
             .aquarium: StarterArt.tank(base: base),
+            .tiger: TigerArtBook(base: base).portrait(),
         ]
         panel.contentView = view
         panel.ignoresMouseEvents = false
@@ -143,7 +144,8 @@ final class StarterPickerController: NSObject {
 /// 面板的样子：木框 + 奶油色纸张，四张卡片，底下一个大按钮。isFlipped = true：原点在左上角
 final class StarterPickerView: NSView {
     static let size = NSSize(width: 612, height: 404)
-    static let order: [StarterPet] = [.cat, .dog, .snake, .aquarium]
+    /// 鱼缸不再是开局选项（老存档里的鱼缸照样在）；第四张换成小老虎
+    static let order: [StarterPet] = [.cat, .dog, .snake, .tiger]
 
     var roll: StarterRoll? { didSet { needsDisplay = true } }
     var portraits: [StarterPet: CGImage?] = [:] { didSet { needsDisplay = true } }
@@ -184,6 +186,7 @@ final class StarterPickerView: NSView {
             case .dog: return NSColor(rgb: 0xDDEFCF)
             case .snake: return NSColor(rgb: 0xF3E6B8)
             case .aquarium: return NSColor(rgb: 0xD6ECF7)
+            case .tiger: return NSColor(rgb: 0xFCE0C4)
             }
         }
     }

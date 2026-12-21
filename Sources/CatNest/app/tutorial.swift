@@ -70,7 +70,7 @@ extension TutorialStep {
             return all(catName: petName)
         case .dog:
             return [welcome(petName, kind: starter)] + dogSteps(petName) + [shopStep, strayStep]
-        case .snake, .aquarium:
+        case .snake, .aquarium, .tiger:
             return [welcome(petName, kind: starter), careStep(starter)] + [shopStep, strayStep]
         }
     }
@@ -87,6 +87,10 @@ extension TutorialStep {
             body = L10n.tr("This is \(name), your snake. It is calm and curious, and loves a warm, quiet corner of your desk.",
                            "这是\(name)，你的小蛇。它安静又好奇，最喜欢桌面上暖暖的、安静的角落。",
                            "這是\(name)，你的小蛇。牠安靜又好奇，最喜歡桌面上暖暖的、安靜的角落。")
+        case .tiger:
+            body = L10n.tr("This is \(name), your tiger cub. It looks fierce, but it is a big sleepy cat at heart: it naps, grooms and pounces on toys.",
+                           "这是\(name)，你的小老虎。看着威风，其实是只大猫咪：爱睡觉、爱舔爪子、爱扑玩具。",
+                           "這是\(name)，你的小老虎。看著威風，其實是隻大貓咪：愛睡覺、愛舔爪子、愛撲玩具。")
         default:
             body = L10n.tr("This is your fish tank. \(name) live inside. Watch them swim whenever you need a little calm.",
                            "这是你的鱼缸，里面住着\(name)。想静一静的时候，看它们游一会儿吧。",
@@ -113,7 +117,11 @@ extension TutorialStep {
     private static func careStep(_ kind: StarterPet) -> TutorialStep {
         TutorialStep(target: .pet,
                      title: L10n.tr("Say hello", "打个招呼", "打個招呼"),
-                     body: kind == .snake
+                     body: kind == .tiger
+                        ? L10n.tr("Click it for a happy purr, scroll on it to scratch its chin, and right-click it for treats. Drag it anywhere you like.",
+                                  "点它一下，它会开心地眯眼；在它身上滚动滚轮是挠下巴；右键能喂零食。按住还能把它拎起来。",
+                                  "點牠一下，牠會開心地瞇眼；在牠身上捲動滾輪是撓下巴；右鍵能餵零食。按住還能把牠拎起來。")
+                        : kind == .snake
                         ? L10n.tr("Click it to say hi, and right-click it to see how it is doing. It likes a gentle, quiet friend.",
                                   "点它一下打个招呼，右键可以看看它过得怎么样。它喜欢温柔、安静的朋友。",
                                   "點牠一下打個招呼，右鍵可以看看牠過得怎麼樣。牠喜歡溫柔、安靜的朋友。")
