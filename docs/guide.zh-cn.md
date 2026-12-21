@@ -263,6 +263,9 @@ Dock 最左端有一个小橱柜：**单击**打开，上方会弹出置物架�
 | `world/pethome.swift` | 送的小家：猫的小房子、蛇的玻璃饲养箱（有这种宠物才出现，能拖，宠物困了会进去睡） |
 | `world/pethomeart.swift` | 小家的样子（像素画）和规则 |
 | `world/playground.swift` | 游乐场窗口：能拖能拉大小的像素小院子，开着时大家都住进去（地面改成院子的草地，见 `Desk.playgroundFloor`） |
+| `tigers/tiger.swift` | 小老虎：存档记录、规则、动作（走、坐、趴、睡、舔爪子、扑玩具）、鼠标 |
+| `tigers/tigerart.swift` | 小老虎的像素画（每个姿势） |
+| `app/apptiger.swift` | 小老虎的面板、喂零食、改名、存档 |
 | `world/tidyup.swift` | "一键整理"：把爬架、狗窝、鱼缸和玩具沿地面均匀排开，互不重叠 |
 | `cats/catcontroller.swift` | 主循环：每帧更新（先玩具后猫）、动态帧率、一层层画出猫和叼着的玩具、鼠标拖拽 |
 | `cats/catphysics.swift` | 物理：重力、抛物线跳跃、落地（Dock、窗口、柜子顶）、跟着窗口走 |

@@ -59,7 +59,7 @@ extension AppDelegate {
                 dogRecords.append(r)
                 room.dogs.append(makeDog(r))
             }
-        case .snake, .aquarium:
+        case .snake, .aquarium, .tiger:
             break                                       // 蛇和鱼缸：存档里写好了，由它们自己的代码摆出来
         }
         starterChosenHooks.forEach { $0(pet) }
@@ -95,12 +95,14 @@ extension AppDelegate {
     /// 家里一共几只自己的宠物（猫、狗、蛇、鱼缸里的鱼）
     var residentPetCount: Int {
         StarterSetup.residentCount(cats: records.count, dogs: dogRecords.count,
-                                   snakes: save.snakes?.count ?? 0, fish: save.aquarium?.creatures.count ?? 0)
+                                   snakes: save.snakes?.count ?? 0, fish: save.aquarium?.creatures.count ?? 0,
+                                   tigers: save.tigers?.count ?? 0)
     }
 
     /// 没有猫的时候，菜单和面板上"代表全家"的那一只：先看狗，再看蛇、鱼缸，最后看开局选的是什么
     func featuredPet() -> (kind: StarterPet, name: String) {
         if let dog = dogs.first(where: { !$0.isVisitor }) { return (.dog, dog.name) }
+        if let tiger = save.tigers?.first { return (.tiger, tiger.name) }
         if let snake = save.snakes?.first { return (.snake, snake.name) }
         if let tank = save.aquarium, !tank.creatures.isEmpty {
             return (.aquarium, tank.creatures.map(\.name).joined(separator: L10n.isEnglish ? " & " : "和"))
@@ -116,6 +118,7 @@ extension AppDelegate {
         case .dog: return dogs.first(where: { !$0.isVisitor })?.book.portrait()
         case .snake: return StarterArt.snake(base: room.art.palette)
         case .aquarium: return StarterArt.tank(base: room.art.palette)
+        case .tiger: return room.tigers.first?.book.portrait()
         case .cat: return nil
         }
     }
@@ -157,6 +160,8 @@ extension AppDelegate {
             info.fedLine = dog.map { L10n.tr("Wants a walk: \(Int(($0.walkNeed * 100).rounded()))%", "想出门：\(Int(($0.walkNeed * 100).rounded()))%", "想出門：\(Int(($0.walkNeed * 100).rounded()))%") } ?? ""
         case .snake:
             info.coatSummary = L10n.tr("Loves warm, quiet corners", "喜欢暖暖的、安静的角落", "喜歡暖暖的、安靜的角落")
+        case .tiger:
+            info.coatSummary = L10n.tr("Loves naps and pouncing on toys", "爱睡觉，爱扑玩具", "愛睡覺，愛撲玩具")
         case .aquarium:
             let n = save.aquarium?.creatures.count ?? 0
             info.coatSummary = L10n.tr("\(n) little swimmers", "\(n) 个小家伙在游泳", "\(n) 個小傢伙在游泳")

@@ -6,6 +6,14 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Tiger Cub (`Sources/CatNest/tigers/tiger.swift`, `Sources/CatNest/tigers/tigerart.swift`, `Sources/CatNest/app/apptiger.swift`, `tests/catnesttests/tigertests.swift`)**: A new pet you can pick when you start a new home. It's a big, sleepy cat at heart: it walks around, sits, lies down, naps, grooms its paw, yawns, and crouches and pounces on toys. Click to pet it, scroll on it to scratch its chin, drag to pick it up, and right-click for treats and renaming. Cats watch it from a safe distance.
+
+### Changed
+
+- **Starter Choices (`Sources/CatNest/ui/starterpicker.swift`)**: The Tiger Cub replaces the Fish Tank as the fourth choice for a new home. Existing fish tanks are unchanged, and you can still get one in the shop.
+
 ---
 
 ## [0.8.3] - 2026-12-21
