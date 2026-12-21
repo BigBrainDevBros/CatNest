@@ -88,6 +88,7 @@ struct SaveData: Codable {
     var starter: StarterPet? = nil      // 开局选的动物（老存档没有 = 猫）
     var snakes: [SnakeRecord]? = nil    // 蛇（见 Snake.swift）
     var aquarium: AquariumState? = nil  // 鱼缸和里面的水生动物（见 Aquarium.swift）
+    var petHomes: [String: PetHomeState]? = nil   // 送的小家放在哪（键是 PetHomeKind，见 PetHome.swift）
 
     enum CodingKeys: String, CodingKey {
         case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language, tutorialDone
@@ -98,6 +99,7 @@ struct SaveData: Codable {
         case strayNextAt, strayFriend, lastSeasonKey
         case dogHouse, givenAway
         case starter, snakes, aquarium
+        case petHomes
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -198,6 +200,7 @@ extension SaveData {
         starter = try c.decodeIfPresent(StarterPet.self, forKey: .starter)
         snakes = try c.decodeIfPresent([SnakeRecord].self, forKey: .snakes)
         aquarium = try c.decodeIfPresent(AquariumState.self, forKey: .aquarium)
+        petHomes = try c.decodeIfPresent([String: PetHomeState].self, forKey: .petHomes)
     }
 }
 

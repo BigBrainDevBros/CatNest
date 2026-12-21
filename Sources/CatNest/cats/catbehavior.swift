@@ -180,6 +180,7 @@ extension CatController {
             if !isCalm && (needs.level >= 2 || clingy), cursorTargetX() != nil { options.append(((clingy ? 18 : 8) * bias.curiosity, .visitCursor)) }
             for (w, act) in idleActs(onGround: true) { options.append((w, .act(act))) }
             for (w, c) in treeOptionsOnGround() { options.append((w, .tree(c))) }
+            if let nap = homeNapSpot() { options.append((sleepWeight * 1.5, .attraction(nap))) }   // 困了回小房子睡
             if !isCalm, let room {
                 for a in room.attractions { options.append((a.weight * bias.curiosity, .attraction(a))) }
             }

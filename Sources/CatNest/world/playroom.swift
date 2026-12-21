@@ -30,6 +30,9 @@ final class Playroom {
     var snakes: [Snake] = []                    // 蛇（见 Snake.swift）
     var aquarium: Aquarium?                     // 鱼缸（见 Aquarium.swift）；nil = 还没有
     var studyClock: StudyClock?                 // 学习模式的木牌时钟（见 StudyClock.swift）；nil = 没开
+    var homes: [PetHome] = []                   // 送的小家：猫的小房子、蛇的饲养箱（见 PetHome.swift）
+    var homeStates: [PetHomeKind: PetHomeState] = [:]   // 小家的存档（还没摆出来的也留着）
+    var onHomeMoved: (@MainActor () -> Void)?   // 小家挪了位置：AppDelegate 存档
     /// 谁有"猫会好奇的地方"就往这里登记一个函数（见 Attraction.swift）
     var attractionSources: [@MainActor () -> [Attraction]] = []
     var attractions: [Attraction] { attractionSources.flatMap { $0() } }
@@ -111,6 +114,7 @@ final class Playroom {
         tree.invalidateArt()
         dogHouse?.invalidateArt()
         aquarium?.invalidateArt()
+        for h in homes { h.invalidateArt() }
         cabinet.refresh()
         requestFrame()
     }
@@ -130,7 +134,8 @@ final class Playroom {
         let snakeFPS: Double = snakes.map { $0.desiredFPS(hidden: hidden) }.max() ?? 0
         let tankFPS: Double = aquarium?.wantsFPS ?? 0
         let clockFPS: Double = studyClock?.wantsFPS ?? 0
-        return max(dogFPS, thingsFPS, houseFPS, snakeFPS, tankFPS, clockFPS)
+        let homeFPS: Double = homes.map(\.wantsFPS).max() ?? 0
+        return max(dogFPS, thingsFPS, houseFPS, snakeFPS, tankFPS, clockFPS, homeFPS)
     }
 
     private var thingsFPS: Double {
@@ -176,6 +181,8 @@ final class Playroom {
         tree.step(now: now, dt: dt, ground: ground)
         dogHouse?.step(now: now, dt: dt, ground: ground)
         aquarium?.step(now: now, dt: dt, ground: ground)
+        syncHomes()
+        for h in homes { h.step(now: now, dt: dt, ground: ground) }
         studyClock?.step(now: now, dt: dt, area: screen.visibleFrame)
         // 猫条架子挂在碗和饮水机的正上方；喂食器 / 水箱升级变高了，架子也跟着往上挪
         let shelfX = (bowl.pos.x - bowl.halfWidth + fountain.pos.x + fountain.halfWidth) / 2
@@ -213,6 +220,7 @@ final class Playroom {
         tree.render(now: now, hidden: hidden)
         dogHouse?.render(now: now, hidden: hidden)
         aquarium?.render(now: now, hidden: hidden)
+        for h in homes { h.render(now: now, hidden: hidden) }
         studyClock?.render(now: now, hidden: hidden)
         cabinet.render(now: now, hidden: hidden)
         bowl.render(now: now, hidden: hidden)

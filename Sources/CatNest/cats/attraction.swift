@@ -16,6 +16,7 @@ struct Attraction {
     enum Kind {
         case watch      // 好奇：走到旁边坐下盯着看，偶尔伸爪子
         case wary       // 有点怕：远远地看，不靠太近
+        case nap        // 回小房子睡觉：走到软垫上睡（见 PetHome.swift）
     }
     var id: String
     var x: CGFloat                  // 在地面上的位置（屏幕坐标）
@@ -28,7 +29,7 @@ struct Attraction {
 extension CatController {
     /// 走去看一个好奇点
     func visitAttraction(_ a: Attraction, _ now: CFTimeInterval) {
-        let gap: CGFloat = a.kind == .wary ? 120 : 55
+        let gap: CGFloat = a.kind == .nap ? 0 : (a.kind == .wary ? 120 : 55)
         let side: CGFloat = pos.x < a.x ? -1 : 1
         walk(to: a.x + side * gap, now)
         pendingAttraction = a           // walk 会清空打算，所以放在它后面
@@ -36,6 +37,10 @@ extension CatController {
 
     /// 到了：面朝它坐着看；好奇的会歪头、伸爪子，怕的会坐远一点、看一会儿就走
     func arrivedAtAttraction(_ a: Attraction, _ now: CFTimeInterval) {
+        if a.kind == .nap {
+            napAtHome(a, now)
+            return
+        }
         facingLeft = a.x < pos.x
         a.onVisit?(self)
         if a.kind == .watch {
@@ -44,6 +49,35 @@ extension CatController {
         } else {
             setActivity(.sitting, now, duration: .random(in: 3...5))
             if Double.random(in: 0..<1) < 0.4 { startAct(.headTilt, now) }
+        }
+    }
+
+    // MARK: - 回小房子睡觉
+
+    static let homeNapID = "home-catHouse"
+
+    /// 困了可以回小房子睡：有小房子、在地上、软垫没被别的猫占着
+    func homeNapSpot() -> Attraction? {
+        guard let room, !isStray, case .ground = surface, let h = room.home(.catHouse), h.placed else { return nil }
+        let bed = h.bedX
+        let others: [Double] = room.cats.compactMap { c in
+            guard c !== self else { return nil }
+            if c.pendingAttraction?.id == Self.homeNapID { return Double(bed) }
+            guard c.activity == .sleeping, case .ground = c.surface else { return nil }
+            return Double(c.pos.x)
+        }
+        guard !PetHomeRules.bedTaken(bedX: Double(bed), sleepersX: others, tolerance: Double(halfWidth)) else { return nil }
+        return Attraction(id: Self.homeNapID, x: bed, kind: .nap, weight: 0)
+    }
+
+    /// 走到小房子了：软垫还空着就趴下睡一大觉，被占了就坐一会儿
+    private func napAtHome(_ a: Attraction, _ now: CFTimeInterval) {
+        if abs(pos.x - a.x) < 12, homeNapSpot() != nil {
+            facingLeft = Bool.random()
+            Log.debug("\(name) 回小房子睡觉")
+            setActivity(.sleeping, now, duration: .random(in: 60...150))
+        } else {
+            setActivity(.sitting, now, duration: .random(in: 3...5))
         }
     }
 }

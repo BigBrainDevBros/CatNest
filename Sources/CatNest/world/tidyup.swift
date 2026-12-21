@@ -70,6 +70,10 @@ extension Playroom {
             let w = Double(a.halfWidth)
             buildings.append((Double(a.pos.x), .init(left: w, right: w), { x in a.place(centerX: x, ground: g) }))
         }
+        for h in homes {
+            let w = Double(h.halfWidth)
+            buildings.append((Double(h.pos.x), .init(left: w, right: w), { x in h.place(centerX: x, ground: g) }))
+        }
         var loose: [Entry] = tidyToys.map { toy in
             let w = Double(toy.halfWidth)
             return (Double(toy.pos.x), .init(left: w, right: w), { x in
