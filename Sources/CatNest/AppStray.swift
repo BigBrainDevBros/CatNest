@@ -1,3 +1,5 @@
+// Sources/CatNest/AppStray.swift — Appstray implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -12,11 +14,11 @@ import QuartzCore
 
 /// 一次流浪猫串门
 struct StrayVisit {
-    var record: CatRecord           // 它的临时档案（不进 records，不占家里的名额）
+    var record: CatRecord
     let cat: CatController
-    var leaveAt: Double             // 陪伴时钟走到这里就要走了
-    var ate = false                 // 在你家吃过东西（以后多半还会来）
-    var leavingSince: Double?       // 开始往外走的时刻（陪伴时钟）
+    var leaveAt: Double
+    var ate = false
+    var leavingSince: Double?
 }
 
 /// 流浪猫来串门：每隔几个陪伴小时，从天上跳下来一只不认识的猫。
@@ -28,7 +30,6 @@ extension AppDelegate {
 
     /// 两次串门之间隔多久（陪伴秒数）。吃过你家饭的那只来得更勤
     private func strayGap() -> Double {
-        // 写成 Double 常量，免得编译器猜类型猜太久（GitHub 上的编译器会因此报错）
         let hour: Double = 3600
         let range: ClosedRange<Double> = save.strayFriend != nil ? (2 * hour)...(4 * hour) : (3 * hour)...(6 * hour)
         return Double.random(in: range)
@@ -46,7 +47,7 @@ extension AppDelegate {
             guard Date().timeIntervalSince(launchedAt) > 3 else { return }
         } else {
             guard let next = save.strayNextAt else {
-                save.strayNextAt = now + Double.random(in: 3600.0...7200.0)   // 第一次：一两个小时后
+                save.strayNextAt = now + Double.random(in: 3600.0...7200.0)
                 return
             }
             guard now >= next else { return }
@@ -58,15 +59,15 @@ extension AppDelegate {
     private func startVisit() {
         var r: CatRecord
         if let friend = save.strayFriend, Double.random(in: 0..<1) < 0.7 {
-            r = friend                                  // 老朋友又来了
+            r = friend
         } else {
             r = CatRecord(name: freshName(), coat: .random(), sex: Bool.random() ? .female : .male)
-            r.bornAt = clock.total - 60 * 3600          // 已经是大猫了
+            r.bornAt = clock.total - 60 * 3600
             fillPersonality(&r)
         }
         let cat = makeCat(r)
         cat.isStray = true
-        cat.needs.fullness = min(cat.needs.fullness, 0.35)     // 一路走来有点饿，会去碗里找吃的
+        cat.needs.fullness = min(cat.needs.fullness, 0.35)
         let oldAte = cat.onAte
         cat.onAte = { [unowned self] in
             oldAte?()
@@ -80,9 +81,9 @@ extension AppDelegate {
             default: break
             }
         }
-        let stay: Double = options.debugStray ? 90 : Double.random(in: 900.0...1800.0)   // 15 到 30 分钟
+        let stay: Double = options.debugStray ? 90 : Double.random(in: 900.0...1800.0)
         stray = StrayVisit(record: r, cat: cat, leaveAt: clock.total + stay)
-        save.strayNextAt = clock.total + stay + strayGap()     // 先排好下一次（中途退出 App 也不会马上又来）
+        save.strayNextAt = clock.total + stay + strayGap()
         loop.add(cat)
         let again = save.strayFriend?.id == r.id
         writeDiary(again
@@ -137,7 +138,7 @@ extension AppDelegate {
         if onGround && abs(cat.pos.x - cat.exitX) < 6 {
             finishVisit()
         } else if now - since > 60 {
-            finishVisit()                               // 一分钟还没走到（被拖着玩、在爬架上……）就直接走
+            finishVisit()
         } else if onGround, !cat.isWalkingToExit {
             cat.headForExit(CACurrentMediaTime())
         }

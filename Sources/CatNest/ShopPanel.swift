@@ -1,3 +1,5 @@
+// Sources/CatNest/ShopPanel.swift — Shoppanel implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -11,19 +13,19 @@ import CoreGraphics
 struct ShopItem {
     enum ID: String, CaseIterable { case feeder, tank, tree, treat, catnip, toy, dog }
     var id: ID
-    var icon: CGImage?        // 像素小图标（已裁好边，1 像素 = 1 格），画的时候用最近邻放大
-    var name: String          // "自动喂食器"
-    var detail: String        // 一两行说明，比如 "Lv 2 → 3：能存 12 碗猫粮"（可能含 \n）
-    var levelText: String?    // 右上角小标签，比如 "Lv 2/5"、"3/7"；nil 不画
-    var price: Int?           // nil = 满级 / 现在买不了
-    var buttonTitle: String   // "买" / "升级" / "已满级" / "架子是满的"
-    var available: Bool       // false：已满级或现在不能买（按钮灰掉，不显示价格）
+    var icon: CGImage?
+    var name: String
+    var detail: String
+    var levelText: String?
+    var price: Int?
+    var buttonTitle: String
+    var available: Bool
 }
 
 /// 商店面板要显示的全部信息
 struct ShopInfo {
-    var fish: Int             // 现在有多少小鱼干
-    var items: [ShopItem]     // 按顺序摆成两列（最多 8 个）
+    var fish: Int
+    var items: [ShopItem]
 }
 
 /// 小鱼干商店的弹出面板，样子和右键信息面板一样（木框 + 纸张）。
@@ -31,7 +33,7 @@ struct ShopInfo {
 @MainActor
 final class ShopPanelController: NSObject {
     var infoProvider: (@MainActor () -> ShopInfo)?
-    var onBuy: (@MainActor (ShopItem.ID) -> Void)?   // 点了某件商品的购买按钮（只在买得起时调用）
+    var onBuy: (@MainActor (ShopItem.ID) -> Void)?
     var onRedeem: (@MainActor () -> Void)?
 
     private let panel: PetPanel
@@ -44,8 +46,8 @@ final class ShopPanelController: NSObject {
         panel = PetPanel(size: ShopPanelView.size, level: PetPanel.Layer.menu)
         super.init()
         panel.contentView = view
-        panel.ignoresMouseEvents = false         // 面板整块都接收点击
-        panel.hasShadow = true                   // 阴影贴着画出来的形状
+        panel.ignoresMouseEvents = false
+        panel.hasShadow = true
         view.onBuy = { [unowned self] id in self.buy(id) }
         view.onRedeem = { [unowned self] in
             self.close()
@@ -70,14 +72,14 @@ final class ShopPanelController: NSObject {
             y = clamp(y, vf.minY + 8, vf.maxY - size.height - 8)
             origin = NSPoint(x: x, y: y)
         } else {
-            let vf = NSScreen.screens.first?.visibleFrame ?? .zero    // 第一块屏幕 = 有菜单栏和 Dock 的那块
+            let vf = NSScreen.screens.first?.visibleFrame ?? .zero
             origin = NSPoint(x: vf.midX - size.width / 2, y: vf.midY - size.height / 2)
         }
         panel.setFrameOrigin(NSPoint(x: origin.x.rounded(), y: origin.y.rounded()))
         if !panel.isVisible {
             panel.alphaValue = 0
             panel.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { ctx in       // 0.12 秒淡入
+            NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.12
                 panel.animator().alphaValue = 1
             }
@@ -119,18 +121,15 @@ final class ShopPanelController: NSObject {
             timer = makeTimer(1, tolerance: 0.2) { [unowned self] in self.tick() }
         }
         guard monitors.isEmpty else { return }
-        // 点到别的 App 上
         if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }) { monitors.append(m) }
-        // 点到我们自己的其他窗口上（猫、玩具、柜子）
         if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
             MainActor.assumeIsolated {
                 if event.window !== self?.panel { self?.close() }
             }
             return event
         }) { monitors.append(m) }
-        // Esc 键关闭
         if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
             if event.keyCode == 53 {
                 MainActor.assumeIsolated { self?.close() }
@@ -146,7 +145,7 @@ final class ShopPanelController: NSObject {
 /// 商店面板：标题 + 小鱼干数量，下面两列商品卡片（最多 3 行）。全部用代码画。
 /// isFlipped = true：原点在左上角、y 向下。
 final class ShopPanelView: NSView {
-    #if canImport(AppKit) && !WINSHIM      // 读屏用的说明，Windows 版没有
+    #if canImport(AppKit) && !WINSHIM
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .popover }
     override func accessibilityLabel() -> String? {
@@ -162,14 +161,14 @@ final class ShopPanelView: NSView {
     var onRedeem: (() -> Void)?
     var onClose: (() -> Void)?
 
-    private let u: CGFloat = 3              // 一个像素格 = 3pt
+    private let u: CGFloat = 3
     private let pad: CGFloat = 18
-    private let gridTop: CGFloat = 60       // 卡片从这里开始往下排
-    private let gap: CGFloat = 10           // 卡片之间的空隙
+    private let gridTop: CGFloat = 60
+    private let gap: CGFloat = 10
     private let cardH: CGFloat = 114
     private var hover: Target?
     private var pressed: Target?
-    private var flashID: ShopItem.ID?       // 刚买完的那件，卡片描边闪一下
+    private var flashID: ShopItem.ID?
     private var flashTimer: Timer?
 
     /// 配色：和信息面板一样的木头 + 纸张
@@ -189,9 +188,9 @@ final class ShopPanelView: NSView {
         static let buttonShade = NSColor(rgb: 0xE5B565)
         static let quit = NSColor(rgb: 0xF8CFC4)
         static let quitShade = NSColor(rgb: 0xE5A898)
-        static let muted = NSColor(rgb: 0xE4D3B6)        // 灰掉的按钮
+        static let muted = NSColor(rgb: 0xE4D3B6)
         static let mutedShade = NSColor(rgb: 0xD2BE9C)
-        static let flash = NSColor(rgb: 0xFFF0CF)        // 刚买完时卡片变亮一点
+        static let flash = NSColor(rgb: 0xFFF0CF)
     }
 
     override var isFlipped: Bool { true }
@@ -236,13 +235,11 @@ final class ShopPanelView: NSView {
         NSGraphicsContext.current?.imageInterpolation = .none
         let b = bounds
 
-        // 外框：深色描边 → 木头 → 奶油色纸张
         fillCut(b, C.outline)
         fillCut(b.insetBy(dx: u, dy: u), C.wood)
-        NSRect(x: b.minX + 2 * u, y: b.minY + u, width: b.width - 4 * u, height: u).paint(C.woodLight)   // 木框上沿的高光
+        NSRect(x: b.minX + 2 * u, y: b.minY + u, width: b.width - 4 * u, height: u).paint(C.woodLight)
         fillCut(b.insetBy(dx: 3 * u, dy: 3 * u), C.paper)
 
-        // 标题 + 右边的小鱼干数量 + 兑换码按钮
         draw(L10n.tr("Fish Shop", "小鱼干商店", "小魚乾商店"), at: NSPoint(x: pad, y: pad - 2), font: InfoPanelView.font(20, .bold), color: C.text)
         drawCloseButton()
         guard let info else { return }
@@ -264,7 +261,6 @@ final class ShopPanelView: NSView {
         }
         let rs = redeemLabel.size()
         redeemLabel.draw(at: NSPoint(x: redeemRect.midX - rs.width / 2, y: redeemRect.midY - rs.height / 2 - (down ? 0 : 1)))
-        // 标题下面一条像素虚线，把头部和货架分开
         var x = pad
         while x + u <= b.width - pad {
             NSRect(x: x, y: 48, width: u, height: u).paint(C.paperDark)
@@ -277,11 +273,9 @@ final class ShopPanelView: NSView {
     private func drawCard(_ item: ShopItem, index i: Int, fish: Int) {
         let c = cardRect(i)
         let flashing = flashID == item.id
-        // 卡片：描边 + 深一点的纸（刚买完时描边变橙、纸变亮）
         fillCut(c, flashing ? C.accent : C.outline)
         fillCut(c.insetBy(dx: u, dy: u), flashing ? C.flash : C.paperDark)
 
-        // 左边的图标框，图标用整数倍放大、居中
         let box = NSRect(x: c.minX + 3 * u, y: c.minY + 3 * u, width: 48, height: 48)
         fillCut(box, C.outline)
         fillCut(box.insetBy(dx: u, dy: u), C.paper)
@@ -293,7 +287,6 @@ final class ShopPanelView: NSView {
                                                     respectFlipped: true, hints: [.interpolation: NSNumber(value: NSImageInterpolation.none.rawValue)])
         }
 
-        // 右上角的小标签（Lv 2/5 之类）
         let left = box.maxX + 9
         var nameRight = c.maxX - 3 * u
         if let level = item.levelText {
@@ -306,14 +299,12 @@ final class ShopPanelView: NSView {
             nameRight = chip.minX - 6
         }
 
-        // 名字（一行，太长就省略号）
         let one = NSMutableParagraphStyle()
         one.lineBreakMode = .byTruncatingTail
         NSAttributedString(string: item.name, attributes: [.font: InfoPanelView.font(15, .bold), .foregroundColor: C.text, .paragraphStyle: one])
             .draw(with: NSRect(x: left, y: c.minY + 8, width: max(20, nameRight - left), height: 20),
                   options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
-        // 说明：最多两行，固定行高，超出的用省略号
         let para = NSMutableParagraphStyle()
         para.minimumLineHeight = 14
         para.maximumLineHeight = 14
@@ -345,7 +336,7 @@ final class ShopPanelView: NSView {
         fillCut(r, C.outline)
         let inner = r.insetBy(dx: u, dy: u)
         inner.paint(fill)
-        if !down { NSRect(x: inner.minX, y: inner.maxY - u, width: inner.width, height: u).paint(shade) }   // 按钮的"厚度"
+        if !down { NSRect(x: inner.minX, y: inner.maxY - u, width: inner.width, height: u).paint(shade) }
         let text = NSAttributedString(string: label, attributes: [.font: InfoPanelView.font(13, .bold), .foregroundColor: textColor])
         let s = text.size()
         text.draw(at: NSPoint(x: r.midX - s.width / 2, y: r.midY - s.height / 2 + (down ? 1 : -1.5)))
@@ -395,7 +386,6 @@ final class ShopPanelView: NSView {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
-        // .activeAlways：App 不在前台也能收到鼠标移动
         addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
                                        owner: self, userInfo: nil))
     }
@@ -424,7 +414,7 @@ final class ShopPanelView: NSView {
         }
     }
 
-    override func rightMouseDown(with event: NSEvent) {}      // 在面板上右键什么都不做
+    override func rightMouseDown(with event: NSEvent) {}
 
     private func setHover(_ t: Target?) {
         if t != hover {
@@ -440,7 +430,6 @@ extension ShopPanelView {
     @MainActor static func exportPreview(info: ShopInfo, to path: String) {
         let view = ShopPanelView(frame: NSRect(origin: .zero, size: size))
         view.info = info
-        // 自己建一张 2 倍像素的画布：size 还是 pt，像素数翻倍，画出来就是 Retina 清晰度
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2,
                                          bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                          colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }

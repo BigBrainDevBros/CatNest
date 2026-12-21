@@ -1,3 +1,5 @@
+// tests/catnesttests/coretests.swift — Coretests implementation.
+
 import XCTest
 @testable import CatNestLib
 
@@ -166,7 +168,6 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(meeting.context, .meeting)
         XCTAssertEqual(meeting.mode, .calm)
 
-        // 会议软件只是开着、你在用别的 App：不算在开会
         let backgroundTeams = WorkflowMonitor.evaluate(
             frontmostBundleID: "com.apple.Safari",
             hasFullscreen: false,
@@ -176,7 +177,6 @@ final class CoreTests: XCTestCase {
         )
         XCTAssertEqual(backgroundTeams.mode, .normal)
 
-        // 全屏：只有前台是游戏才算打游戏
         let fullscreenBrowser = WorkflowMonitor.evaluate(
             frontmostBundleID: "com.apple.Safari",
             hasFullscreen: true,
@@ -263,13 +263,13 @@ final class CoreTests: XCTestCase {
         let mom = CatRecord(name: "团子", coat: .random(), sex: .female)
         let dad = CatRecord(name: "年糕", coat: .random(), sex: .male)
         var kid1 = CatRecord(name: "芝麻", coat: .random(), sex: .male)
-        kid1.parents = [mom.name, dad.name]                         // 老存档：只有名字
+        kid1.parents = [mom.name, dad.name]
         var kid2 = CatRecord(name: "豆包", coat: .random(), sex: .female)
         kid2.parents = [mom.name, dad.name]
-        kid2.parentIDs = [mom.id.uuidString, dad.id.uuidString]     // 新存档：名字和 id 都有
+        kid2.parentIDs = [mom.id.uuidString, dad.id.uuidString]
         var kid3 = CatRecord(name: "奶茶", coat: .random(), sex: .female)
         kid3.parents = ["别的名字", "也不对"]
-        kid3.parentIDs = [mom.id.uuidString, dad.id.uuidString]     // 名字对不上，靠 id 也认得出
+        kid3.parentIDs = [mom.id.uuidString, dad.id.uuidString]
         let stray = CatRecord(name: "流浪", coat: .random(), sex: .male)
         var halfSib = CatRecord(name: "可乐", coat: .random(), sex: .male)
         halfSib.parentIDs = [mom.id.uuidString, stray.id.uuidString]
@@ -278,13 +278,12 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(Kinship.related(kid1, dad))
         XCTAssertTrue(Kinship.related(mom, kid2))
         XCTAssertTrue(Kinship.related(dad, kid3))
-        XCTAssertTrue(Kinship.related(kid1, kid2))                  // 名字和 id 混着记，也认得出是兄妹
-        XCTAssertTrue(Kinship.related(kid2, halfSib))               // 同一个妈妈
+        XCTAssertTrue(Kinship.related(kid1, kid2))
+        XCTAssertTrue(Kinship.related(kid2, halfSib))
         XCTAssertFalse(Kinship.related(mom, dad))
         XCTAssertFalse(Kinship.related(kid2, stray))
         XCTAssertFalse(Kinship.related(dad, halfSib))
 
-        // 每一对最多 2 只：团子和年糕一起生了 3 个记录里的孩子（芝麻、豆包、奶茶），团子和流浪猫生了 1 个
         let all = [mom, dad, kid1, kid2, kid3, stray, halfSib]
         XCTAssertEqual(Kinship.kittens(of: mom, and: dad, among: all), 3)
         XCTAssertEqual(Kinship.kittens(of: dad, and: mom, among: all), 3)

@@ -1,3 +1,5 @@
+// Sources/CatNest/Updater.swift — Updater implementation.
+
 import Foundation
 
 /// 版本号比较："0.6.10" 比 "0.6.9" 新；前面带不带 v 都行。
@@ -25,9 +27,9 @@ enum AppVersion {
 
 /// GitHub 上最新发布的那一版
 struct UpdateRelease: Sendable, Equatable {
-    let version: String     // "0.6.4"
-    let zipURL: URL         // 发布里的 CatNest.zip
-    let pageURL: URL        // 发布页，自动更新不了时打开它
+    let version: String
+    let zipURL: URL
+    let pageURL: URL
 
     /// 读 GitHub "最新发布" 接口返回的 JSON
     static func parse(_ data: Data) -> UpdateRelease? {
@@ -53,12 +55,12 @@ import AppKit
 final class Updater {
     enum State { case idle, downloading }
 
-    private(set) var latest: UpdateRelease?     // 比现在新的版本；没有就是 nil
+    private(set) var latest: UpdateRelease?
     private(set) var state = State.idle
     var onChange: (@MainActor () -> Void)?
-    var onFound: (@MainActor (UpdateRelease) -> Void)?      // 发现了一个新版本（每个版本只调一次）
+    var onFound: (@MainActor (UpdateRelease) -> Void)?
     var onFailed: (@MainActor (UpdateRelease, String) -> Void)?
-    var beforeQuit: (@MainActor () -> Void)?                // 退出前存档
+    var beforeQuit: (@MainActor () -> Void)?
 
     static let api = URL(string: "https://api.github.com/repos/BigBrainDevBros/CatNest/releases/latest")!
     let current = AppVersion.current
@@ -105,7 +107,6 @@ final class Updater {
     func install() {
         guard let release = latest, state == .idle else { return }
         let dest = appURL
-        // 装在没有写权限的地方：自动换不了，打开发布页让你手动下载
         guard FileManager.default.isWritableFile(atPath: dest.deletingLastPathComponent().path) else {
             NSWorkspace.shared.open(release.pageURL)
             return
@@ -115,7 +116,6 @@ final class Updater {
         Log.debug("开始下载 \(release.version)：\(release.zipURL)")
         let bundleID = Bundle.main.bundleIdentifier ?? "com.catnest.app"
         URLSession.shared.downloadTask(with: release.zipURL) { [weak self] file, _, error in
-            // 下载好的临时文件在这个回调结束后就会被删掉，所以解压也在这里做（后台线程）
             let result: Result<URL, UpdateError>
             if let file {
                 result = Result { try Self.unpack(zip: file, version: release.version, bundleID: bundleID) }
@@ -197,7 +197,7 @@ final class Updater {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
         p.arguments = [url.path, String(ProcessInfo.processInfo.processIdentifier), newApp.path, dest.path]
-        try p.run()             // 我们退出以后它还会接着跑
+        try p.run()
     }
 }
 #endif

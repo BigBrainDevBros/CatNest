@@ -1,3 +1,5 @@
+// Sources/CatNest/AmbientSeason.swift — Ambientseason implementation.
+
 import Foundation
 
 /// Zero-network local-calendar seasonal greetings and cozy Fish Treat bonuses.

@@ -1,3 +1,5 @@
+// Sources/CatNest/collectionpanel.swift — Collectionpanel implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 
@@ -60,7 +62,6 @@ final class CollectionPanelController: NSWindowController {
         guard let s = snapshotProvider?() else { return }
         fishLabel.stringValue = L10n.tr("Fish: \(s.fish)", "小鱼干：\(s.fish)", "小魚乾：\(s.fish)")
 
-        // Milestones
         var badgeLines: [String] = []
         for b in BadgeID.allCases {
             let done = s.unlockedBadges.contains(b)
@@ -69,7 +70,6 @@ final class CollectionPanelController: NSWindowController {
         }
         badgesText.string = badgeLines.joined(separator: "\n")
 
-        // Catpedia & Wardrobe
         var pedLines: [String] = []
         pedLines.append(L10n.tr("Active Cat: \(s.currentCatName) · Mood: \(s.currentEmotion)", "当前猫咪：\(s.currentCatName) · 心情：\(s.currentEmotion)", "目前貓咪：\(s.currentCatName) · 心情：\(s.currentEmotion)"))
         pedLines.append(L10n.tr("Unlocked Toys: \(s.unlockedToys.count)/\(ToyKind.allCases.count)", "已解锁玩具：\(s.unlockedToys.count)/\(ToyKind.allCases.count)", "已解鎖玩具：\(s.unlockedToys.count)/\(ToyKind.allCases.count)"))
@@ -101,7 +101,6 @@ final class CollectionPanelController: NSWindowController {
             if s.activeTheme == theme { themePop.select(themePop.lastItem) }
         }
 
-        // Family Tree & Memorial
         var famLines: [String] = []
         famLines.append(L10n.tr("Current Household (\(s.cats.count)):", "当前家庭成员（\(s.cats.count)）：", "目前家庭成員（\(s.cats.count)）："))
         for c in s.cats {
@@ -117,7 +116,6 @@ final class CollectionPanelController: NSWindowController {
         }
         familyText.string = famLines.joined(separator: "\n")
 
-        // Daily Wishes
         var wishLines: [String] = [L10n.tr("Gentle Daily Wishes (No Penalties):", "每日温柔心愿（无惩罚）：", "每日溫柔心願（無懲罰）："), ""]
         for w in s.dailyWishes {
             let done = s.completedWishes.contains(w)

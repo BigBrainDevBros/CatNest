@@ -1,3 +1,5 @@
+// Sources/CatNest/WinSystem.swift — Winsystem implementation.
+
 #if !canImport(AppKit) || WINSHIM
 import Foundation
 #if canImport(QuartzCore)
@@ -7,18 +9,12 @@ import QuartzCore
 import CoreGraphics
 #endif
 
-// =============================================================================
-// WinKit 第三部分：Windows 版的"系统那一层"。
-// 跟 Mac 上 WindowScanner.swift、StatusBarController.swift、CatNestApp.swift、AppDelegateMac.swift
-// 一一对应，接口一样，共用代码不用知道自己跑在哪个系统上。
-// =============================================================================
-
 // MARK: - 别的程序的窗口（猫要跳上去）
 
 @MainActor
 enum WindowScanner {
     static let myPID = ProcessInfo.processInfo.processIdentifier
-    static let dockLevel = 20               // 比这个高的"窗口"不算遮挡（Windows 上我们只用 0 和 3）
+    static let dockLevel = 20
 
     /// 屏幕上能看到的窗口，从最前到最后（不包括我们自己的）
     static func visibleWindows() -> [WindowInfo] {
@@ -73,12 +69,12 @@ final class StatusBarController {
     var onToggleFocus: (@MainActor () -> Void)?
     var onSettings: (@MainActor () -> Void)?
     var onCollection: (@MainActor () -> Void)?
-    var onUpdate: (@MainActor () -> Void)?             // 一键更新目前只有 Mac 版         // 图鉴面板目前只有 Mac 版           // 设置面板目前只有 Mac 版，托盘里先不放
+    var onUpdate: (@MainActor () -> Void)?
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
 
     private enum Item: Int {
         case feed = 1, treats, shop, tutorial, toggle, quit, walk, redeem, fullscreen, calm, ghost, focus
-        case language = 100           // 100 + 第几种语言
+        case language = 100
     }
 
     init() {
@@ -202,8 +198,8 @@ final class StatusBarController {
             for (x, ch) in row.enumerated() {
                 let c: UInt32
                 switch ch {
-                case "#": c = 0xFF5A3A22            // 深棕描边
-                case "o": c = 0xFFF0A04B            // 橙色肉垫
+                case "#": c = 0xFF5A3A22
+                case "o": c = 0xFFF0A04B
                 default: continue
                 }
                 for dy in 0..<k { for dx in 0..<k { px[(y * k + dy) * size + x * k + dx] = c } }
@@ -249,7 +245,6 @@ enum WinApp {
 public enum CatNestApp {
     public static func main() {
         guard let options = LaunchOptions.parse(CommandLine.arguments) else { exit(1) }
-        // 已经开着一只了（双击了两次）：不再开第二个
         guard Backend.start() else { exit(0) }
 
         Backend.onMouse = { h, kind, p, delta in

@@ -1,6 +1,7 @@
+// Sources/CatNest/WindowScanner.swift — Windowscanner implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
-
 
 /// 用 CoreGraphics 的窗口列表 API 查询屏幕上有哪些窗口。
 /// 只读位置和大小不需要"屏幕录制"权限（读窗口标题才需要，我们不读）。
@@ -83,8 +84,6 @@ enum WindowScanner {
         let windows = visibleWindows().filter { $0.ownerPID == pid && $0.layer >= 0 && $0.alpha > 0.05 }
         return NSScreen.screens.filter { screen in
             let f = screen.frame
-            // 带"刘海"的 MacBook 上，全屏窗口不会盖住最上面菜单栏那一条（比如 1512×949 而不是 1512×982）。
-            // 所以判断标准是：横向铺满、贴着屏幕底边、顶部至少到菜单栏下沿。
             let topBar = max(f.maxY - screen.visibleFrame.maxY, screen.safeAreaInsets.top)
             return windows.contains { w in
                 abs(w.frame.minX - f.minX) <= 1 && abs(w.frame.maxX - f.maxX) <= 1

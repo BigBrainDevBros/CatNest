@@ -1,3 +1,5 @@
+// Sources/CatNest/DogPanel.swift — Dogpanel implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -10,13 +12,13 @@ import CoreGraphics
 /// 小狗面板要显示的东西
 struct DogPanelInfo {
     var name: String
-    var summary: String         // "柴犬 · 赤色"
+    var summary: String
     var portrait: CGImage?
-    var walkNeed: Double        // 想出门（0...1）
+    var walkNeed: Double
     var mood: Double
-    var bond: Double            // 0...100
-    var walksLine: String       // "散过 3 次步 · 上次：2 小时前"
-    var canWalk: Bool           // 不在散步中
+    var bond: Double
+    var walksLine: String
+    var canWalk: Bool
 }
 
 /// 右键小狗弹出的面板：头像、名字、品种、三条状态、"去散步"和"改名"按钮。
@@ -118,7 +120,7 @@ final class DogPanelView: NSView {
         static let buttonDown = NSColor(rgb: 0xF2C97A)
         static let buttonShade = NSColor(rgb: 0xE5B565)
         static let muted = NSColor(rgb: 0xE4D3B6)
-        static let walk = NSColor(rgb: 0x79C25B)        // 想出门：绿色
+        static let walk = NSColor(rgb: 0x79C25B)
         static let mood = NSColor(rgb: 0xF0A04B)
         static let bond = NSColor(rgb: 0xFF5C7C)
         static let barBack = NSColor(rgb: 0xE9D6B4)
@@ -142,7 +144,6 @@ final class DogPanelView: NSView {
         drawClose()
         guard let info else { return }
 
-        // 头像
         let box = NSRect(x: pad, y: pad, width: 60, height: 60)
         fillCut(box, C.outline)
         fillCut(box.insetBy(dx: u, dy: u), C.paperDark)
@@ -156,7 +157,6 @@ final class DogPanelView: NSView {
         text(info.name, x: box.maxX + 12, y: pad + 6, size: 19, weight: .bold, color: C.text)
         text("🐶 " + info.summary, x: box.maxX + 12, y: pad + 34, size: 12, weight: .medium, color: C.sub)
 
-        // 三条状态
         var y = box.maxY + 14
         let rows: [(String, Double, NSColor)] = [
             (L10n.tr("Wants a walk", "想出门", "想出門"), info.walkNeed, C.walk),
@@ -175,7 +175,6 @@ final class DogPanelView: NSView {
         }
         text(info.walksLine, x: pad, y: y + 2, size: 12, weight: .medium, color: C.sub)
 
-        // 按钮
         drawButton(walkRect, info.canWalk ? L10n.tr("🐾 Go for a walk", "🐾 带它去散步", "🐾 帶牠去散步")
                                           : L10n.tr("Out on a walk…", "正在散步…", "正在散步…"),
                    enabled: info.canWalk, down: pressed == .walk)

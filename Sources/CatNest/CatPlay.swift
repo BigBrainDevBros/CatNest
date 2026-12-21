@@ -1,3 +1,5 @@
+// Sources/CatNest/CatPlay.swift — Catplay implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -12,17 +14,17 @@ import QuartzCore
 
 /// 玩玩具时的小步骤
 enum PlayPhase: Equatable {
-    case approach   // 走 / 跑过去
-    case swat       // 伸爪子拍一下
-    case windup     // 扑之前蹲一下
-    case leaping    // 在空中（扑、跳起来够东西）
-    case sniff      // 低头闻
-    case scratch    // 磨爪子
-    case roll       // 打滚（猫薄荷）
-    case carry      // 叼着走（小鱼）
-    case kick       // 抱着蹬（小鱼）
-    case inBox      // 待在纸箱里
-    case watch      // 盯着看，等机会跳（逗猫棒、泡泡）
+    case approach
+    case swat
+    case windup
+    case leaping
+    case sniff
+    case scratch
+    case roll
+    case carry
+    case kick
+    case inBox
+    case watch
 }
 
 /// 一次"玩玩具"的过程。用 class 是为了方便在很多函数里直接修改它。
@@ -31,15 +33,15 @@ final class PlaySession {
     var phase: PlayPhase = .approach
     var phaseStart: CFTimeInterval
     var phaseEnd: CFTimeInterval
-    var running = false             // 跑着追，而不是慢慢走
-    var moving = false              // 这一帧在移动（画走路的样子）
-    var count = 0                   // 拍了几下 / 扑了几次
+    var running = false
+    var moving = false
+    var count = 0
     let maxCount: Int
-    let deadline: CFTimeInterval    // 最多玩多久
-    var hit = false                 // 这一下拍出去了没有
-    var targetX: CGFloat = 0        // 叼着玩具要走去的地方
-    var napInBox = false            // 在箱子里睡一觉
-    var gift = false                // 这次不是玩，是叼去送给主人
+    let deadline: CFTimeInterval
+    var hit = false
+    var targetX: CGFloat = 0
+    var napInBox = false
+    var gift = false
     var nextJumpAt: CFTimeInterval = 0
 
     init(toy: Toy, now: CFTimeInterval) {
@@ -83,7 +85,7 @@ extension CatController {
             setActivity(.playing, now)
             if immediate { startRightAway(s, now) }
         } else {
-            crouch(for: planJumpDown(), now)    // 先从窗口 / 柜子上下来，落地后接着玩
+            crouch(for: planJumpDown(), now)
         }
     }
 
@@ -92,7 +94,6 @@ extension CatController {
         let onGround: Bool
         if case .ground = surface { onGround = true } else { onGround = false }
         guard onGround, activity != .airborne, activity != .dragged, let room else {
-            // 猫在窗口 / 柜子上或者在空中：玩具照常掉下去，猫自己过去玩
             toy.vel = .zero
             toy.onGround = false
             startPlay(with: toy, now)
@@ -101,10 +102,10 @@ extension CatController {
         Log.debug("你把\(toy.kind.displayName)扔给了猫")
         gainBond(1)
         let g = room.ground
-        let dir: CGFloat = toy.pos.x >= pos.x ? 1 : -1          // 玩具摆在你松手的那一侧
+        let dir: CGFloat = toy.pos.x >= pos.x ? 1 : -1
         let wanted: CGFloat
         switch toy.kind {
-        case .box: wanted = pos.x                                 // 纸箱直接把猫罩住
+        case .box: wanted = pos.x
         case .scratcher: wanted = pos.x + dir * 7 * ps
         case .fish, .catnip: wanted = pos.x + dir * halfWidth * 0.75
         default: wanted = pos.x + dir * (halfWidth * 0.55 + toy.halfWidth)
@@ -113,7 +114,6 @@ extension CatController {
         toy.pos = CGPoint(x: x, y: g.y)
         toy.vel = .zero
         toy.onGround = true
-        // 猫站在柜子前面这种地方，玩具摆不到它面前：那就让它自己走过去
         startPlay(with: toy, now, immediate: abs(x - wanted) < 20)
     }
 
@@ -124,7 +124,7 @@ extension CatController {
         case .box:
             pos.x = toy.pos.x
             enterBox(s, now)
-        case .mouse, .laser:                    // 扔过来就自动打开，马上开追
+        case .mouse, .laser:
             toy.activate(now)
             s.running = true
             setPhase(.approach, now, 10)
@@ -162,7 +162,6 @@ extension CatController {
         }
         if activity == .airborne { return }
         if let bx = boxX {
-            // 从箱子里跳出来
             let t = currentTerrain
             let side: CGFloat = Bool.random() ? 1 : -1
             let tx = t.landingX(near: bx + side * (halfWidth + 30), halfWidth: halfWidth)
@@ -206,7 +205,7 @@ extension CatController {
             return
         }
         let toy = s.toy
-        if !toy.availableForCat {               // 玩具被收进柜子、被你拿走了
+        if !toy.availableForCat {
             finishPlay(now, happy: false, "（玩具被拿走了）")
             return
         }
@@ -241,7 +240,7 @@ extension CatController {
         case .roll:
             if now >= s.phaseEnd {
                 toy.claimedBy = nil
-                play = nil                       // 猫薄荷劲儿过了，懒洋洋地趴一会儿
+                play = nil
                 spawnHearts(2)
                 playedHappily(toy.kind)
                 setActivity(.loafing, now, duration: .random(in: 6...10))
@@ -249,7 +248,7 @@ extension CatController {
         case .carry:
             s.moving = !moveToward(s.targetX, speed: stage.walkSpeed * 1.2, dt: dt)
             if !s.moving || now >= s.phaseEnd {
-                if s.gift {                      // 送到了：放在你鼠标旁边
+                if s.gift {
                     Log.debug("把\(toy.kind.displayName)送到你旁边了")
                     facingLeft = NSEvent.mouseLocation.x < pos.x
                     finishPlay(now, happy: true)
@@ -272,7 +271,7 @@ extension CatController {
     private func approachTarget(_ s: PlaySession) -> CGFloat {
         let toy = s.toy
         if let prey = preyX(s) { return prey }
-        let side: CGFloat = pos.x <= toy.pos.x ? -1 : 1        // 从自己这一边过去
+        let side: CGFloat = pos.x <= toy.pos.x ? -1 : 1
         let reach: CGFloat
         switch toy.kind {
         case .box: reach = halfWidth * 0.7 + toy.halfWidth + 10
@@ -297,7 +296,7 @@ extension CatController {
         s.moving = !arrived
         if let prey = preyX(s), abs(prey - pos.x) < 75, now >= s.nextJumpAt {
             facingLeft = prey < pos.x
-            setPhase(.windup, now, 0.18)          // 够近了，扑！
+            setPhase(.windup, now, 0.18)
             return
         }
         if arrived {
@@ -310,7 +309,7 @@ extension CatController {
     private func arrivedAtToy(_ s: PlaySession, _ now: CFTimeInterval) {
         let toy = s.toy
         facingLeft = toy.pos.x < pos.x
-        if s.gift {                              // 叼起来，送去鼠标那里
+        if s.gift {
             carrying = toy
             toy.pickUpByCat()
             s.targetX = cursorTargetX() ?? pos.x
@@ -335,15 +334,15 @@ extension CatController {
         Log.debug("拍\(toy.kind.displayName)！")
         switch toy.kind {
         case .yarn:
-            toy.push(vx: dir * .random(in: 150...260), vy: 40)          // 毛线球被拍得滚出去
+            toy.push(vx: dir * .random(in: 150...260), vy: 40)
         case .mouse:
             toy.push(vx: dir * 80, vy: 60)
-            if Double.random(in: 0..<1) < 0.4 { toy.activate(now) }    // 碰到发条，老鼠跑起来了
+            if Double.random(in: 0..<1) < 0.4 { toy.activate(now) }
         case .wand:
             toy.wiggle(now)
             toy.push(vx: dir * 30, vy: 0)
         case .laser:
-            if Double.random(in: 0..<1) < 0.45 { toy.activate(now) }   // 碰到开关了
+            if Double.random(in: 0..<1) < 0.45 { toy.activate(now) }
         case .bubbles:
             if Double.random(in: 0..<1) < 0.5 { toy.activate(now) }
         default:
@@ -354,7 +353,7 @@ extension CatController {
     private func afterSwat(_ s: PlaySession, _ now: CFTimeInterval) {
         s.count += 1
         let toy = s.toy
-        if toy.isActive {                        // 老鼠跑起来了 / 激光开了 / 泡泡出来了
+        if toy.isActive {
             s.running = true
             setPhase(toy.kind == .bubbles ? .watch : .approach, now, 12)
             return
@@ -365,7 +364,7 @@ extension CatController {
                 finishPlay(now, happy: true)
             } else {
                 s.running = true
-                setPhase(.approach, now, 6)      // 追着滚走的毛线球
+                setPhase(.approach, now, 6)
             }
         case .wand, .mouse:
             if s.count >= 2 { finishPlay(now, happy: false) } else { setPhase(.swat, now, 0.45) }
@@ -380,7 +379,7 @@ extension CatController {
         let toy = s.toy
         let t = currentTerrain
         var tx = toy.pos.x
-        if let prey = preyX(s) { tx = prey + (toy.kind == .mouse ? toy.vel.dx * 0.3 : 0) }   // 预判老鼠会跑到哪
+        if let prey = preyX(s) { tx = prey + (toy.kind == .mouse ? toy.vel.dx * 0.3 : 0) }
         tx = t.landingX(near: tx, halfWidth: halfWidth)
         s.phase = .leaping
         s.nextJumpAt = now + 0.5
@@ -424,7 +423,7 @@ extension CatController {
         case .box:
             if dx < toy.halfWidth && toy.isOnFloor { enterBox(s, now) } else { setPhase(.approach, now, 6) }
         case .bell:
-            if dx < 30 {                          // 扑中了：铃铛被弹起来
+            if dx < 30 {
                 toy.push(vx: dir * .random(in: 60...140), vy: .random(in: 230...300))
                 toy.addNotes(3)
                 s.count += 1
@@ -468,7 +467,7 @@ extension CatController {
     }
 
     private func stepInBox(_ s: PlaySession, _ now: CFTimeInterval) {
-        guard keepOnGround(now) else {           // 地面变了（比如进全屏），连箱子一起掉
+        guard keepOnGround(now) else {
             cleanupPlay()
             return
         }
@@ -585,9 +584,9 @@ extension CatController {
                 s.running = true
                 return
             }
-            if Bool.random() { return }            // 正玩别的，有一半机会不理
+            if Bool.random() { return }
         case .sleeping:
-            if Double.random(in: 0..<1) < 0.35 { return }   // 睡得太香，没醒
+            if Double.random(in: 0..<1) < 0.35 { return }
         default:
             break
         }

@@ -1,3 +1,5 @@
+// Sources/CatNest/AppDelegateMac.swift — Appdelegatemac implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 
@@ -7,7 +9,6 @@ extension AppDelegate {
 
     /// 听系统事件：睡眠 / 唤醒、屏幕黑了 / 亮了、切换桌面、换前台 App、显示器变化
     func observeSystemEvents() {
-        // 注意：睡眠、切换桌面这些通知在 NSWorkspace 自己的通知中心里，不在 NotificationCenter.default
         let ws = NSWorkspace.shared.notificationCenter
         func on(_ center: NotificationCenter, _ name: Notification.Name, _ body: @escaping @MainActor (AppDelegate) -> Void) {
             _ = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -27,7 +28,7 @@ extension AppDelegate {
 
     /// 弹一个带输入框的对话框。点"确定"返回输入的文字，点"取消"返回 nil
     func askText(title: String, message: String, text: String, ok: String, cancel: String) -> String? {
-        NSApp.activate(ignoringOtherApps: true)         // 要打字，得先把我们的 App 切到前台
+        NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message

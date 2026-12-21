@@ -1,3 +1,5 @@
+// Sources/CatNest/CatController.swift — Catcontroller implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -18,7 +20,7 @@ struct Particle {
     var y: CGFloat
     var vx: CGFloat
     var vy: CGFloat
-    var age: CGFloat        // 负数 = 还没出现（用来让几颗爱心错开时间冒出来）
+    var age: CGFloat
     var life: CGFloat
 }
 
@@ -37,18 +39,18 @@ final class CatController: NSObject, PixelMouseHandler {
     var stage: LifeStage {
         didSet { if stage != oldValue { rebuildArt() } }
     }
-    var onRightClick: (@MainActor () -> Void)?     // 右键猫：弹出信息面板
-    weak var room: Playroom?            // 柜子和玩具
+    var onRightClick: (@MainActor () -> Void)?
+    weak var room: Playroom?
     var debugSleepOnLand = false
-    var debugFast = false               // --debug-fast：动作时间缩短、更爱跳（测试用）
-    var debugPlayKind: ToyKind?         // --debug-play：落地后马上去玩这个玩具
+    var debugFast = false
+    var debugPlayKind: ToyKind?
 
     // MARK: - 显示 / 隐藏
 
-    weak var loop: GameLoop?            // 总循环（见 GameLoop.swift）
-    var courtshipCount = 0              // 和伴侣蹭了几次（满 3 次生小猫，只记在妈妈身上）
-    var kidCount = 0                    // 这只猫一共生过几个孩子（只是记一笔；限制是每一对最多 2 只）
-    var breedReadyAt = 0.0              // 陪伴时钟走到这个读数之后才能再生小猫
+    weak var loop: GameLoop?
+    var courtshipCount = 0
+    var kidCount = 0
+    var breedReadyAt = 0.0
     var isShowing: Bool { !(loop?.hiddenByUser ?? false) }
 
     // MARK: - 窗口与画面
@@ -65,7 +67,7 @@ final class CatController: NSObject, PixelMouseHandler {
     /// 一秒挪 60 次能让它占掉三成 CPU，整台电脑都跟着卡。
     static let slack = NSSize(width: 160, height: 48)
     #else
-    static let slack = NSSize.zero          // Windows 没有这个问题，窗口照旧跟着猫走
+    static let slack = NSSize.zero
     #endif
     private let view: PixelView
     let book: SpriteBook
@@ -75,67 +77,63 @@ final class CatController: NSObject, PixelMouseHandler {
 
     var activity: Activity = .airborne
     var surface: Surface = .ground
-    var pos = CGPoint.zero              // 猫脚底中心，全局屏幕坐标（单位 pt）
-    var vel = CGVector.zero             // 速度（pt/秒）
+    var pos = CGPoint.zero
+    var vel = CGVector.zero
     var facingLeft = false
     var activityStart: CFTimeInterval = 0
     var activityEnd: CFTimeInterval = 0
-    var pendingLaunch: JumpPlan?        // 蹲完之后要跳去哪
-    var pendingJumpWindow: CGWindowID?  // 走到窗口附近后要跳上去
-    var pendingClimb = false            // 走到柜子附近后要跳上去
-    var treeGoal: Int?                  // 想去猫爬架的哪个地方（一层一层蹦上去，见 CatTreeBehavior.swift）
-    var pendingTreeWalk = false         // 正走向猫爬架，到了就往上蹦
-    var pendingScratch = false          // 正走向剑麻柱，到了就磨爪子
-    var wantsCondo = false              // 正往猫窝里跳
-    var isStray = false                 // 来串门的流浪猫（不是你家的，见 AppStray.swift）
-    var isLeaving = false               // 流浪猫正要走：走到头就坐着等，不再找别的事做
-    var inCondo = false                 // 躲在猫窝里（看不见，门口露出眼睛）
-    var ignoreTreeSpot: Int?            // 刚从爬架的这一层跳起来：这次别又落回它上面
-    weak var pendingStation: Station?   // 正走向的碗 / 饮水机
-    weak var usingStation: Station?     // 正在吃 / 喝的碗 / 饮水机
-    weak var pendingTreat: TreatStick?  // 正跑过去要吃的猫条
-    weak var kibble: TreatStick?        // 正在吃的那撮猫粮（你从碗里抓给它的）
-    var actQueue: [Act] = []            // 排着队要做的小动作（吃完猫条的庆祝、睡醒后的哈欠）
-    var nextActFxAt: CFTimeInterval = 0 // 下一次冒爱心 / 音符的时间
-    var onEvent: (@MainActor (CatEvent) -> Void)?   // 发生了值得记一笔的事（记日记、发小鱼干）
-    var traits: Set<Trait> = []         // 性格（见 Journal.swift）
+    var pendingLaunch: JumpPlan?
+    var pendingJumpWindow: CGWindowID?
+    var pendingClimb = false
+    var treeGoal: Int?
+    var pendingTreeWalk = false
+    var pendingScratch = false
+    var wantsCondo = false
+    var isStray = false
+    var isLeaving = false
+    var inCondo = false
+    var ignoreTreeSpot: Int?
+    weak var pendingStation: Station?
+    weak var usingStation: Station?
+    weak var pendingTreat: TreatStick?
+    weak var kibble: TreatStick?
+    var actQueue: [Act] = []
+    var nextActFxAt: CFTimeInterval = 0
+    var onEvent: (@MainActor (CatEvent) -> Void)?
+    var traits: Set<Trait> = []
     var quirk: Quirk?
     var emotion: Emotion = .content
     var affinities: [String: Double] = [:]
     var lastPlayedToy: ToyKind?
     var recentlyStartledUntil: CFTimeInterval = 0
     var recentlyPraisedUntil: CFTimeInterval = 0
-    var favToy: ToyKind?                // 最爱的玩具
-    var wasDragged = false              // 刚被你拎过（胆小的猫落地后会躲起来）
-    var onAte: (@MainActor () -> Void)? // 吃了一顿（AppDelegate 用来记"喂过几次"）
+    var favToy: ToyKind?
+    var wasDragged = false
+    var onAte: (@MainActor () -> Void)?
     var nextJumpAllowed: CFTimeInterval = 0
-    var ignoreWindowID: CGWindowID?     // 从这个窗口跳下/掉下时，别又落回它身上
-    var skipPerchesDuringFall = false   // 主动跳回地面时，别被下方窗口/柜子/爬架截胡
+    var ignoreWindowID: CGWindowID?
+    var skipPerchesDuringFall = false
 
-    // 状态和亲密度（见 CatNeeds.swift）
     var needs = Needs()
-    var zoomiesLeft = 0                 // 疯跑还剩几趟
-    var pendingVisit = false            // 正走向鼠标，到了就坐下陪你
-    var thoughtKind: Particle.Kind?     // 头顶正在冒的小图（小鱼 / 乌云）
+    var zoomiesLeft = 0
+    var pendingVisit = false
+    var thoughtKind: Particle.Kind?
     var thoughtUntil: CFTimeInterval = 0
     var nextThoughtAt: CFTimeInterval = 0
     var lastPetBondAt: CFTimeInterval = -100
 
-    // 玩玩具（见 CatPlay.swift）
     var play: PlaySession?
-    var carrying: Toy?                  // 嘴里叼着的玩具
-    var inBox: Toy?                     // 正待在里面的纸箱
+    var carrying: Toy?
+    var inBox: Toy?
 
-    // 随成长阶段变化的尺寸（pt）
     var halfWidth: CGFloat = 30
     var catHeight: CGFloat = 60
-    var gripHeight: CGFloat = 50        // 被拎起来时，鼠标到脚底的距离
+    var gripHeight: CGFloat = 50
 
-    // 窗口快照：下落时用来判断能不能落到某个窗口顶上
     var snapshot: [WindowInfo] = []
     var snapshotTime: CFTimeInterval = -100
     var lastCoverCheck: CFTimeInterval = 0
-    var followBoostUntil: CFTimeInterval = 0   // 趴着的窗口在动 → 临时提高帧率
+    var followBoostUntil: CFTimeInterval = 0
 
     // MARK: - 动画
 
@@ -154,19 +152,18 @@ final class CatController: NSObject, PixelMouseHandler {
     private var pressPoint = CGPoint.zero
     private var drag = DragTracker()
 
-    // 更多互动（见 CatInteract.swift）
     var pressStart: CFTimeInterval = 0
-    var stroking = false                // 正在被顺毛（按住不动）
+    var stroking = false
     var strokeTicks = 0
     var nextStrokeAt: CFTimeInterval = 0
-    var dizzy = false                   // 被甩晕了，落地后冒星星
+    var dizzy = false
     var shakeTimes: [CFTimeInterval] = []
     var lastDragX: CGFloat = 0
     var lastDragRight = false
     var lastMouse = CGPoint.zero
-    var teaseTime = 0.0                 // 鼠标在旁边快速晃了多久
+    var teaseTime = 0.0
     var nextTeaseAt: CFTimeInterval = 0
-    weak var pendingFriend: CatController?   // 正走向的另一只猫
+    weak var pendingFriend: CatController?
     var thoughtEvery = 1.4
     var recentChoices: [String] = []
 
@@ -186,7 +183,6 @@ final class CatController: NSObject, PixelMouseHandler {
         view = PixelView(frame: NSRect(origin: NSPoint(x: slack.width, y: slack.height), size: size))
         super.init()
         #if canImport(AppKit) && !WINSHIM
-        // 窗口里放一个透明的大盒子，猫的画布是盒子里的一个小格子，可以在里面挪
         let box = NSView(frame: NSRect(origin: .zero, size: panel.frame.size))
         box.addSubview(view)
         panel.contentView = box
@@ -246,10 +242,10 @@ final class CatController: NSObject, PixelMouseHandler {
         }
         switch activity {
         case .dragged:
-            break                                   // 位置由鼠标事件直接更新
+            break
         case .airborne:
             integrate(dt: dt, now: now)
-            if play != nil { playAirTick(now) }     // 跳起来扑泡泡 / 够羽毛
+            if play != nil { playAirTick(now) }
         case .walking(let targetX):
             stepWalking(targetX: targetX, dt: dt, now: now)
         case .playing:
@@ -264,7 +260,7 @@ final class CatController: NSObject, PixelMouseHandler {
                     chooseNextActivity(now)
                 }
             }
-        default:                                    // 坐、舔毛、趴、睡、吃、翻肚皮
+        default:
             guard stayOnSurface(now) else { break }
             if activity == .sleeping { emitZzz(now) }
             actTick(now)
@@ -284,7 +280,7 @@ final class CatController: NSObject, PixelMouseHandler {
             case .inBox: fps = 10
             case .approach, .carry, .watch: fps = (play?.moving ?? true) ? 60 : 30
             case .leaping, .windup: fps = 60
-            default: fps = 24                   // 原地拍、闻、磨爪子、打滚
+            default: fps = 24
             }
         case .sleeping: fps = 4
         case .acting, .treating: fps = 30
@@ -325,7 +321,7 @@ final class CatController: NSObject, PixelMouseHandler {
         case .sleeping:
             key.pose = .sleep; key.frame = Int(now / 1.4) % 2; key.eyesClosed = true
         case .eating:
-            key.pose = .sniff; key.frame = Int(t * 4) % 2; key.eyesClosed = true     // 低头吃 / 喝
+            key.pose = .sniff; key.frame = Int(t * 4) % 2; key.eyesClosed = true
         case .crouching:
             key.pose = .crouch; key.frame = Int(t * 6) % 2
         case .airborne:
@@ -345,38 +341,34 @@ final class CatController: NSObject, PixelMouseHandler {
     }
 
     func render(now: CFTimeInterval) {
-        guard isShowing else {                  // 隐藏了
+        guard isShowing else {
             if panel.isVisible { panel.orderOut(nil) }
             return
         }
-        if !panel.isVisible { panel.orderFrontRegardless() }      // 显示，但不激活我们的 App
+        if !panel.isVisible { panel.orderFrontRegardless() }
         let key = spriteKey(now)
         let sprite = book.sprite(key)
 
-        // 画布跟着猫走（取整到整点，像素才清楚）；窗口只在画布快出界时才挪
         canvasOrigin = NSPoint(x: (pos.x - canvasSize.width / 2).rounded(),
                                y: (pos.y - CGFloat(CatCanvas.footY) * ps).rounded())
         placeCanvas()
 
-        // 一层一层画：箱子后半边 → 猫 → 叼着的玩具 → 箱子前半边 → 爱心等
         var items: [DrawItem] = []
         var catY: CGFloat = 0
         let boxX = CGFloat(CatCanvas.centerX - ToyKind.box.canvas.w / 2)
         if inBox != nil, let art = room?.art {
             items.append(DrawItem(image: art.sprite(ToyKey(kind: .box, variant: .boxBack)).image, x: boxX, y: 0))
-            catY = 1                                // 猫坐在箱子底上，抬高一格
+            catY = 1
         }
-        // 小动作会让整只猫挪几格（原地蹦、扭屁股）；别蹦出画布
         var off = actOffset(now)
         if case .tree(let id, _) = surface, id == CatTree.hammockID, let tree = room?.tree {
-            off.x += CGFloat(tree.hammockSway(now))              // 躺在吊床上：跟着吊床晃
+            off.x += CGFloat(tree.hammockSway(now))
         }
         off.y = min(off.y, CGFloat(max(0, CatCanvas.height - 2 - sprite.box.maxY)))
         catY += off.y
-        if !inCondo { items.append(DrawItem(image: sprite.image, x: off.x, y: catY)) }   // 在猫窝里：只看得到冒出来的 Zzz
+        if !inCondo { items.append(DrawItem(image: sprite.image, x: off.x, y: catY)) }
         var treatStep = -1
         if activity == .treating, let a = sprite.anchor, let art = room?.art {
-            // 嘴边的猫条：越吃越短
             let p = (now - activityStart) / max(0.05, activityEnd - activityStart)
             treatStep = min(2, Int(p * 3))
             let img = art.mouthStick(step: treatStep, facingLeft: facingLeft)
@@ -396,7 +388,6 @@ final class CatController: NSObject, PixelMouseHandler {
             items.append(DrawItem(image: image, x: floor(p.x), y: floor(p.y), alpha: max(0, 1 - pow(p.age / p.life, 3))))
         }
 
-        // 画面没变就不重画（睡觉时省电）
         let signature = "\(key)|\(off.x)|\(inCondo)|\(treatStep)|\(catY)|\(carrying?.kind.rawValue ?? "")|\(particles.count)"
         if signature != lastSignature || !particles.isEmpty {
             view.items = items
@@ -488,7 +479,7 @@ final class CatController: NSObject, PixelMouseHandler {
         guard isPressing else { isPressing = false; return }
         let now = CACurrentMediaTime()
         if activity != .dragged {
-            guard hypot(p.x - pressPoint.x, p.y - pressPoint.y) > 4 else { return }   // 抖一下不算拖
+            guard hypot(p.x - pressPoint.x, p.y - pressPoint.y) > 4 else { return }
             stroking = false
             beginDrag(now)
             lastDragX = p.x
@@ -496,7 +487,7 @@ final class CatController: NSObject, PixelMouseHandler {
             dizzy = false
             loop?.refreshTimer(now)
         }
-        pos = CGPoint(x: p.x, y: p.y - gripHeight)      // 拎着后颈
+        pos = CGPoint(x: p.x, y: p.y - gripHeight)
         drag.add(p, now)
         trackShake(p, now)
         render(now: now)
@@ -509,12 +500,11 @@ final class CatController: NSObject, PixelMouseHandler {
         if activity == .dragged {
             if let tree = room?.tree, tree.exists, tree.isOnCondoDoor(p),
                tree.occupant(of: CatTree.condoID, except: self) == nil {
-                droppedIntoCondo(now)                   // 放进猫窝
+                droppedIntoCondo(now)
                 requestFrame()
                 return
             }
             if let tree = room?.tree, tree.exists {
-                // 脚比某一层稍微低一点点松手，也算放到那一层上（不然很难对准）
                 for s in tree.spots where s.kind != .condo {
                     guard let r = tree.rect(of: s.id) else { continue }
                     if pos.y < r.y, pos.y > r.y - 6 * ps, pos.x > r.minX - halfWidth * 0.5, pos.x < r.maxX + halfWidth * 0.5 {
@@ -525,7 +515,7 @@ final class CatController: NSObject, PixelMouseHandler {
             }
             release(throwVelocity: drag.throwVelocity, now)
         } else if stroking {
-            stroking = false                            // 刚才是在顺毛，松手不算"单击"
+            stroking = false
         } else {
             petted(now)
         }

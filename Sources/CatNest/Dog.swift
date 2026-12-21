@@ -1,3 +1,5 @@
+// Sources/CatNest/Dog.swift — Dog implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -20,10 +22,10 @@ struct DogRecord: Codable {
     var id = UUID()
     var name: String
     var look: DogLook
-    var walkNeed = 0.8              // 想出门的程度（0...1）。刚领养回来就很想出去玩
-    var mood = 0.7                  // 心情（0...1）
-    var bond = 0.0                  // 亲密度（0...100）
-    var walks = 0                   // 一共散了几次步
+    var walkNeed = 0.8
+    var mood = 0.7
+    var bond = 0.0
+    var walks = 0
     var adoptedAt = Date()
     var lastWalkAt: Date?
 }
@@ -53,7 +55,7 @@ final class Dog: PixelMouseHandler {
     var onClick: (@MainActor (Dog) -> Void)?
     var onRightClick: (@MainActor (Dog) -> Void)?
 
-    var pos = CGPoint.zero              // 脚底中心，全局屏幕坐标（pt）
+    var pos = CGPoint.zero
     private(set) var facingLeft = false
     private var placed = false
     private(set) var act: Act = .stand
@@ -118,11 +120,10 @@ final class Dog: PixelMouseHandler {
     // MARK: - 每帧
 
     func step(now: CFTimeInterval, dt: CGFloat, floor: Floor) {
-        // 想出门的程度慢慢涨：5 个小时从 0 涨满（--debug-fast 时 90 秒）
         if !isOut {
             walkNeed = min(1, walkNeed + Double(dt) / (debugFast ? 90 : 5 * 3600))
         }
-        mood += (0.6 - mood) * min(1, Double(dt) / 1800)        // 心情慢慢回到"普通"，不会越来越差
+        mood += (0.6 - mood) * min(1, Double(dt) / 1800)
         updateParticles(dt: dt)
         if isOut { return }
 
@@ -134,7 +135,6 @@ final class Dog: PixelMouseHandler {
             placed = true
             set(.sit, now, 2)
         }
-        // 贴着地面；地面变了（全屏、Dock 变宽变窄）就跟着挪
         pos.y = floor.y
         if pos.x < lo || pos.x > hi { pos.x = min(max(pos.x, lo), hi) }
 
@@ -181,7 +181,6 @@ final class Dog: PixelMouseHandler {
         let m = NSEvent.mouseLocation
         let mouseNear = abs(m.x - pos.x) < 90 && m.y > pos.y - 20 && m.y < pos.y + 120
 
-        // 想出门：叼着绳子坐着等，偶尔叫一声
         if wantsWalk {
             if mouseNear { facingLeft = m.x < pos.x }
             if act != .bark && Double.random(in: 0..<1) < 0.22 {
@@ -192,7 +191,6 @@ final class Dog: PixelMouseHandler {
             }
             return
         }
-        // 鼠标就在旁边：转过来，坐下看着你摇尾巴
         if mouseNear && Double.random(in: 0..<1) < 0.5 {
             facingLeft = m.x < pos.x
             set(.sit, now, .random(in: 3...5))
@@ -200,7 +198,6 @@ final class Dog: PixelMouseHandler {
         }
         let r = Double.random(in: 0..<1)
         if r < 0.35 {
-            // 走到别处。有时候去闻闻一只猫
             let groundCats = room.cats.filter { $0.isShowing && abs($0.pos.y - pos.y) < 4 }
             if let cat = groundCats.randomElement(), Double.random(in: 0..<1) < 0.35 {
                 let side: CGFloat = cat.pos.x > pos.x ? -1 : 1
@@ -217,7 +214,6 @@ final class Dog: PixelMouseHandler {
         } else if r < 0.9 {
             set(.sniff, now, .random(in: 2...3))
         } else {
-            // 一阵小疯跑，跑完蹦一下
             walk(to: .random(in: lo...hi), then: .hop, now, run: true)
         }
     }
@@ -276,7 +272,6 @@ final class Dog: PixelMouseHandler {
         }
         let key = spriteKey(now)
         let sprite = book.sprite(key)
-        // 朝左时画布左右翻过来了，中心线也跟着变
         let cx = CGFloat(facingLeft ? DogArtist.width - DogArtist.centerX : DogArtist.centerX)
         let origin = NSPoint(x: (pos.x - cx * ps).rounded(), y: (pos.y - CGFloat(DogArtist.foot) * ps).rounded())
         if panel.frame.origin != origin { panel.setFrameOrigin(origin) }

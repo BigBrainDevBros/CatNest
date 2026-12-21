@@ -1,3 +1,5 @@
+// Sources/CatNest/Cabinet.swift — Cabinet implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -18,7 +20,7 @@ final class Cabinet: PixelMouseHandler {
     let ps = CatCanvas.pixelSize
 
     private(set) var isOpen = false
-    var pos = CGPoint.zero              // 底边中点
+    var pos = CGPoint.zero
     private var velY: CGFloat = 0
     private var placed = false
     private(set) var isMoving = false
@@ -33,7 +35,7 @@ final class Cabinet: PixelMouseHandler {
 
     private var isPressing = false
     private var pressPoint = CGPoint.zero
-    private var draggingToy: Toy?       // 正从置物架上往外拖的玩具
+    private var draggingToy: Toy?
 
     init(room: Playroom) {
         self.room = room
@@ -90,7 +92,6 @@ final class Cabinet: PixelMouseHandler {
         let size = CGFloat(ToyArtist.slotSize)
         for i in 0..<ToyKind.allCases.count {
             let o = ToyArtist.slotOrigin(i)
-            // 格子之间有 2 格的缝，判断时把格子往外扩 1 格，免得松手时落在缝里
             if gx >= CGFloat(o.x) - 1, gx < CGFloat(o.x) + size + 1, gy >= CGFloat(o.y) - 1, gy < CGFloat(o.y) + size + 1 {
                 return i
             }
@@ -108,11 +109,11 @@ final class Cabinet: PixelMouseHandler {
         let dx = targetX - pos.x
         let slide = 300 * dt
         pos.x = abs(dx) <= slide ? targetX : pos.x + (dx > 0 ? slide : -slide)
-        if pos.y > groundY + 0.5 {                  // 地面变低：掉下去
+        if pos.y > groundY + 0.5 {
             velY -= Physics.gravity * dt
             pos.y = max(groundY, pos.y + velY * dt)
             if pos.y == groundY { velY = 0 }
-        } else {                                    // 地面变高：直接托上来
+        } else {
             pos.y = groundY
             velY = 0
         }
@@ -172,7 +173,6 @@ final class Cabinet: PixelMouseHandler {
         panel.updatePassThrough(hitBox: isOpen ? openBox : closedBox, force: isPressing)
 
         if isOpen {
-            // 置物架在柜子正上方，左边和柜子对齐，别超出屏幕右边
             let screenMaxX = NSScreen.screens.first { $0.frame.contains(pos) }?.frame.maxX ?? .greatestFiniteMagnitude
             let x = min(leftEdge - 3 * ps, screenMaxX - shelfPanel.frame.width)
             let o = NSPoint(x: x.rounded(), y: (platform.y + 6).rounded())
@@ -199,11 +199,9 @@ final class Cabinet: PixelMouseHandler {
             let o = ToyArtist.slotOrigin(i)
             let icon = room.art.cropped(ToyKey(kind: toy.kind))
             let longest = CGFloat(max(icon.box.width, icon.box.height))
-            // 缩小倍数只用 1、1/2、1/3：这样缩小后的像素还是整齐的方块
             let scale: CGFloat = longest <= 10 ? 1 : (longest <= 20 ? 0.5 : 1.0 / 3)
             let w = CGFloat(icon.box.width) * scale, h = CGFloat(icon.box.height) * scale
             let x = (CGFloat(o.x) + (slot - w) / 2) * 2 * ps, y = (CGFloat(o.y) + (slot - h) / 2) * 2 * ps
-            // 没解锁的：淡淡的影子，右下角一条小鱼干表示"要用小鱼干换"
             items.append(DrawItem(image: icon.image, x: x.rounded() / (2 * ps), y: y.rounded() / (2 * ps), scale: scale,
                                   alpha: toy.locked ? 0.3 : 1))
             if toy.locked {
@@ -230,9 +228,9 @@ final class Cabinet: PixelMouseHandler {
     // MARK: - 鼠标
 
     func pixelMouseDown(_ v: PixelView, at p: CGPoint) {
-        if v === shelfView {                        // 在置物架上按下：把那个玩具拿出来
+        if v === shelfView {
             guard let toy = toyInSlot(at: p) else { return }
-            if toy.locked {                          // 没解锁：点一下试着用小鱼干换
+            if toy.locked {
                 room.tryUnlock(toy)
                 return
             }

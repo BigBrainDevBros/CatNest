@@ -1,3 +1,5 @@
+// Sources/CatNest/CatTree.swift — Cattree implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -15,11 +17,11 @@ struct TreeSpot {
     enum Kind { case platform, roof, condo, hammock, bed, top }
     let id: Int
     let kind: Kind
-    let piece: Int          // 买到第几块（从 0 数）才有这个地方
-    let minX: Int           // 猫能站的左右范围
+    let piece: Int
+    let minX: Int
     let maxX: Int
-    let y: Int              // 猫脚底在第几行
-    let from: Int?          // 从哪个地方蹦上来（nil = 从地上）
+    let y: Int
+    let from: Int?
 }
 
 /// 猫爬架：在商店里一块一块买，一共七块，越往上越高。
@@ -40,7 +42,7 @@ final class CatTree: PixelMouseHandler {
 
     static let maxPieces = 7
     static let canvas = (w: 44, h: 110)
-    static let anchorX = 21                 // 画布上第几格的左边线对准 pos.x（剑麻柱的正中间）
+    static let anchorX = 21
 
     /// 每一块的名字（商店里显示"下一层是什么"）
     static func pieceName(_ i: Int) -> String {
@@ -80,13 +82,12 @@ final class CatTree: PixelMouseHandler {
     private(set) var pieces: Int
     /// 爬架离"地面左端"（柜子右边）多远（pt）；nil = 默认位置
     var offset: CGFloat?
-    var pos = CGPoint.zero                  // 底座正中间（剑麻柱底下）
+    var pos = CGPoint.zero
     private var velY: CGFloat = 0
     private var placed = false
     private var groundMinX: CGFloat = 0
     private var groundMaxX: CGFloat = 0
 
-    // 毛球：一个单摆。angle = 绳子偏离竖直方向的角度（弧度），向右为正
     private var ballAngle = 0.0
     private var ballSpin = 0.0
     private var particles: [Particle] = []
@@ -97,7 +98,7 @@ final class CatTree: PixelMouseHandler {
     private let view: PixelView
     private var baseKey = ""
     private var baseImage: CGImage?
-    private var mask: PixelGrid?             // 现在画出来的样子，用来判断鼠标点没点在爬架上
+    private var mask: PixelGrid?
     private var ballCache: [Int: CGImage] = [:]
 
     private var isPressing = false
@@ -223,7 +224,7 @@ final class CatTree: PixelMouseHandler {
             let slide = 300 * dt
             pos.x = abs(dx) <= slide ? wantX : pos.x + (dx > 0 ? slide : -slide)
         }
-        if pos.y > ground.y + 0.5 {                 // 地面变低（进了全屏）：掉下去
+        if pos.y > ground.y + 0.5 {
             velY -= Physics.gravity * dt
             pos.y = max(ground.y, pos.y + velY * dt)
             if pos.y == ground.y { velY = 0 }
@@ -232,14 +233,12 @@ final class CatTree: PixelMouseHandler {
             velY = 0
         }
 
-        // 毛球：单摆 + 一点阻力
         if hasBall {
-            let g = 9.0 * 9.0                        // 摆得快一点，看起来更轻
+            let g = 9.0 * 9.0
             ballSpin += (-g * sin(ballAngle) - 1.6 * ballSpin) * Double(dt)
             ballAngle = clamp(ballAngle + ballSpin * Double(dt), -1.1, 1.1)
             if abs(ballSpin) < 0.02 && abs(ballAngle) < 0.01 { ballSpin = 0; ballAngle = 0 }
         }
-        // 小星星、剑麻碎屑
         if !particles.isEmpty {
             for i in particles.indices {
                 particles[i].age += dt
@@ -281,7 +280,6 @@ final class CatTree: PixelMouseHandler {
         if panel.frame.origin != frameOrigin { panel.setFrameOrigin(frameOrigin) }
         if !panel.isVisible { panel.orderFrontRegardless() }
 
-        // 猫窝门口的眼睛：有猫在里面醒着就睁眼（偶尔眨一下），睡着了就闭眼
         var eyes = 0
         if let c = room.cats.first(where: { $0.inCondo }) {
             let blink = Int(now * 10) % 37 == 0
@@ -353,7 +351,6 @@ final class CatTree: PixelMouseHandler {
         let tops = [12, 30, 45, 59, 73, 87, 101]
         let trunkTop = tops[min(pieces, maxPieces) - 1]
 
-        // 剑麻柱：一圈一圈缠着麻绳
         var trunk = Part()
         trunk.roundRect(19, foot + 2, 22, trunkTop, radius: 0) { x, y in
             if y % 3 == 0 { return .sisalDark }
@@ -361,7 +358,6 @@ final class CatTree: PixelMouseHandler {
         }
         g.stamp(trunk, outline: .full)
 
-        // 底座：一块厚木板，两头有小脚
         var base = Part()
         base.rect(6, foot + 1, 36, foot + 2, .wood)
         base.rect(7, foot + 2, 35, foot + 2, .woodLight)
@@ -377,52 +373,51 @@ final class CatTree: PixelMouseHandler {
             g.stamp(p, outline: .full)
         }
 
-        platform(5, 23, top: 14)                                  // 1 矮平台
+        platform(5, 23, top: 14)
 
-        if pieces >= 2 {                                          // 2 小猫窝：一个铺地毯的小箱子，圆门
+        if pieces >= 2 {
             var box = Part()
             box.roundRect(21, 16, 37, 28, radius: 0) { x, y in
                 if (x - 26) * (x - 26) + 0 < 0 { return .cloth }
                 return (x + y) % 7 == 0 ? .clothDark : .cloth
             }
             g.stamp(box, outline: .full)
-            // 圆门：黑漆漆的洞
             for y in 17...24 {
                 for x in 26...32 {
                     let dx = Double(x) - 29, dy = Double(y) - 20.5
                     if y <= 21 || dx * dx / 12.5 + dy * dy / 12.5 <= 1.05 { g[x, y] = .outline }
                 }
             }
-            if eyes == 1 {                                        // 黑暗里两只发光的眼睛
+            if eyes == 1 {
                 g[28, 20] = .goldLight; g[30, 20] = .goldLight
                 g[28, 21] = .gold; g[30, 21] = .gold
-            } else if eyes == 2 {                                 // 闭着眼：两条弯弯的线
+            } else if eyes == 2 {
                 g[27, 20] = .mouseGray; g[28, 20] = .mouseGray
                 g[30, 20] = .mouseGray; g[31, 20] = .mouseGray
             }
-            platform(20, 38, top: 30)                             // 猫窝的屋顶也能站
+            platform(20, 38, top: 30)
         }
 
-        if pieces >= 3 {                                          // 3 吊床平台
+        if pieces >= 3 {
             platform(4, 22, top: 45)
             var ham = Part()
             let s = sway
-            ham.line(6, 43, 8 + s, 36, .woodDark)                 // 两根绳子
+            ham.line(6, 43, 8 + s, 36, .woodDark)
             ham.line(17, 43, 15 + s, 36, .woodDark)
             g.stamp(ham, outline: .none)
-            var cloth = Part()                                    // 布兜
+            var cloth = Part()
             cloth.rect(8 + s, 36, 15 + s, 36, .yarnLight)
             cloth.rect(9 + s, 35, 14 + s, 35, .yarn)
             cloth.rect(10 + s, 34, 13 + s, 34, .yarnDark)
             g.stamp(cloth, outline: .full)
         }
 
-        if pieces >= 4 {                                          // 4 毛球平台（毛球单独画，会荡）
+        if pieces >= 4 {
             platform(20, 38, top: 59)
-            g[ballAnchor.x, ballAnchor.y] = .woodDark             // 挂钩
+            g[ballAnchor.x, ballAnchor.y] = .woodDark
         }
 
-        if pieces >= 5 {                                          // 5 瞭望台：边上有一圈小栏杆
+        if pieces >= 5 {
             platform(6, 22, top: 73)
             var rail = Part()
             for x in stride(from: 6, through: 22, by: 4) { rail.rect(x, 74, x, 76, .woodDark) }
@@ -430,7 +425,7 @@ final class CatTree: PixelMouseHandler {
             g.stamp(rail, outline: .none)
         }
 
-        if pieces >= 6 {                                          // 6 软垫床：粉色的圆边小床
+        if pieces >= 6 {
             platform(20, 36, top: 87)
             var bed = Part()
             bed.rect(22, 88, 34, 88, .pink)
@@ -440,7 +435,7 @@ final class CatTree: PixelMouseHandler {
             g[21, 90] = .heartLight; g[35, 90] = .heartLight
         }
 
-        if pieces >= 7 {                                          // 7 顶层王座：金边平台 + 小旗子
+        if pieces >= 7 {
             var top = Part()
             top.rect(13, 100, 29, 100, .woodDark)
             top.roundRect(13, 101, 29, 101, radius: 0) { x, _ in x % 3 == 0 ? .goldLight : .gold }
@@ -489,13 +484,13 @@ final class CatTree: PixelMouseHandler {
             return
         }
         guard hypot(p.x - pressPoint.x, p.y - pressPoint.y) < 6 else { return }
-        if nearBall(p) {                                          // 点毛球：荡起来，猫会过来拍
+        if nearBall(p) {
             swatBall(p.x < ballPoint.x ? 1 : -1)
             room.ballPoked()
         } else if isOnCondoDoor(p), let c = room.cats.first(where: { $0.inCondo }) {
-            c.knockedOnCondo(CACurrentMediaTime())                // 敲敲猫窝：猫探头出来
+            c.knockedOnCondo(CACurrentMediaTime())
         } else {
-            room.treeClicked()                                    // 点爬架：叫一只闲着的猫上来玩
+            room.treeClicked()
         }
     }
 

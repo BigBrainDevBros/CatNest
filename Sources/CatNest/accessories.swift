@@ -1,3 +1,5 @@
+// Sources/CatNest/accessories.swift — Accessories implementation.
+
 import Foundation
 #if canImport(CoreGraphics)
 import CoreGraphics

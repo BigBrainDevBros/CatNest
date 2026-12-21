@@ -1,3 +1,5 @@
+// Sources/CatNest/themes.swift — Themes implementation.
+
 import Foundation
 
 enum RoomTheme: String, Codable, CaseIterable {

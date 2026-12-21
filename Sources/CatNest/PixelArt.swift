@@ -1,3 +1,5 @@
+// Sources/CatNest/PixelArt.swift — Pixelart implementation.
+
 #if canImport(CoreGraphics)
 import CoreGraphics
 #endif
@@ -11,7 +13,6 @@ enum Ink: UInt8, CaseIterable {
     case eye, lid, nose, innerEar, blush, tongue
     case bowl, bowlDark, bowlRim, food, foodLight
     case heart, heartLight, zzz
-    // 玩具和家具用的颜料
     case yarn, yarnDark, yarnLight
     case gold, goldDark, goldLight
     case mouseGray, mouseDark, pink
@@ -24,7 +25,6 @@ enum Ink: UInt8, CaseIterable {
     case leaf, leafDark, cloth, clothDark
     case plastic, plasticDark, bubble, bubbleShine
     case shelf, shelfDark, slot, sparkle, note
-    // 小狗和遛狗的草地用的颜料
     case fur, furShade, furCream, dogNose, collar, collarTag
     case sky, skyLight, cloud, cloudShade, hill, hillDark, grass, grassDark, grassLight
     case dirt, dirtDark, flowerY, flowerW, flowerP, trunk, trunkDark, ball, ballLine
@@ -53,7 +53,7 @@ struct Part {
             for x in x0...x1 {
                 let dx = min(x - x0, x1 - x)
                 let dy = min(y - y0, y1 - y)
-                if dx + dy < radius { continue }      // 切掉四个角
+                if dx + dy < radius { continue }
                 add(x, y, ink(x, y))
             }
         }
@@ -94,8 +94,8 @@ struct Part {
 
 /// 描边方式
 enum OutlineMode {
-    case full        // 描边会盖住之前画的东西（用来画出头和身体之间的分界线）
-    case silhouette  // 只在空白处描边（腿和身体会自然连在一起）
+    case full
+    case silhouette
     case none
 }
 
@@ -189,7 +189,6 @@ struct PixelGrid {
     /// 生成一张 1 格 = 1 像素的小图。显示时再用"最近邻"放大，保持像素颗粒感。
     func makeImage(palette: Palette) -> CGImage {
         #if !canImport(CoreGraphics)
-        // Windows：直接拼出 0xAARRGGBB 的像素（第 0 行在最上面）
         var px = [UInt32](repeating: 0, count: width * height)
         for y in 0..<height {
             for x in 0..<width {
@@ -207,7 +206,7 @@ struct PixelGrid {
                 let ink = cells[y * width + x]
                 if ink == .clear { continue }
                 let (r, g, b) = palette.color(ink).bytes
-                let row = height - 1 - y          // 图片的第 0 行在最上面，我们的 y=0 在最下面
+                let row = height - 1 - y
                 let i = (row * width + x) * 4
                 bytes[i] = r; bytes[i + 1] = g; bytes[i + 2] = b; bytes[i + 3] = 255
             }

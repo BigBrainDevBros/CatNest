@@ -1,3 +1,5 @@
+// Sources/CatNest/Feeder.swift — Feeder implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -46,12 +48,12 @@ final class Station: PixelMouseHandler {
     /// 正在用（或正走过来要用）的猫
     weak var user: CatController?
 
-    var pos = CGPoint.zero              // 底边中点（碗的正中间）
+    var pos = CGPoint.zero
     private var velY: CGFloat = 0
     private var placed = false
     private(set) var isMoving = false
     private var wiggleUntil: CFTimeInterval = 0
-    private var dispenseAt: CFTimeInterval?       // 碗空了：过一会儿粮仓往碗里补粮
+    private var dispenseAt: CFTimeInterval?
 
     private let panel: PetPanel
     private let view: PixelView
@@ -59,7 +61,7 @@ final class Station: PixelMouseHandler {
     private var shownKey = ""
     private var isPressing = false
     private var pressPoint = CGPoint.zero
-    private var scoop: TreatStick?      // 这次按住从碗里抓出来的一撮猫粮
+    private var scoop: TreatStick?
 
     init(kind: Kind, room: Playroom, level: Double, upgrade: Int = 0, stock: Double = 0) {
         self.kind = kind
@@ -67,7 +69,6 @@ final class Station: PixelMouseHandler {
         self.level = min(max(level, 0), 1)
         self.upgrade = min(max(upgrade, 0), Self.maxUpgrade(kind))
         self.stock = max(0, stock)
-        // 窗口按满级的大小建，升级时就不用改窗口大小了（空的地方鼠标会穿过去）
         let (w, h) = Self.canvas(kind, upgrade: Self.maxUpgrade(kind))
         let size = NSSize(width: CGFloat(w) * CatCanvas.pixelSize, height: CGFloat(h) * CatCanvas.pixelSize)
         panel = PetPanel(size: size, level: PetPanel.Layer.toys)
@@ -143,7 +144,7 @@ final class Station: PixelMouseHandler {
         }
         isMoving = abs(dx) > 0.5 || velY != 0
 
-        scheduleDispense()                           // 读存档后碗本来就是空的，也要补
+        scheduleDispense()
         if let t = dispenseAt, now >= t {
             dispenseAt = nil
             let need = 1 - level
@@ -169,7 +170,6 @@ final class Station: PixelMouseHandler {
         if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
         if !panel.isVisible { panel.orderFrontRegardless() }
 
-        // 剩余量分成几档来画，档位变了才重画
         let steps = kind == .food ? 3 : Self.tankRows(upgrade) - 1
         let step = level <= 0.01 ? 0 : max(1, Int((level * Double(steps)).rounded()))
         let stockStep = capacity > 0 ? Int((stock / Double(capacity) * Double(Self.windowRows(upgrade))).rounded(.up)) : 0
@@ -218,30 +218,29 @@ final class Station: PixelMouseHandler {
         switch kind {
         case .food:
             let cx = Int(anchor(.food))
-            if upgrade > 0 {                        // 先画碗后面的粮仓，再把碗盖在前面
+            if upgrade > 0 {
                 var hopper = Part()
-                let left = cx - 15, right = cx - 7          // 粮仓宽 9 格，在碗的左边
+                let left = cx - 15, right = cx - 7
                 let bottom = foot + 2, top = bottom + hopperRows(upgrade) - 1
-                hopper.rect(left + 1, foot, right - 1, foot + 1, .plasticDark)       // 底座
+                hopper.rect(left + 1, foot, right - 1, foot + 1, .plasticDark)
                 let winL = left + 2, winR = right - 2
                 hopper.roundRect(left, bottom, right, top, radius: 0) { x, y in
-                    let row = y - bottom - 1                 // 小窗从粮仓第二行开始
+                    let row = y - bottom - 1
                     if x >= winL && x <= winR && row >= 0 && row < windowRows(upgrade) {
                         if row < stockStep { return (x + y) % 2 == 0 ? .food : .foodLight }
                         return x == winL ? .bubbleShine : .bubble
                     }
-                    if x == right { return .plasticDark }   // 右边一条阴影
+                    if x == right { return .plasticDark }
                     return .plastic
                 }
-                hopper.rect(left - 1, top + 1, right + 1, top + 1, .plasticDark)     // 盖子
-                hopper.rect(left + 3, top + 2, right - 3, top + 2, .gold)            // 盖子上的小把手
-                hopper.rect(right + 1, foot + 3, right + 2, foot + 3, .plasticDark)  // 出粮口，通到碗里
+                hopper.rect(left - 1, top + 1, right + 1, top + 1, .plasticDark)
+                hopper.rect(left + 3, top + 2, right - 3, top + 2, .gold)
+                hopper.rect(right + 1, foot + 3, right + 2, foot + 3, .plasticDark)
                 hopper.add(right + 3, foot + 3, .plasticDark)
                 g.stamp(hopper, outline: .full)
-                // 等级小灯：几级亮几颗
                 for i in 0..<min(upgrade, 5) { g[left + 2 + i % 5, bottom] = .goldLight }
             }
-            var p = Part()                          // 蓝色的碗，猫粮堆得越高表示越多
+            var p = Part()
             p.rect(cx - 4, foot, cx + 3, foot, .bowlDark)
             p.rect(cx - 5, foot + 1, cx + 4, foot + 1, .bowl)
             p.rect(cx - 5, foot + 2, cx + 4, foot + 2, .bowlRim)
@@ -250,17 +249,16 @@ final class Station: PixelMouseHandler {
                 for x in rows[i].0...rows[i].1 { p.add(x, foot + 3 + i, (x + i) % 2 == 0 ? .food : .foodLight) }
             }
             g.stamp(p, outline: .full)
-        case .water:                                // 下面是接水的小盆，上面是透明水箱，水位看得见
+        case .water:
             let cx = w / 2
             let rows = tankRows(upgrade)
             var p = Part()
             p.rect(cx - 6, foot, cx + 5, foot, .plasticDark)
             p.rect(cx - 6, foot + 1, cx + 5, foot + 2, .plastic)
             p.rect(cx - 5, foot + 3, cx + 4, foot + 3, step > 0 ? .bubble : .plasticDark)
-            // 大水箱更宽一点
             let half = upgrade > 0 ? 4 : 3
             p.roundRect(cx - half, foot + 4, cx + half - 1, foot + 3 + rows, radius: 0) { x, y in
-                if upgrade > 0 && (y - foot - 4) % 5 == 4 && x == cx - half { return .plasticDark }   // 刻度线
+                if upgrade > 0 && (y - foot - 4) % 5 == 4 && x == cx - half { return .plasticDark }
                 return y - (foot + 4) < step ? .bubble : .bubbleShine
             }
             p.rect(cx - 2, foot + 4 + rows, cx + 1, foot + 5 + rows, .plasticDark)
@@ -281,7 +279,7 @@ final class Station: PixelMouseHandler {
         guard isPressing, kind == .food else { return }
         if scoop == nil {
             guard hypot(p.x - pressPoint.x, p.y - pressPoint.y) > 4 else { return }
-            guard level >= 0.05 else {                  // 碗是空的：晃一下，什么也抓不到
+            guard level >= 0.05 else {
                 isPressing = false
                 wiggleUntil = CACurrentMediaTime() + 0.3
                 room.requestFrame()
@@ -289,7 +287,7 @@ final class Station: PixelMouseHandler {
             }
             let take = min(portion, level)
             level = max(0, level - take)
-            scheduleDispense()                          // 有喂食器的话，碗空了会自己补
+            scheduleDispense()
             scoop = room.treats.scoopKibble(at: p, amount: take / portion)
         }
         scoop?.moveHeld(to: p)

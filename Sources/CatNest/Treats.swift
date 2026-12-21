@@ -1,3 +1,5 @@
+// Sources/CatNest/Treats.swift — Treats implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -19,10 +21,10 @@ enum TreatArt {
 
     /// 一根竖着的猫条：下面是封口，上面是撕开的口
     private static func upright(_ p: inout Part, x: Int, y: Int) {
-        p.rect(x, y, x + 1, y, .yarnDark)                       // 封口
-        p.rect(x, y + 1, x + 1, y + 7, .fishOrange)             // 管身
-        p.rect(x, y + 3, x + 1, y + 4, .goldLight)              // 标签
-        p.rect(x, y + 8, x + 1, y + 8, .bubbleShine)            // 撕开的口
+        p.rect(x, y, x + 1, y, .yarnDark)
+        p.rect(x, y + 1, x + 1, y + 7, .fishOrange)
+        p.rect(x, y + 3, x + 1, y + 4, .goldLight)
+        p.rect(x, y + 8, x + 1, y + 8, .bubbleShine)
     }
 
     /// 墙上的小架子 + 上面还剩的猫条
@@ -30,11 +32,10 @@ enum TreatArt {
         let (w, h) = shelfSize
         var g = PixelGrid(width: w, height: h)
         var p = Part()
-        // 两个三角形的托架
         for bx in [5, w - 7] {
             for r in 0..<3 { p.rect(bx, 1 + r, bx + r, 1 + r, .woodDark) }
         }
-        p.rect(2, 4, w - 3, 4, .wood)                           // 木板
+        p.rect(2, 4, w - 3, 4, .wood)
         p.rect(2, 5, w - 3, 5, .woodLight)
         g.stamp(p, outline: .full)
         var sticks = Part()
@@ -67,7 +68,6 @@ enum TreatArt {
         var g = PixelGrid(width: w, height: h)
         var p = Part()
         let y = ToyArtist.foot, cx = w / 2
-        // 每一粒是 (x, y, 亮不亮)，按"吃的顺序"倒着排：最后几粒最后才被吃掉
         let grains: [(Int, Int, Bool)] = [(-1, 0, false), (1, 0, true), (-3, 0, true), (3, 0, false),
                                           (0, 1, true), (-2, 1, false), (2, 1, true)]
         let keep = [7, 4, 2][min(max(step, 0), 2)]
@@ -108,9 +108,9 @@ final class TreatStick: PixelMouseHandler {
 
     unowned let room: Playroom
     private(set) var state: State
-    var pos: CGPoint                    // 底边中点
+    var pos: CGPoint
     var vel = CGVector.zero
-    weak var claimedBy: CatController?  // 正跑过来的猫
+    weak var claimedBy: CatController?
     let ps = CatCanvas.pixelSize
 
     private let panel: PetPanel
@@ -148,7 +148,7 @@ final class TreatStick: PixelMouseHandler {
                 room.treats.stickLanded(self)
             }
         case .resting:
-            if pos.y > ground.y + 0.5 { state = .falling } else { pos.y = ground.y }   // 地面变了（进出全屏）
+            if pos.y > ground.y + 0.5 { state = .falling } else { pos.y = ground.y }
         case .held, .served, .gone:
             break
         }
@@ -215,7 +215,7 @@ final class TreatStick: PixelMouseHandler {
     }
 
     func moveHeld(to p: CGPoint) {
-        pos = CGPoint(x: p.x, y: p.y - (isKibble ? 3 : 6) * ps)   // 鼠标捏在猫条中间 / 猫粮上面
+        pos = CGPoint(x: p.x, y: p.y - (isKibble ? 3 : 6) * ps)
         drag.add(p, CACurrentMediaTime())
         render(hidden: room.hidden)
     }
@@ -251,7 +251,7 @@ final class TreatStick: PixelMouseHandler {
 @MainActor
 final class TreatShelf: PixelMouseHandler {
     static let perDay = 3
-    static let price = 30               // 用小鱼干买一根要多少条
+    static let price = 30
 
     unowned let room: Playroom
     let ps = CatCanvas.pixelSize
@@ -262,7 +262,7 @@ final class TreatShelf: PixelMouseHandler {
     /// 离开了架子、还没被吃掉的猫条
     private(set) var sticks: [TreatStick] = []
 
-    private var pos = CGPoint.zero      // 架子底边中点
+    private var pos = CGPoint.zero
     private var placed = false
     private let panel: PetPanel
     private let view: PixelView
@@ -270,7 +270,7 @@ final class TreatShelf: PixelMouseHandler {
     private var shownCount = -1
     private var isPressing = false
     private var pressPoint = CGPoint.zero
-    private var picked: TreatStick?     // 这次按住鼠标从架子上拿下来的那根
+    private var picked: TreatStick?
     private var nextDayCheck: CFTimeInterval = 0
     private var nextCallAt: CFTimeInterval = 0
     private var wiggleUntil: CFTimeInterval = 0
@@ -283,7 +283,7 @@ final class TreatShelf: PixelMouseHandler {
         if savedDay == today, let n = saved {
             count = min(max(n, 0), Self.perDay)
         } else {
-            count = Self.perDay                 // 新的一天（或者第一次）：补满三根
+            count = Self.perDay
         }
         day = today
         let size = NSSize(width: CGFloat(TreatArt.shelfSize.w) * ps, height: CGFloat(TreatArt.shelfSize.h) * ps)
@@ -324,7 +324,7 @@ final class TreatShelf: PixelMouseHandler {
         }
         pos = CGPoint(x: approach(pos.x, target.x, 300), y: approach(pos.y, target.y, 900))
 
-        if now >= nextDayCheck {                    // 过了半夜十二点：补满
+        if now >= nextDayCheck {
             nextDayCheck = now + 20
             let today = Self.today()
             if today != day {
@@ -336,7 +336,7 @@ final class TreatShelf: PixelMouseHandler {
         }
         for stick in sticks { stick.step(dt: dt, ground: ground) }
         sticks.removeAll { $0.state == .gone }
-        if now >= nextCallAt, let stick = freeStick {     // 地上有没人管的猫条：每秒喊一次猫
+        if now >= nextCallAt, let stick = freeStick {
             nextCallAt = now + 1
             callCat(for: stick, now)
         }
@@ -391,13 +391,13 @@ final class TreatShelf: PixelMouseHandler {
         if count == 0, onBuyRequest?() == true { count = 1 }
         let slot = CGFloat(TreatArt.slotsX[max(0, min(count, TreatArt.slotsX.count) - 1)] - TreatArt.shelfSize.w / 2 + 1) * ps
         guard let stick = take(at: CGPoint(x: pos.x + slot, y: pos.y + 6 * ps), state: .falling) else {
-            wiggleUntil = CACurrentMediaTime() + 0.3            // 空了：晃一下
+            wiggleUntil = CACurrentMediaTime() + 0.3
             Log.debug("猫条今天发完了，小鱼干也没买成")
             room.requestFrame()
             return
         }
         Log.debug("猫条掉下来了（架子上还剩 \(count) 根）")
-        let left = room.ground.maxX - pos.x - .random(in: 30...90)   // 落在碗左边一点
+        let left = room.ground.maxX - pos.x - .random(in: 30...90)
         stick.vel = CGVector(dx: left / 0.45, dy: 260)
         room.requestFrame()
     }

@@ -1,3 +1,5 @@
+// Sources/CatNest/GameLoop.swift — Gameloop implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -104,10 +106,10 @@ final class GameLoop: NSObject {
 
     private func tick() {
         let now = CACurrentMediaTime()
-        let dt = CGFloat(min(max(now - lastTick, 0), 0.25))   // 卡顿后别一下子瞬移
+        let dt = CGFloat(min(max(now - lastTick, 0), 0.25))
         lastTick = now
         if isRunning && !NSScreen.screens.isEmpty {
-            room.step(now: now, dt: dt)                 // 先动玩具，再动猫（猫要看玩具在哪）
+            room.step(now: now, dt: dt)
             cats.forEach { $0.step(now: now, dt: dt) }
             room.render(now: now)
             cats.forEach { $0.render(now: now) }
@@ -130,10 +132,8 @@ final class GameLoop: NSObject {
     func refreshTimer(_ now: CFTimeInterval = CACurrentMediaTime()) {
         var fps = 0.0
         if isRunning {
-            fps = max(2, room.wantsFPS)             // 至少 2 帧：状态值要一直走，睡觉时更省电
+            fps = max(2, room.wantsFPS)
             for cat in cats { fps = max(fps, cat.desiredFPS(now)) }
-            // 安静模式不再压帧率：猫会自己变懒（多睡、少走），真在走路、被拖着的时候照样流畅。
-            // 以前压到 4 帧，开着 Teams 之类就一直一卡一卡的。
             if lowPowerMode && !cats.contains(where: { $0.activity == .dragged }) {
                 fps = min(fps, 15)
             }
@@ -145,7 +145,6 @@ final class GameLoop: NSObject {
         timerFPS = fps
         Log.debug(String(format: "帧率 → %.0f fps", fps))
         guard fps > 0 else { return }
-        // tolerance：允许系统稍微合并唤醒，省电
         timer = makeTimer(1 / fps, tolerance: 0.1 / fps) { [unowned self] in self.tick() }
     }
 

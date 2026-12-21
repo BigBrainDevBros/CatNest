@@ -1,3 +1,5 @@
+// Sources/CatNest/WinStub.swift — Winstub implementation.
+
 #if WINSHIM && !os(Windows)
 import Foundation
 #if canImport(QuartzCore)
@@ -6,13 +8,6 @@ import QuartzCore
 #if canImport(CoreGraphics)
 import CoreGraphics
 #endif
-
-// =============================================================================
-// 空壳后端：只在 Mac 上跑 scripts/check-windows.sh 做类型检查时用。
-// 函数名、参数、返回值必须和 WinBackend.swift（真正调用 Win32 的那份）完全一样，
-// 这样 Mac 上类型检查通过，就说明 WinKit 和共用代码调用后端的方式是对的。
-// 这里的函数什么都不做，永远不会真的运行。
-// =============================================================================
 
 enum Backend {
     nonisolated(unsafe) static var scale: CGFloat = 1

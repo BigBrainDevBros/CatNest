@@ -1,3 +1,5 @@
+// Sources/CatNest/progression.swift — Progression implementation.
+
 import Foundation
 
 enum BadgeID: String, Codable, CaseIterable {

@@ -1,3 +1,5 @@
+// Sources/CatNest/PixelInput.swift — Pixelinput implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -10,9 +12,9 @@ import CoreGraphics
 /// 要画的一张小图
 struct DrawItem {
     var image: CGImage
-    var x: CGFloat          // 左下角位置，单位：像素格
+    var x: CGFloat
     var y: CGFloat
-    var scale: CGFloat = 1  // 1 = 图片的一个像素占一个格子
+    var scale: CGFloat = 1
     var alpha: CGFloat = 1
 }
 
@@ -106,7 +108,6 @@ extension PetPanel {
         let gy = Int(floor((m.y - frame.minY) / ps))
         var over = force
         if !over && isVisible {
-            // 鼠标周围 1 格也算，免得边缘点不中
             outer: for dy in -1...1 {
                 for dx in -1...1 where hit(gx + dx, gy + dy) {
                     over = true

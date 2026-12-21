@@ -1,3 +1,5 @@
+// Sources/CatNest/settingspanel.swift — Settingspanel implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 import ServiceManagement

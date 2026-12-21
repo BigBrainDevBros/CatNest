@@ -1,3 +1,5 @@
+// Sources/CatNest/emotionengine.swift — Emotionengine implementation.
+
 import Foundation
 
 enum Emotion: String, Codable, CaseIterable {
@@ -163,7 +165,6 @@ enum EmotionEngine {
         var bias = BehaviorBias()
         let phase = DayPhase.from(hour: hour)
 
-        // Subtle crepuscular and circadian ambient rhythm without disrupting desktop workflow
         switch phase {
         case .dawn, .dusk:
             bias.play *= 1.12

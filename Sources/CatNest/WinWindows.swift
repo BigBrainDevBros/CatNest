@@ -1,3 +1,5 @@
+// Sources/CatNest/WinWindows.swift — Winwindows implementation.
+
 #if !canImport(AppKit) || WINSHIM
 import Foundation
 #if canImport(QuartzCore)
@@ -7,15 +9,8 @@ import QuartzCore
 import CoreGraphics
 #endif
 
-// =============================================================================
-// WinKit 第二部分：屏幕、鼠标事件、视图、窗口、应用。
-//
-// 坐标约定跟 Mac 一模一样：单位是"点"，原点在主屏幕左下角，y 向上。
-// Windows 的坐标（像素、原点在左上角、y 向下）只在 Backend 里出现，WinKit 和共用代码都看不到。
-// =============================================================================
-
 /// 后端需要的几个小类型（WinBackend.swift 和 WinStub.swift 都用）
-typealias WinHandle = UInt                  // 窗口句柄（HWND 的数值）
+typealias WinHandle = UInt
 
 enum WinMouse {
     case leftDown, leftUp, rightDown, moved, dragged, exited, scroll
@@ -27,14 +22,14 @@ enum WinSystemEvent {
 }
 
 struct WinScreenInfo {
-    var frame: CGRect           // 整块屏幕（点，Mac 坐标）
-    var visible: CGRect         // 去掉任务栏以后
+    var frame: CGRect
+    var visible: CGRect
     var scale: CGFloat
 }
 
 /// 托盘菜单里的一项
 struct WinMenuEntry {
-    var id: Int                 // 0 = 分隔线
+    var id: Int
     var title: String
     var enabled = true
     var checked = false
@@ -90,7 +85,7 @@ final class NSEvent {
         static let mouseMoved = EventTypeMask(rawValue: 8)
         static let leftMouseDragged = EventTypeMask(rawValue: 16)
         static let scrollWheel = EventTypeMask(rawValue: 32)
-        static let keyDown = EventTypeMask(rawValue: 64)    // 按键：Windows 版暂时不发（Esc 关商店只在 Mac 上有）
+        static let keyDown = EventTypeMask(rawValue: 64)
 
         static func of(_ t: EventType) -> EventTypeMask {
             switch t {
@@ -105,10 +100,10 @@ final class NSEvent {
     }
 
     let type: EventType
-    let locationInWindow: NSPoint       // 窗口里的位置（点，原点在窗口左下角）
+    let locationInWindow: NSPoint
     weak var window: NSWindow?
     let scrollingDeltaY: CGFloat
-    var keyCode: UInt16 { 0 }          // 只有键盘事件才有，鼠标事件永远是 0
+    var keyCode: UInt16 { 0 }
 
     init(type: EventType, locationInWindow: NSPoint, window: NSWindow?, scrollingDeltaY: CGFloat = 0) {
         self.type = type
@@ -120,7 +115,6 @@ final class NSEvent {
     /// 鼠标现在在屏幕上的位置
     static var mouseLocation: NSPoint { Backend.mouseLocation() }
 
-    // "监听"：Mac 上用来实现"点面板外面就关掉"
     final class Monitor {
         let mask: EventTypeMask
         let global: ((NSEvent) -> Void)?
@@ -260,7 +254,7 @@ class NSWindow {
     let handle: WinHandle
     private(set) var frame: NSRect
     private(set) var isVisible = false
-    var orderStamp = 0                  // 越大越靠前（同一层里，后 orderFront 的盖住先的）
+    var orderStamp = 0
 
     var contentView: NSView? {
         didSet {
@@ -277,7 +271,6 @@ class NSWindow {
     var ignoresMouseEvents = false {
         didSet { if ignoresMouseEvents != oldValue { Backend.setClickThrough(handle, ignoresMouseEvents) } }
     }
-    // 下面这些 Mac 上有用，Windows 上照收不误、什么也不做
     var isOpaque = false
     var backgroundColor: NSColor = .clear
     var hasShadow = false
@@ -324,7 +317,7 @@ class NSWindow {
         orderStamp = WinKit.nextStamp()
         if !isVisible {
             isVisible = true
-            WinKit.render(self)             // 先画好再显示，免得闪一下空白
+            WinKit.render(self)
             Backend.setVisible(handle, true)
         }
         WinKit.restack()
@@ -353,18 +346,18 @@ class NSPanel: NSWindow {}
 final class PetPanel: NSPanel {
     /// 窗口层级：数字大的盖住数字小的
     enum Layer {
-        static let toys = NSWindow.Level(rawValue: 3)        // 玩具、柜子
-        static let cat = NSWindow.Level(rawValue: 4)         // 猫在玩具前面
-        static let top = NSWindow.Level(rawValue: 5)         // 置物架
-        static let held = NSWindow.Level(rawValue: 6)        // 被你拎着的玩具
-        static let menu = NSWindow.Level(rawValue: 7)        // 右键弹出的信息面板
+        static let toys = NSWindow.Level(rawValue: 3)
+        static let cat = NSWindow.Level(rawValue: 4)
+        static let top = NSWindow.Level(rawValue: 5)
+        static let held = NSWindow.Level(rawValue: 6)
+        static let menu = NSWindow.Level(rawValue: 7)
     }
 
     init(size: NSSize, level: NSWindow.Level) {
         super.init(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
         self.level = level
-        ignoresMouseEvents = true           // 默认让点击穿透；鼠标移到东西上时再打开
+        ignoresMouseEvents = true
     }
 }
 
@@ -438,7 +431,7 @@ enum WinKit {
     private static var windows: [WinHandle: WeakWindow] = [:]
     private static var dirty: [WinHandle: WeakWindow] = [:]
     private static var stamp = 0
-    private static var pressed: NSWindow?           // 按下左键时在哪个窗口（拖动、松手都交给它）
+    private static var pressed: NSWindow?
     private static var hovered: NSWindow?
     private static var clickWatch: Timer?
     private static var lastButtons = (left: false, right: false)
@@ -543,7 +536,6 @@ enum WinKit {
         let leftPressed = now.left && !lastButtons.left
         let rightPressed = now.right && !lastButtons.right
         guard leftPressed || rightPressed else { return }
-        // 点在我们自己的窗口上：那是本地事件，不算"点到别的程序"
         if let h = Backend.windowUnderMouse(), let w = window(for: h), w.isVisible { return }
         let t: NSEvent.EventType = leftPressed ? .leftMouseDown : .rightMouseDown
         let e = NSEvent(type: t, locationInWindow: NSEvent.mouseLocation, window: nil)

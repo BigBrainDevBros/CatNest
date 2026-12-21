@@ -1,3 +1,5 @@
+// Sources/CatNest/Toy.swift — Toy implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -12,42 +14,41 @@ import QuartzCore
 
 /// 玩具能活动的地面（由 Playroom 每帧算好传进来）
 struct Floor {
-    var y: CGFloat          // 地面高度
-    var minX: CGFloat       // 左边界（柜子右边）
-    var maxX: CGFloat       // 右边界（Dock 右端）
+    var y: CGFloat
+    var minX: CGFloat
+    var maxX: CGFloat
 }
 
 /// 一个玩具：自己的小窗口 + 简单物理 + 被点击 / 拖动 / 被猫玩时的反应。
 @MainActor
 final class Toy: PixelMouseHandler {
     let kind: ToyKind
-    unowned let room: Playroom          // unowned：玩具一定比 Playroom 先消失，不需要 weak 的可选值
+    unowned let room: Playroom
     let ps = CatCanvas.pixelSize
 
     // MARK: - 状态
 
     var inCabinet: Bool
-    var locked = false                  // 还没用小鱼干解锁：只能待在柜子里，看得见拿不出来
-    var slot: Int?                      // 在置物架的第几格（拿出来后也记着，放回去时优先回原位）
-    var needsPlacement = false          // 还没决定放在地上哪里
-    var pos = CGPoint.zero              // 底边中点，屏幕坐标
+    var locked = false
+    var slot: Int?
+    var needsPlacement = false
+    var pos = CGPoint.zero
     var vel = CGVector.zero
     var onGround = false
     var facingLeft = false
-    var heldByUser = false              // 被你用鼠标拎着
-    var carriedByCat = false            // 被猫叼在嘴里（由猫的窗口画）
-    var occupied = false                // 猫在箱子里（箱子由猫的窗口画）
-    weak var claimedBy: CatController?  // 哪只猫正在玩它（别的猫就不来抢了）
-    var activeUntil: CFTimeInterval = 0 // 老鼠在跑 / 激光开着 / 泡泡机在吹
+    var heldByUser = false
+    var carriedByCat = false
+    var occupied = false
+    weak var claimedBy: CatController?
+    var activeUntil: CFTimeInterval = 0
     var wiggleUntil: CFTimeInterval = 0
-    var particles: [Particle] = []      // 音符、叶子、泡泡（像素格坐标，相对玩具窗口）
+    var particles: [Particle] = []
     private var rollDistance: CGFloat = 0
     private var nextTurnAt: CFTimeInterval = 0
     private var nextBubbleAt: CFTimeInterval = 0
     private var leavesUntil: CFTimeInterval = 0
     private var nextLeafAt: CFTimeInterval = 0
 
-    // 激光点（单独一个小窗口，在地上乱窜）
     private(set) var dot: CGPoint?
     private var dotTarget: CGFloat = 0
     private var dotRestUntil: CFTimeInterval = 0
@@ -282,7 +283,6 @@ final class Toy: PixelMouseHandler {
             nextLeafAt = now + 0.35
         }
 
-        // 地面变了：变低就掉下去，变高就被托上来
         if onGround && pos.y > ground.y + 1 { onGround = false }
         if pos.y < ground.y - 1 {
             pos.y = ground.y
@@ -292,7 +292,6 @@ final class Toy: PixelMouseHandler {
 
         if !onGround {
             vel.dy = max(vel.dy - Physics.gravity * dt, -Physics.maxFallSpeed)
-            // 在地面范围外面往下掉：空中往里修正，保证落在地上（和猫一样）
             if (pos.x < lo || pos.x > hi) && pos.y > ground.y && vel.dy < 0 {
                 let above = pos.y - ground.y
                 let fall = (vel.dy + sqrt(vel.dy * vel.dy + 2 * Physics.gravity * above)) / Physics.gravity
@@ -305,7 +304,7 @@ final class Toy: PixelMouseHandler {
         if pos.y <= ground.y && vel.dy <= 0 {
             pos.y = ground.y
             if !onGround && vel.dy < -90 && kind.bounciness > 0 {
-                vel.dy = -vel.dy * kind.bounciness          // 弹起来
+                vel.dy = -vel.dy * kind.bounciness
                 if kind == .bell { addNotes(1) }
             } else {
                 vel.dy = 0
@@ -313,10 +312,8 @@ final class Toy: PixelMouseHandler {
             }
         }
         if onGround {
-            // 左右撞墙弹回来
             if pos.x < lo { pos.x = lo; vel.dx = abs(vel.dx) * 0.5 }
             if pos.x > hi { pos.x = hi; vel.dx = -abs(vel.dx) * 0.5 }
-            // 摩擦力让它慢慢停下（跑起来的老鼠除外）
             if !(kind == .mouse && isActive) {
                 let f = kind.friction * dt
                 vel.dx = abs(vel.dx) <= f ? 0 : vel.dx - (vel.dx > 0 ? f : -f)
@@ -331,7 +328,7 @@ final class Toy: PixelMouseHandler {
         for i in particles.indices {
             particles[i].age += dt
             guard particles[i].age > 0 else { continue }
-            if Self.bubbleSizes[particles[i].kind] != nil {     // 泡泡飘的时候左右晃
+            if Self.bubbleSizes[particles[i].kind] != nil {
                 particles[i].vx = clamp(particles[i].vx + .random(in: -4...4) * dt, -2.5, 2.5)
             }
             particles[i].x += particles[i].vx * dt
@@ -389,7 +386,7 @@ final class Toy: PixelMouseHandler {
         case .wand:
             if heldByUser {
                 key.variant = .held
-                key.frame = swayVX > 60 ? 0 : (swayVX < -60 ? 2 : 1)     // 手往右甩，羽毛落在左边
+                key.frame = swayVX > 60 ? 0 : (swayVX < -60 ? 2 : 1)
             } else {
                 key.frame = wiggling ? Int(now * 10) % 2 : 0
             }

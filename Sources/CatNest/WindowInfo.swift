@@ -1,3 +1,5 @@
+// Sources/CatNest/WindowInfo.swift — Windowinfo implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -11,10 +13,10 @@ import CoreGraphics
 struct WindowInfo {
     let id: CGWindowID
     let ownerPID: pid_t
-    let layer: Int          // 0 = 普通窗口；数字越大越靠上（浮动面板、Dock、菜单栏……）
+    let layer: Int
     let alpha: Double
     let isOnScreen: Bool
-    let frame: CGRect       // 已经换算成 Cocoa 坐标（原点在主屏幕左下角）
+    let frame: CGRect
 
     /// "普通窗口"：普通层级、不透明、不是一像素的隐形小窗口
     var isNormal: Bool { layer == 0 && alpha > 0.05 && frame.width >= 80 && frame.height >= 50 }

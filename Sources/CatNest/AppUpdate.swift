@@ -1,3 +1,5 @@
+// Sources/CatNest/AppUpdate.swift — Appupdate implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else

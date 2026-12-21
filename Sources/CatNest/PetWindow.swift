@@ -1,3 +1,5 @@
+// Sources/CatNest/PetWindow.swift — Petwindow implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 
@@ -6,32 +8,31 @@ import AppKit
 final class PetPanel: NSPanel {
     /// 窗口层级：数字大的盖住数字小的。普通窗口是 0。
     enum Layer {
-        static let toys = NSWindow.Level(rawValue: 3)        // 玩具、柜子
-        static let cat = NSWindow.Level(rawValue: 4)         // 猫在玩具前面
-        static let top = NSWindow.Level(rawValue: 5)         // 置物架
-        static let held = NSWindow.Level(rawValue: 6)        // 被你拎着的玩具（在置物架上面）
-        static let menu = NSWindow.Level(rawValue: 7)        // 右键弹出的信息面板（最上面）
+        static let toys = NSWindow.Level(rawValue: 3)
+        static let cat = NSWindow.Level(rawValue: 4)
+        static let top = NSWindow.Level(rawValue: 5)
+        static let held = NSWindow.Level(rawValue: 6)
+        static let menu = NSWindow.Level(rawValue: 7)
     }
 
     init(size: NSSize, level: NSWindow.Level) {
         super.init(contentRect: NSRect(origin: .zero, size: size),
-                   styleMask: [.borderless, .nonactivatingPanel],   // 无边框 + 点它不会激活我们的 App
+                   styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
         self.level = level
-        collectionBehavior = [.canJoinAllSpaces, // 所有桌面空间都能看到
-                              .stationary,       // 调度中心 (Mission Control) 时不跟着飞走
-                              .ignoresCycle]     // Cmd+` 切窗口时跳过它
-        hidesOnDeactivate = false               // NSPanel 默认 App 不在前台就隐藏，必须关掉
+        collectionBehavior = [.canJoinAllSpaces,
+                              .stationary,
+                              .ignoresCycle]
+        hidesOnDeactivate = false
         isReleasedWhenClosed = false
         isMovable = false
         animationBehavior = .none
-        ignoresMouseEvents = true               // 默认让点击穿透；鼠标移到东西上时再打开
+        ignoresMouseEvents = true
     }
 
-    // 永远不成为"键盘焦点窗口"，所以不会抢走你正在打字的窗口的焦点
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
@@ -40,12 +41,9 @@ final class PetPanel: NSPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
-
-
-
 /// 通用的像素画视图：按顺序画一组小图，把鼠标事件转交给 handler。
 final class PixelView: NSView {
-    weak var handler: PixelMouseHandler?     // weak：避免互相强引用、谁都释放不掉
+    weak var handler: PixelMouseHandler?
     var items: [DrawItem] = []
 
     override init(frame: NSRect) {
@@ -64,7 +62,7 @@ final class PixelView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.clear(bounds)
-        ctx.interpolationQuality = .none        // 放大时不要模糊，保持像素颗粒感
+        ctx.interpolationQuality = .none
         let ps = CatCanvas.pixelSize
         for item in items {
             ctx.setAlpha(item.alpha)
@@ -75,7 +73,6 @@ final class PixelView: NSView {
         ctx.setAlpha(1)
     }
 
-    // 用 NSEvent.mouseLocation（全局屏幕坐标），因为拖动时窗口自己也在动
     override func mouseDown(with event: NSEvent) { handler?.pixelMouseDown(self, at: NSEvent.mouseLocation) }
     override func mouseDragged(with event: NSEvent) { handler?.pixelMouseDragged(self, to: NSEvent.mouseLocation) }
     override func mouseUp(with event: NSEvent) { handler?.pixelMouseUp(self, at: NSEvent.mouseLocation) }

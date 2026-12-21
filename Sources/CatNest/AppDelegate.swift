@@ -1,3 +1,5 @@
+// Sources/CatNest/AppDelegate.swift — Appdelegate implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -10,45 +12,41 @@ import CoreGraphics
 import ServiceManagement
 #endif
 
-
 /// App 的"总管"：启动时把存档、计时器、猫、玩具、菜单栏都装配好，并监听系统事件。
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var options: LaunchOptions
     let store = SaveStore()
     let clock = CompanionClock()
-    // 感叹号 = "隐式解包可选值"：启动后一定会被赋值，之后当普通值用
     var save: SaveData!
-    var records: [CatRecord] = []       // 每只猫的存档记录，和 loop.cats 一一对应（用 id 找）
+    var records: [CatRecord] = []
     var loop: GameLoop!
     var room: Playroom!
     var infoPanel: InfoPanelController!
-    var shop: ShopPanelController!              // 小鱼干商店（见 AppShop.swift）
+    var shop: ShopPanelController!
     #if canImport(AppKit) && !WINSHIM
     var settingsPanel: SettingsPanelController?
     var collectionPanel: CollectionPanelController?
-    var updater: Updater?                       // 检查新版本、一键更新（见 AppUpdate.swift）
+    var updater: Updater?
     #endif
     let audioCues = AudioCues()
-    var catnipUntil = Date.distantPast          // 猫薄荷的劲儿什么时候过去（过去之前不能再撒）
+    var catnipUntil = Date.distantPast
     var tutorial: TutorialController!
     var statusBar: StatusBarController!
-    var panelCatID: UUID?               // 信息面板现在显示的是哪只猫
-    var stray: StrayVisit?              // 正在串门的流浪猫（见 AppStray.swift）
-    // 小狗（见 AppDog.swift）
-    var dogRecords: [DogRecord] = []            // 每只狗的存档记录，和 room.dogs 一一对应（用 id 找）
-    var dogPanel: DogPanelController!           // 右键小狗弹出的面板
-    var panelDogID: UUID?                       // 小狗面板现在显示的是哪只狗
-    var walk: WalkController?                   // 正在散步的窗口
-    var walkNeedAtStart = 0.0                   // 出门时它有多想出门（决定有没有额外奖励）
-    var nextDogLook = DogLook.random()          // 商店里下一只能领养的狗长什么样
+    var panelCatID: UUID?
+    var stray: StrayVisit?
+    var dogRecords: [DogRecord] = []
+    var dogPanel: DogPanelController!
+    var panelDogID: UUID?
+    var walk: WalkController?
+    var walkNeedAtStart = 0.0
+    var nextDogLook = DogLook.random()
     private var userWasAway = false
-    // 下面这些给 AppGameplay.swift 里的玩法逻辑用
-    var diaryThrottle: [String: Date] = [:]     // 同一类事多久才再记一次日记
-    var lastKeyCount: UInt32 = 0                // 上次看到的"按键总次数"
-    var typingTicks = 0                         // 连续几个 1.5 秒都在飞快打字
+    var diaryThrottle: [String: Date] = [:]
+    var lastKeyCount: UInt32 = 0
+    var typingTicks = 0
     var nextTypeAlongAt = Date.distantPast
-    var idleVisited = false                     // 这次发呆期间已经有猫来陪过了
+    var idleVisited = false
     var lastHour = -1
     var launchedAt = Date()
     var shopIconCache: [String: CGImage] = [:]
@@ -68,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Log.enabled = options.debugLog
-        NSApp.setActivationPolicy(.accessory)       // 不在 Dock 里显示图标
+        NSApp.setActivationPolicy(.accessory)
 
         if let loaded = store.load() {
             save = loaded
@@ -80,10 +78,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         clock.start(from: save.companionSeconds)
 
-        // 大小：必须在创建任何窗口之前定下来
         if let s = save.scale, CatCanvas.sizeSteps.contains(CGFloat(s)) { CatCanvas.pixelSize = CGFloat(s) }
 
-        // 老存档只有一只猫（信息散在外层），把它搬进 cats 列表
         records = save.cats ?? []
         if records.isEmpty {
             records = [CatRecord(name: save.name, coat: save.coat, sex: Bool.random() ? .female : .male,
@@ -99,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         treePieces: options.debugTree ? CatTree.maxPieces : (save.treePieces ?? 0), treeOffset: save.treeOffset)
         room.tree.onMoved = { [unowned self] in self.persist() }
         room.treats.onBuyRequest = { [unowned self] in self.buyTreats(1) }
-        room.onUnlockRequest = { [unowned self] toy in self.unlock(toy) }          // 柜子和玩具
+        room.onUnlockRequest = { [unowned self] toy in self.unlock(toy) }
         loop = GameLoop(room: room)
         loop.clockNow = { [unowned self] in self.clock.total }
         loop.onBirth = { [unowned self] mother, father in self.birth(mother, father) }
@@ -117,13 +113,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             loop.add(cat)
         }
         setupDogs()
-        // "隐藏猫咪"只在这一次运行里有效：每次打开 App 都把猫显示出来。
-        // 不然上次隐藏过、这次打开就什么都看不到，像是没打开一样。
         save.userHidden = false
 
         statusBar = StatusBarController()
         statusBar.infoProvider = { [unowned self] in self.menuInfo(for: self.panelCat) }
-        statusBar.onFeed = { [unowned self] in                // 菜单栏：猫粮和水一起加满
+        statusBar.onFeed = { [unowned self] in
             self.room.refill(self.room.bowl)
             self.room.refill(self.room.fountain)
         }
@@ -151,7 +145,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusBar.onChangeLanguage = { [unowned self] lang in self.setLanguage(lang) }
         statusBar.refresh()
 
-        // 右键猫 / 玩具 / 柜子：弹出信息面板
         infoPanel = InfoPanelController()
         infoPanel.infoProvider = { [unowned self] in self.menuInfo(for: self.panelCat) }
         infoPanel.portraitProvider = { [unowned self] in self.panelCat.portrait() }
@@ -176,7 +169,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if options.debugShop { after(4) { [unowned self] in self.runShopDemo() } }
         if options.debugWalk { runWalkDemo() }
 
-        // 新手教程：只有全新的存档（tutorialDone == false）才自动弹；等猫落地了再出来
         tutorial = TutorialController()
         tutorial.targetFrame = { [unowned self] target in self.tutorialFrame(target) }
         tutorial.onFinish = { [unowned self] in
@@ -207,7 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        walk?.close()                       // 正在散步：算它散完了这一段，再存档
+        walk?.close()
         persist()
         store.flush()
     }
@@ -218,14 +210,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func makeCat(_ r: CatRecord) -> CatController {
         let cat = CatController(id: r.id, name: r.name, sex: r.sex, coat: r.coat, stage: stage(for: r))
         cat.needs = r.needs
-        if let v = options.debugNeeds, v.count >= 4 {       // 第 5 个数是水分，可以不写
+        if let v = options.debugNeeds, v.count >= 4 {
             cat.needs = Needs(fullness: v[0], energy: v[1], mood: v[2], bond: v[3], hydration: v.count > 4 ? v[4] : 0.8)
         }
         cat.breedReadyAt = r.breedReadyAt
         cat.kidCount = r.kids ?? 0
         cat.debugSleepOnLand = options.debugSleep
         cat.debugFast = options.debugFast
-        cat.onAte = { [unowned self, unowned cat] in        // 猫自己去碗里吃了一顿：记一笔
+        cat.onAte = { [unowned self, unowned cat] in
             self.updateRecord(of: cat) {
                 $0.feedCount += 1
                 $0.lastFedAt = Date()
@@ -262,7 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func freshName() -> String {
         var used = Set(records.map(\.name) + dogRecords.map(\.name))
-        if let n = save.strayFriend?.name { used.insert(n) }     // 流浪猫的名字也别重
+        if let n = save.strayFriend?.name { used.insert(n) }
         if let n = stray?.record.name { used.insert(n) }
         let pool = SaveData.localizedNames
         return pool.filter { !used.contains($0) }.randomElement()
@@ -271,7 +263,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 领养第二只猫（性别和第一只相反，这样以后能生小猫）
     private func adopt() {
-        if panelCat.isStray {           // 面板上是流浪猫："收养它"
+        if panelCat.isStray {
             adoptStray()
             return
         }
@@ -290,7 +282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 生小猫了
     private func birth(_ mother: CatController, _ father: CatController) {
         guard hasRoom(forCat: true) else { return }
-        let rest: Double = options.debugFast ? 20 : 12 * 3600       // 爸爸妈妈要休息 12 个陪伴小时才能再生
+        let rest: Double = options.debugFast ? 20 : 12 * 3600
         mother.breedReadyAt = clock.total + rest
         father.breedReadyAt = clock.total + rest
         mother.needs.cheer(0.2)
@@ -317,7 +309,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         records.append(r)
         let kitten = makeCat(r)
         loop.add(kitten)
-        kitten.pos = CGPoint(x: mother.pos.x + 20, y: mother.pos.y + 30)   // 出现在妈妈旁边
+        kitten.pos = CGPoint(x: mother.pos.x + 20, y: mother.pos.y + 30)
         kitten.celebrate()
         Log.debug("🎉 \(mother.name) 和 \(father.name) 生了小猫 \(r.name)\(r.sex.symbol)（\(r.coat.summary)）")
         if mother.isStray || father.isStray { strayHadKitten() }
@@ -345,7 +337,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let typed else { return }
         let maxLen = L10n.isEnglish ? 12 : 8
         let name = String(typed.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxLen))
-        guard !name.isEmpty, name != r.name else { return }     // 没填或者没变：不算改过
+        guard !name.isEmpty, name != r.name else { return }
         Log.debug("\(r.name) 改名叫 \(name)")
         cat.name = name
         updateRecord(of: cat) {
@@ -512,7 +504,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             save.feederLevel = room.bowl.upgrade
             save.feederStock = room.bowl.stock
             save.tankLevel = room.fountain.upgrade
-            if !options.debugTree { save.treePieces = room.tree.pieces }   // 测试时搭满的爬架不存
+            if !options.debugTree { save.treePieces = room.tree.pieces }
             save.treeOffset = room.tree.offset.map(Double.init)
         }
         save.treats = room?.treats.savedCount
@@ -521,7 +513,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         save.cats = records
         rememberStray()
         if room != nil { syncDogRecords() }
-        if let first = records.first {              // 外层这几项留着，万一换回旧版本还能读
+        if let first = records.first {
             save.name = first.name
             save.coat = first.coat
             save.feedCount = first.feedCount
@@ -535,7 +527,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func startTutorial() {
         guard let first = cats.first else { return }
         infoPanel.close()
-        if save.userHidden { setUserHidden(false) }         // 猫藏着就没法指给你看了
+        if save.userHidden { setUserHidden(false) }
         tutorial.start(catName: first.name)
         if options.debugTutorial { tutorial.autoAdvance() }
     }
@@ -618,7 +610,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let ago = Format.ago($0)
             return L10n.tr("Last meal: \(ago)", "上次吃饭：\(ago)", "上次吃飯：\(ago)")
         } ?? L10n.tr("No meals yet", "还没吃过饭", "還沒吃過飯")
-        // 成长进度：这一阶段的起点到下一阶段之间，已经走了多少
         let startHours: Double = stage == .kitten ? 0 : (stage == .young ? 10 : 40)
         let progress = stage.nextStageHours.map { (age / 3600 - startHours) / ($0 - startHours) } ?? 1
         let countSuffix = records.count > 1
@@ -673,10 +664,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // MARK: - 系统事件
-    // 在哪里"听"这些事，Mac 和 Windows 不一样：见 AppDelegateMac.swift 和 WinApp.swift。
 
     func systemWillSleep() {
-        clock.pause()                       // 电脑睡眠：陪伴时长停止计时
+        clock.pause()
         persist()
         Log.debug("电脑要睡了，暂停计时")
     }
@@ -687,7 +677,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func displaysDidSleep() {
-        loop.pausedForDisplaySleep = true   // 屏幕黑了就别画了
+        loop.pausedForDisplaySleep = true
     }
 
     func displaysDidWake() {
@@ -696,7 +686,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func spaceOrAppChanged() {
         checkFullscreen()
-        // 切换桌面有动画，等一会儿再检查一次（连着切好几次只算最后一次）
         fullscreenRecheck?.invalidate()
         fullscreenRecheck = makeTimer(0.7, repeats: false) { [weak self] in self?.checkFullscreen() }
     }

@@ -1,3 +1,5 @@
+// Sources/CatNest/Platform.swift — Platform implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -6,8 +8,6 @@ import Foundation
 import CoreGraphics
 #endif
 #endif
-
-// 跨平台的小工具：Mac 和 Windows 都用这里的函数，具体怎么做由各自的平台决定。
 
 /// 每隔 interval 秒在主线程做一次 body（repeats = false 就只做一次）。
 /// 以前用的是 Timer(target:selector:)，那个要靠 Objective-C，Windows 上没有，所以统一换成闭包写法。
@@ -19,7 +19,7 @@ func makeTimer(_ interval: TimeInterval, repeats: Bool = true, tolerance: TimeIn
         MainActor.assumeIsolated { body() }
     }
     t.tolerance = tolerance
-    RunLoop.main.add(t, forMode: .common)       // .common：菜单打开时也照样走
+    RunLoop.main.add(t, forMode: .common)
     return t
 }
 

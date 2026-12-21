@@ -1,3 +1,5 @@
+// Sources/CatNest/Terrain.swift — Terrain implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -19,7 +21,6 @@ import QuartzCore
 /// 调用方退回"整条屏幕底边都是 Dock"的旧逻辑，不会崩溃。
 @MainActor
 enum DockLocator {
-    // @convention(c)：这是一个 C 函数指针的类型
     private typealias ConnectionFn = @convention(c) () -> Int32
     private typealias DockRectFn = @convention(c) (Int32, UnsafeMutablePointer<CGRect>, UnsafeMutablePointer<Int32>) -> Int32
 
@@ -81,10 +82,10 @@ enum Desk {
 /// 主界面：地面就是 Dock 顶，而且猫只在 Dock 的真实宽度范围里活动（不会悬在 Dock 旁边的半空中）。
 /// 全屏 / Dock 自动隐藏 / Dock 在侧边：没有 Dock，地面是屏幕最底边，整条都能走。
 struct Terrain {
-    let floorY: CGFloat     // 屏幕最底边
-    let minX: CGFloat       // 屏幕左右边界
+    let floorY: CGFloat
+    let minX: CGFloat
     let maxX: CGFloat
-    let dock: CGRect?       // Dock；没有的时候为 nil
+    let dock: CGRect?
 
     /// 地面高度
     var groundY: CGFloat { dock?.maxY ?? floorY }
@@ -92,7 +93,7 @@ struct Terrain {
     /// 猫中心点能活动的横向范围
     func walkRange(halfWidth h: CGFloat) -> ClosedRange<CGFloat> {
         var lo = minX + h, hi = maxX - h
-        if let d = dock {                       // 有 Dock：只在 Dock 上方，允许稍微探出边缘一点
+        if let d = dock {
             lo = max(lo, d.minX + h * 0.3)
             hi = min(hi, d.maxX - h * 0.3)
         }
@@ -137,16 +138,14 @@ extension CatController {
     func terrain(_ screen: NSScreen) -> Terrain {
         let f = screen.frame, vf = screen.visibleFrame
         var dock: CGRect?
-        let fullscreen = Desk.fullscreenFrames.contains(f)     // 全屏时没有 Dock
-        let dockReserved = vf.minY - f.minY >= 20              // Dock 在底部而且没有自动隐藏
+        let fullscreen = Desk.fullscreenFrames.contains(f)
+        let dockReserved = vf.minY - f.minY >= 20
         if !fullscreen && dockReserved {
             if let d = DockLocator.dockFrame() {
-                // 横放、贴着这块屏幕底边的才算
                 if d.width > d.height, abs(d.minY - f.minY) < 4, d.midX >= f.minX, d.midX <= f.maxX {
                     dock = d
                 }
             } else {
-                // 拿不到 Dock 的真实大小：退回旧逻辑，整条底边都当作 Dock
                 dock = CGRect(x: f.minX, y: f.minY, width: f.width, height: vf.minY - f.minY)
             }
         }

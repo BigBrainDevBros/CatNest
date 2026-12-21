@@ -1,3 +1,5 @@
+// Sources/CatNest/SaveStore.swift — Savestore implementation.
+
 import Foundation
 
 enum Sex: String, Codable {
@@ -13,18 +15,18 @@ struct CatRecord: Codable {
     var coat: Coat
     var sex: Sex
     var needs = Needs()
-    var bornAt = 0.0                // 出生 / 领养时的"陪伴时钟"读数（秒）；年龄 = 现在的读数 - 它
+    var bornAt = 0.0
     var feedCount = 0
     var lastFedAt: Date?
-    var inCage = false              // （以前有猫笼时用的，现在不用了，留着是为了老存档能读）
-    var breedReadyAt = 0.0          // 陪伴时钟走到这个读数之后才能再生小猫
-    var parents: [String]?          // 爸爸妈妈的名字（领养来的没有）
-    var parentIDs: [String]? = nil  // 爸爸妈妈的 id（0.7.2 起才记；名字可能重名，id 不会）
-    var traits: [Trait]?            // 两个性格（老存档没有，第一次读到时随机补上）
-    var favToy: String?             // 最爱的玩具（ToyKind 的名字）
-    var favPlays: Int?              // 玩过几次最爱的玩具；满 3 次你就"发现"了
-    var kids: Int?                  // 生过几个孩子
-    var renamed: Bool?              // 改过名了（每只猫成年前只能改一次）。用可选值，老存档没有这一项也能读
+    var inCage = false
+    var breedReadyAt = 0.0
+    var parents: [String]?
+    var parentIDs: [String]? = nil
+    var traits: [Trait]?
+    var favToy: String?
+    var favPlays: Int?
+    var kids: Int?
+    var renamed: Bool?
     var quirk: Quirk? = nil
     var affinities: [String: Double]? = nil
     var equippedAccessory: Accessory? = nil
@@ -35,37 +37,36 @@ struct SaveData: Codable {
     var version: Int
     var name: String
     var coat: Coat
-    var companionSeconds: Double    // 累计陪伴秒数
-    var adoptedAt: Date             // 领养日期
+    var companionSeconds: Double
+    var adoptedAt: Date
     var feedCount: Int
-    var lastFedAt: Date?            // 问号 = 可以没有（还没喂过）
-    var userHidden: Bool            // 用户手动隐藏了猫
-    var toys: [ToyState]?           // 每个玩具在柜子里还是地上、放在哪（老存档没有这一项）
-    var needs: Needs?               // （旧版单猫时期的状态，现在每只猫的状态在 cats 里）
-    var cats: [CatRecord]?          // 所有的猫。第一只就是最早领养的那只
-    var scale: Double?              // 像素格大小（pt），3 = 100%
-    var bowlFood: Double?           // 喂食碗里还剩多少（0...1）
-    var water: Double?              // 饮水机里还剩多少（0...1）
-    var treats: Int?                // 今天还剩几根猫条
-    var treatDay: String?           // 上次补猫条是哪一天（"2026-12-01"）
-    var fish: Int?                  // 小鱼干
-    var fishClock: Double?          // 上次按陪伴时长发小鱼干时，陪伴时钟的读数
-    var unlockedToys: [String]?     // 已经解锁的玩具（老存档没有这一项 = 全部解锁）
-    var diary: [DiaryEntry]?        // 猫日记（只留最近 80 条）
-    var departed: [DepartedCat]?    // （以前"去喵星"系统用的，已经删掉了；留着只为了老存档能读）
-    var departCheckAt: Double?      // （同上，不再使用）
-    var tutorialDone: Bool?         // 新手教程看过了没有。老存档没有这一项（nil），当作看过
-    var language: String?           // 手动语言设置（"auto" / "en" / "zh-Hans" / "zh-Hant"）
-    // 商店里买的东西（老存档没有这几项 = 都没买）
-    var feederLevel: Int? = nil     // 自动喂食器几级（0 = 普通的碗）
-    var feederStock: Double? = nil  // 喂食器粮仓里还有几碗
-    var tankLevel: Int? = nil       // 饮水机的水箱升了几级
-    var treePieces: Int? = nil      // 猫爬架搭了几块
-    var treeOffset: Double? = nil   // 猫爬架离柜子多远（你拖过的话）
+    var lastFedAt: Date?
+    var userHidden: Bool
+    var toys: [ToyState]?
+    var needs: Needs?
+    var cats: [CatRecord]?
+    var scale: Double?
+    var bowlFood: Double?
+    var water: Double?
+    var treats: Int?
+    var treatDay: String?
+    var fish: Int?
+    var fishClock: Double?
+    var unlockedToys: [String]?
+    var diary: [DiaryEntry]?
+    var departed: [DepartedCat]?
+    var departCheckAt: Double?
+    var tutorialDone: Bool?
+    var language: String?
+    var feederLevel: Int? = nil
+    var feederStock: Double? = nil
+    var tankLevel: Int? = nil
+    var treePieces: Int? = nil
+    var treeOffset: Double? = nil
     var redeemedPromos: [String]? = nil
     var hideInFullscreen: Bool? = nil
     var dailyBonusDay: String? = nil
-    var dogs: [DogRecord]? = nil    // 小狗（老存档没有 = 没养狗）
+    var dogs: [DogRecord]? = nil
     var workflowConfig: WorkflowConfig? = nil
     var calmModeManual: Bool? = nil
     var ghostMode: Bool? = nil
@@ -80,9 +81,9 @@ struct SaveData: Codable {
     var unlockedBadges: [String]? = nil
     var wishDay: String? = nil
     var completedWishes: [String]? = nil
-    var strayNextAt: Double? = nil  // 陪伴时钟走到这里，下一只流浪猫来串门
-    var strayFriend: CatRecord? = nil   // 在你家吃过饭的流浪猫：下次多半还是它来
-    var lastSeasonKey: String? = nil    // 上次领过季节小鱼干问候的季节标识
+    var strayNextAt: Double? = nil
+    var strayFriend: CatRecord? = nil
+    var lastSeasonKey: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language, tutorialDone
@@ -196,7 +197,6 @@ final class SaveStore {
 
     init() {
         #if os(Windows)
-        // Windows：放在 %APPDATA%\CatNest\（就是 C:\Users\你\AppData\Roaming）
         let support = ProcessInfo.processInfo.environment["APPDATA"].map { URL(fileURLWithPath: $0, isDirectory: true) }
             ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         #else
@@ -207,13 +207,12 @@ final class SaveStore {
     }
 
     func load() -> SaveData? {
-        guard let bytes = try? Data(contentsOf: fileURL) else { return nil }   // 没有存档 = 第一次运行
+        guard let bytes = try? Data(contentsOf: fileURL) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         do {
             return try decoder.decode(SaveData.self, from: bytes)
         } catch {
-            // 存档坏了：改名备份，绝不直接覆盖掉
             let backup = folder.appendingPathComponent("save-broken-\(Int(Date().timeIntervalSince1970)).json")
             try? FileManager.default.moveItem(at: fileURL, to: backup)
             NSLog("CatNest: 存档读取失败，已备份到 %@：%@", backup.path, String(describing: error))
@@ -232,11 +231,10 @@ final class SaveStore {
         let fileURL = self.fileURL
         ioQueue.async {
             let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]   // 人类可读，方便你直接打开改
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             encoder.dateEncodingStrategy = .iso8601
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                // .atomic：先写临时文件再替换，写到一半断电也不会把存档写坏
                 try encoder.encode(data).write(to: fileURL, options: .atomic)
             } catch {
                 NSLog("CatNest: 保存失败：%@", String(describing: error))

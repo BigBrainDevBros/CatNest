@@ -1,3 +1,5 @@
+// Sources/CatNest/AppDog.swift — Appdog implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -80,7 +82,7 @@ extension AppDelegate {
         guard hasRoom(forCat: false), let price = nextDogPrice, (save.fish ?? 0) >= price else { return }
         addFish(-price)
         let r = DogRecord(name: freshName(), look: nextDogLook)
-        nextDogLook = .random()                     // 商店里换一只新的给你看
+        nextDogLook = .random()
         dogRecords.append(r)
         let dog = makeDog(r)
         room.dogs.append(dog)
@@ -123,7 +125,6 @@ extension AppDelegate {
         dog.walkNeed = result.completed ? 0 : max(0, dog.walkNeed - part)
         dog.mood = min(1, dog.mood + 0.35 * part + 0.05 * Double(result.fetches))
         dog.bond = min(100, dog.bond + (result.completed ? 4 : 2 * part) + Double(min(result.fetches, 3)))
-        // 走满了、而且它本来就挺想出去：多给 5 条小鱼干
         let bonus = result.completed && walkNeedAtStart >= 0.4 ? 5 : 0
         let fish = result.fish + bonus
         if fish > 0 { addFish(fish) }

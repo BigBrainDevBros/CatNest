@@ -1,3 +1,5 @@
+// Sources/CatNest/AppPanels.swift — Apppanels implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #if canImport(ServiceManagement)

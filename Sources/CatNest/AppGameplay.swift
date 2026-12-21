@@ -1,3 +1,5 @@
+// Sources/CatNest/AppGameplay.swift — Appgameplay implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -22,7 +24,6 @@ extension AppDelegate {
         for i in records.indices {
             fillPersonality(&records[i])
             if needKids {
-                // 以前没记"生过几个"：数一数有几只猫的爸妈名单里有它
                 let name = records[i].name
                 records[i].kids = records.filter { $0.parents?.contains(name) == true }.count
             }
@@ -219,7 +220,7 @@ extension AppDelegate {
                        key: "play-\(cat.id)-\(kind.rawValue)", every: hour / 2)
             guard let r = record(of: cat), r.favToy == kind.rawValue, !favKnown(r) else { break }
             updateRecord(of: cat) { $0.favPlays = ($0.favPlays ?? 0) + 1 }
-            if let now = record(of: cat), favKnown(now) {       // 第三次：你发现了它最爱的玩具
+            if let now = record(of: cat), favKnown(now) {
                 addFish(5)
                 cat.celebrate()
                 writeDiary(L10n.tr("You found out: \(n)'s favourite toy is the \(kind.displayName)!",
@@ -230,7 +231,7 @@ extension AppDelegate {
             completeWish(.feedTreat)
             awardBadge(.treatLover)
             writeDiary(L10n.tr("\(n) had a treat and bounced with joy", "\(n)吃了一根猫条，开心得直蹦", "\(n)吃了一根貓條，開心得直蹦"))
-        case .handFed:                                     // 不发小鱼干：碗是免费加满的
+        case .handFed:
             writeDiary(L10n.tr("\(n) ate kibble right out of your hand", "\(n)从你手里吃了一撮猫粮", "\(n)從你手裡吃了一撮貓糧"),
                        key: "handfed-\(cat.id)", every: hour)
         case .bondUp(let level):
@@ -265,7 +266,6 @@ extension AppDelegate {
     func gameplayTick() {
         let now = CACurrentMediaTime()
 
-        // 1. 陪伴每满 10 分钟，发 1 条小鱼干
         let lastFish = save.fishClock ?? clock.total
         if save.fishClock == nil { save.fishClock = lastFish }
         if clock.total - lastFish >= 600 {
@@ -274,8 +274,6 @@ extension AppDelegate {
         }
         guard !save.userHidden, !loop.calmMode, !loop.pausedForWorkflow else { return }
 
-        // 2. 你在飞快地打字：连续 6 秒都在敲，就有一只闲着的猫在旁边"踩键盘"
-        //    （只读"按键总次数"，不知道你按了什么键，也不需要任何权限）
         let keys = SystemInput.keyDownCount()
         let typed = keys &- lastKeyCount
         lastKeyCount = keys
@@ -286,7 +284,6 @@ extension AppDelegate {
             cat.typeAlong(now)
         }
 
-        // 3. 你发呆了一分多钟（还没到"离开"的 3 分钟）：一只猫走到鼠标旁边陪你
         let idle = SystemInput.idleSeconds()
         if idle < 5 {
             idleVisited = false
@@ -295,7 +292,6 @@ extension AppDelegate {
             cat.keepCompany(now)
         }
 
-        // 4. 整点：闲着的猫伸个懒腰
         let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
         if c.minute == 0, c.hour != lastHour {
             lastHour = c.hour ?? -1

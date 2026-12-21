@@ -1,3 +1,5 @@
+// Sources/CatNest/DevTools.swift — Devtools implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 
@@ -157,7 +159,6 @@ enum DevTools {
         ctx.interpolationQuality = .none
         ctx.setFillColor(CGColor(gray: 0.9, alpha: 1))
         ctx.fill(CGRect(x: 0, y: 0, width: 16 * scale * 16, height: 22 * scale))
-        // 猫条架子（满的、剩一根）、躺着 / 竖着的猫条、嘴边越吃越短的三截
         let treatGrids = [TreatArt.shelf(count: 3), TreatArt.shelf(count: 1), TreatArt.stick(lying: true), TreatArt.stick(lying: false),
                           TreatArt.mouthStick(step: 0, facingLeft: false), TreatArt.mouthStick(step: 1, facingLeft: false),
                           TreatArt.mouthStick(step: 2, facingLeft: true)]
@@ -203,7 +204,6 @@ enum DevTools {
             let x = (i % 8) * cell, y = tall * 3 + cell - (i / 8 + 1) * tall
             ctx.draw(img, in: CGRect(x: x, y: y, width: img.width * scale, height: img.height * scale))
         }
-        // 最下面一行：柜子（关 / 开）、置物架、小特效
         let closed = book.cabinet(open: false, stored: 8), opened = book.cabinet(open: true, stored: 8)
         ctx.draw(closed, in: CGRect(x: 0, y: 0, width: closed.width * scale, height: closed.height * scale))
         ctx.draw(opened, in: CGRect(x: cell, y: 0, width: opened.width * scale, height: opened.height * scale))
@@ -226,7 +226,6 @@ enum DevTools {
         let grid = CatArtist(coat: coat, dims: LifeStage.adult.dims).draw(SpriteKey(pose: .sit))
         let box = grid.boundingBox!
         let full = grid.makeImage(palette: Palette(coat: coat))
-        // CGImage 裁剪用的是"左上角原点"坐标
         let crop = CGRect(x: box.minX, y: CatCanvas.height - 1 - box.maxY, width: box.width, height: box.height)
         let cat = full.cropping(to: crop)!
 
@@ -238,7 +237,6 @@ enum DevTools {
         for (name, size) in specs {
             let s = CGFloat(size)
             let ctx = makeContext(width: size, height: size)
-            // 圆角方形底板 + 渐变
             let inset = s * 0.1
             let plate = CGRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
             ctx.saveGState()
@@ -249,14 +247,12 @@ enum DevTools {
                           CGColor(red: 0.56, green: 0.78, blue: 0.91, alpha: 1)] as CFArray
             let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors, locations: [0, 1])!
             ctx.drawLinearGradient(gradient, start: CGPoint(x: 0, y: plate.maxY), end: CGPoint(x: 0, y: plate.minY), options: [])
-            // 猫窝（一个扁扁的椭圆）
             ctx.setFillColor(CGColor(red: 0.66, green: 0.43, blue: 0.27, alpha: 1))
             ctx.fillEllipse(in: CGRect(x: plate.minX + plate.width * 0.12, y: plate.minY + plate.height * 0.1,
                                        width: plate.width * 0.76, height: plate.height * 0.22))
             ctx.setFillColor(CGColor(red: 0.84, green: 0.62, blue: 0.42, alpha: 1))
             ctx.fillEllipse(in: CGRect(x: plate.minX + plate.width * 0.17, y: plate.minY + plate.height * 0.15,
                                        width: plate.width * 0.66, height: plate.height * 0.13))
-            // 猫：尽量用整数倍放大，像素才清楚
             let fit = plate.width * 0.62 / CGFloat(max(box.width, box.height))
             let k = fit >= 1 ? floor(fit) : fit
             let w = CGFloat(box.width) * k, h = CGFloat(box.height) * k
@@ -276,7 +272,7 @@ enum DevTools {
         var grids: [PixelGrid] = []
         for n in 1...CatTree.maxPieces {
             var g = CatTree.draw(pieces: n, eyes: n == 2 ? 1 : (n == 3 ? 2 : 0), sway: n == 3 ? 1 : 0)
-            if n >= 4 {                                 // 毛球：第 4 张不动，后面的荡起来
+            if n >= 4 {
                 let b = CatTree.ballGrid(angle: n == 4 ? 0 : 0.5)
                 for y in 0..<b.height {
                     for x in 0..<b.width where b[x, y] != .clear {

@@ -1,3 +1,5 @@
+// Sources/CatNest/FocusTimer.swift — Focustimer implementation.
+
 import Foundation
 
 /// Workflow-safe Pomodoro deep-work session state machine.

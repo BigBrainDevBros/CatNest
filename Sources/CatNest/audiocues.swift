@@ -1,3 +1,5 @@
+// Sources/CatNest/audiocues.swift — Audiocues implementation.
+
 import Foundation
 #if canImport(AppKit) && !WINSHIM
 import AVFoundation

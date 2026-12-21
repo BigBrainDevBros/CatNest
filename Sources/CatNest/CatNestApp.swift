@@ -1,3 +1,5 @@
+// Sources/CatNest/CatNestApp.swift — Catnestapp implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 
@@ -13,7 +15,6 @@ public enum CatNestApp {
             return arguments[i + 1]
         }
 
-        // 开发工具：导出图片后直接退出
         if let path = value(after: "--sprite-sheet") {
             DevTools.exportSpriteSheet(to: path)
             return
@@ -62,7 +63,6 @@ public enum CatNestApp {
 
         guard let options = LaunchOptions.parse(arguments) else { exit(1) }
 
-        // 启动 AppKit。app.delegate 是弱引用，所以要用 withExtendedLifetime 保证 delegate 一直活着。
         let app = NSApplication.shared
         let delegate = AppDelegate(options: options)
         app.delegate = delegate

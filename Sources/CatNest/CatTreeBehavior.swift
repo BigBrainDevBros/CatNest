@@ -1,3 +1,5 @@
+// Sources/CatNest/CatTreeBehavior.swift — Cattreebehavior implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -12,16 +14,16 @@ import QuartzCore
 
 /// 猫在猫爬架上能做的事（挑选时用）
 enum TreeChoice {
-    case climb(Int)             // 爬到某一层（一层一层蹦上去）
-    case scratch                // 去剑麻柱上磨爪子
-    case condoNap               // 钻进猫窝睡觉
-    case up(Int)                // 往上蹦一层
-    case down                   // 往下走（下一层，或者直接跳到地上）
-    case batBall                // 拍毛球
-    case lookout                // 张望
-    case swatDown(CatController)    // 往下伸爪子逗下面那只猫
-    case leaveCondo             // 从猫窝里出来
-    case peek                   // 在猫窝里醒着，门口露出眼睛
+    case climb(Int)
+    case scratch
+    case condoNap
+    case up(Int)
+    case down
+    case batBall
+    case lookout
+    case swatDown(CatController)
+    case leaveCondo
+    case peek
 }
 
 /// 猫和猫爬架：爬上爬下、磨爪子、钻猫窝、躺吊床、拍毛球、张望、抢位置……
@@ -77,7 +79,7 @@ extension CatController {
     @discardableResult
     func climbTree(to goal: Int, _ now: CFTimeInterval) -> Bool {
         guard let tree, let target = tree.spot(goal) else { return false }
-        if play != nil { cleanupPlay() }            // 正在玩玩具：先不玩了
+        if play != nil { cleanupPlay() }
         switch surface {
         case .tree(let cur, _):
             guard !inCondo, let next = nextHop(from: cur, to: goal) else { return false }
@@ -89,7 +91,7 @@ extension CatController {
             Log.debug("\(name) 要去猫爬架的\(target.kind == .condo ? "猫窝" : "第 \(goal) 个位置")")
             if abs(mid - pos.x) > 110 {
                 walk(to: mid + (pos.x < mid ? -45 : 45), now)
-                pendingTreeWalk = true          // 要在 walk 之后设置
+                pendingTreeWalk = true
                 treeGoal = goal
             } else {
                 treeGoal = goal
@@ -134,7 +136,6 @@ extension CatController {
             return
         }
         wantsCondo = false
-        // 这一层已经有别的猫了：它让开（往上蹦或者跳下去）
         if let other = room?.cats.first(where: { $0 !== self && CatTree.spotID(of: $0) == id && !$0.inCondo }) {
             Log.debug("\(name) 抢了 \(other.name) 的位置")
             other.yieldTreeSpot(now)
@@ -146,7 +147,7 @@ extension CatController {
             }
         }
         treeGoal = nil
-        if wasDragged {                         // 被你放上来的：先坐着看看四周
+        if wasDragged {
             setActivity(.sitting, now, duration: .random(in: 2...4))
             happyUntil = now + 1
             return
@@ -274,7 +275,7 @@ extension CatController {
         if needs.isSleepy || Double.random(in: 0..<1) < 0.6 {
             setActivity(.sleeping, now, duration: .random(in: 40...120))
         } else {
-            setActivity(.loafing, now, duration: .random(in: 6...12))      // 醒着：门口的眼睛一眨一眨
+            setActivity(.loafing, now, duration: .random(in: 6...12))
         }
     }
 
@@ -313,7 +314,7 @@ extension CatController {
         guard let tree else { return }
         let side: CGFloat = pos.x < tree.trunkX ? -1 : 1
         walk(to: tree.trunkX + side * (halfWidth * 0.75 + 2 * ps), now)
-        pendingScratch = true                   // 要在 walk 之后设置
+        pendingScratch = true
     }
 
     func arrivedAtPost(_ now: CFTimeInterval) {
@@ -358,7 +359,7 @@ extension CatController {
         if s.kind == .roof && tree.hasBall { list.append((14, .batBall)) }
         if s.kind == .top || s.y >= 60 { list.append((s.kind == .top ? 18 : 8, .lookout)) }
         if let below = catBelow() { list.append((10, .swatDown(below))) }
-        if room?.treats.freeStick != nil { list.append((300, .down)) }     // 地上有猫条：赶紧下去
+        if room?.treats.freeStick != nil { list.append((300, .down)) }
         return list
     }
 
@@ -392,7 +393,6 @@ extension CatController {
         case .swatDown(let other):
             facingLeft = other.pos.x < pos.x
             startAct(.swatDown, now)
-            // 下面那只猫被逗到了：一半的时候会追上来（上来以后会把这只挤走，于是变成你追我跑）
             if other.isIdle, Double.random(in: 0..<1) < 0.5, case .tree(let mine, _) = surface {
                 other.dropPlans()
                 if other.climbTree(to: mine, now) { Log.debug("\(other.name) 被逗到了，追上来") }
@@ -418,8 +418,8 @@ extension Playroom {
         var best: (Int, (minX: CGFloat, maxX: CGFloat, y: CGFloat))?
         let margin: CGFloat = cat.wasDragged ? cat.halfWidth * 0.5 : 2
         for s in tree.spots {
-            if s.kind == .condo && !cat.wantsCondo { continue }        // 猫窝只有"想进去"的时候才算
-            if s.id == cat.ignoreTreeSpot { continue }                 // 刚从这一层跳起来
+            if s.kind == .condo && !cat.wantsCondo { continue }
+            if s.id == cat.ignoreTreeSpot { continue }
             guard let r = tree.rect(of: s.id) else { continue }
             guard a.y >= r.y - 0.01, b.y <= r.y, b.x >= r.minX - margin, b.x <= r.maxX + margin else { continue }
             if best == nil || r.y > best!.1.y { best = (s.id, r) }

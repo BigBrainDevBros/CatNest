@@ -1,13 +1,14 @@
+// Sources/CatNest/StatusBarController.swift — Statusbarcontroller implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
-
 
 /// 菜单栏上的猫爪图标 + 下拉菜单
 @MainActor
 final class StatusBarController: NSObject, NSMenuDelegate {
     let menu = NSMenu()
     private let statusItem: NSStatusItem
-    private let updateItem = NSMenuItem()               // "更新到 0.6.4"：有新版本才出现
+    private let updateItem = NSMenuItem()
     private let updateSeparator = NSMenuItem.separator()
     private let titleItem = NSMenuItem()
     private let coatItem = NSMenuItem()
@@ -34,14 +35,13 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let languageMenu = NSMenu()
     private let quitItem = NSMenuItem()
 
-    // 闭包回调：菜单本身不知道怎么喂猫，交给 AppDelegate 处理
     var infoProvider: (@MainActor () -> MenuInfo)?
     var onFeed: (@MainActor () -> Void)?
-    var onRefillTreats: (@MainActor () -> Void)?    // 用小鱼干补满猫条
-    var onShop: (@MainActor () -> Void)?            // 打开小鱼干商店
+    var onRefillTreats: (@MainActor () -> Void)?
+    var onShop: (@MainActor () -> Void)?
     var onRedeemPromo: (@MainActor () -> Void)?
-    var onWalkDog: (@MainActor () -> Void)?         // 带最想出门的那只狗去散步
-    var onTutorial: (@MainActor () -> Void)?        // 再看一遍新手教程
+    var onWalkDog: (@MainActor () -> Void)?
+    var onTutorial: (@MainActor () -> Void)?
     var onCollection: (@MainActor () -> Void)?
     var onSettings: (@MainActor () -> Void)?
     var onToggleHidden: (@MainActor () -> Void)?
@@ -50,7 +50,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     var onToggleFocus: (@MainActor () -> Void)?
     var onToggleFullscreen: (@MainActor () -> Void)?
     var onChangeLanguage: (@MainActor (AppLanguage) -> Void)?
-    var onUpdate: (@MainActor () -> Void)?          // 一键更新到新版本
+    var onUpdate: (@MainActor () -> Void)?
 
     override init() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -58,7 +58,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
         if let button = statusItem.button {
             if let image = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: "CatNest") {
-                image.isTemplate = true          // 模板图：自动适配浅色/深色菜单栏
+                image.isTemplate = true
                 button.image = image
             } else {
                 button.title = "🐾"
@@ -75,7 +75,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(updateItem)
         menu.addItem(updateSeparator)
         for item in [titleItem, coatItem, companionItem, growthItem, fedItem, fishItem] {
-            item.isEnabled = false                // 只显示信息，不能点
+            item.isEnabled = false
             menu.addItem(item)
         }
         menu.addItem(.separator())

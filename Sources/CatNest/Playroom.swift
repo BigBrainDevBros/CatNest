@@ -1,3 +1,5 @@
+// Sources/CatNest/Playroom.swift — Playroom implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -16,15 +18,15 @@ import QuartzCore
 final class Playroom {
     weak var loop: GameLoop?
     var cats: [CatController] { loop?.cats ?? [] }
-    var onRightClick: (@MainActor (CGRect) -> Void)?     // 右键玩具 / 柜子：弹出信息面板
+    var onRightClick: (@MainActor (CGRect) -> Void)?
     let art = ToyArtBook()
     private(set) var toys: [Toy] = []
     private(set) var cabinet: Cabinet!
-    private(set) var bowl: Station!             // 喂食碗
-    private(set) var fountain: Station!         // 自动饮水机
-    private(set) var treats: TreatShelf!        // 猫条架子
-    private(set) var tree: CatTree!             // 猫爬架（在商店里一块一块买）
-    var dogs: [Dog] = []                        // 小狗（见 Dog.swift），也在 Dock 上活动
+    private(set) var bowl: Station!
+    private(set) var fountain: Station!
+    private(set) var treats: TreatShelf!
+    private(set) var tree: CatTree!
+    var dogs: [Dog] = []
     /// 你点了一个没解锁的玩具：AppDelegate 看小鱼干够不够，够就扣掉并返回 true
     var onUnlockRequest: (@MainActor (Toy) -> Bool)?
     private var lastRightX: CGFloat?
@@ -48,7 +50,6 @@ final class Playroom {
             let s = saved.first { $0.kind == kind }
             toys.append(Toy(kind: kind, room: self, inCabinet: s?.inCabinet ?? true, x: s?.x, slot: s?.slot))
         }
-        // 整理格子：存档里的格子号有效又不重复就用，否则按默认顺序（第 i 种玩具放第 i 格）找空格
         var used = Set<Int>()
         for toy in toys {
             if let s = toy.slot, (0..<ToyKind.allCases.count).contains(s), !used.contains(s) {
@@ -63,7 +64,6 @@ final class Playroom {
             used.insert(s)
         }
         if saved.isEmpty {
-            // 第一次：随机解锁三个玩具，其中两个放在地上；其他的要用小鱼干解锁
             let starters = Array(toys.shuffled().prefix(3))
             for toy in toys { toy.locked = !starters.contains { $0 === toy } }
             for toy in starters.prefix(2) {
@@ -118,7 +118,6 @@ final class Playroom {
     }
 
     func saveStates() -> [ToyState] {
-        // 还没摆好位置的玩具不写 x，下次启动再随机摆
         toys.map { ToyState(kind: $0.kind, inCabinet: $0.inCabinet,
                             x: $0.needsPlacement ? nil : Double($0.pos.x), slot: $0.slot) }
     }
@@ -138,20 +137,16 @@ final class Playroom {
         guard let cat = cats.first, let screen = homeScreen() else { return }
         let t = cat.terrain(screen)
         let range = t.walkRange(halfWidth: 0)
-        // 柜子放在 Dock 左端；全屏时 Dock 没了，柜子留在原来的横向位置往下掉
         let anchor = t.dock.map { $0.minX + 4 } ?? lastAnchorX ?? (range.lowerBound + 4)
         lastAnchorX = anchor
         cabinet.step(now: now, dt: dt, anchorX: anchor, groundY: t.groundY)
-        // 饮水机和喂食碗放在 Dock 右端：饮水机靠边（稍微探出 Dock 一点），碗在它左边
         let ps = CatCanvas.pixelSize
         let rightX = t.dock.map { min($0.maxX + 5 * ps, t.maxX - 4) } ?? lastRightX ?? (range.upperBound - 6)
         lastRightX = rightX
         fountain.step(now: now, dt: dt, x: rightX - fountain.halfWidth, groundY: t.groundY)
         bowl.step(now: now, dt: dt, x: rightX - fountain.halfWidth * 2 - 3 * ps - bowl.halfWidth, groundY: t.groundY)
-        // 玩具的活动范围：柜子右边到碗左边
         ground = Floor(y: t.groundY, minX: cabinet.rightEdge + 3, maxX: min(bowl.pos.x - bowl.halfWidth, bowl.leftEdge) - 6)
         tree.step(now: now, dt: dt, ground: ground)
-        // 猫条架子挂在碗和饮水机的正上方；喂食器 / 水箱升级变高了，架子也跟着往上挪
         let shelfX = (bowl.pos.x - bowl.halfWidth + fountain.pos.x + fountain.halfWidth) / 2
         let base = max(bowl.pos.y, fountain.pos.y)
         let shelfBase = max(base, max(bowl.topY, fountain.topY) + 2 * ps - 24 * ps)
@@ -203,7 +198,7 @@ final class Playroom {
         toy.heldByUser = true
         toy.vel = .zero
         toy.onGround = false
-        toy.panel.level = PetPanel.Layer.held       // 拎着的玩具在猫和置物架前面
+        toy.panel.level = PetPanel.Layer.held
         cats.forEach { $0.toyGrabbedByUser(toy) }
         requestFrame()
     }
@@ -214,9 +209,9 @@ final class Playroom {
         toy.panel.level = PetPanel.Layer.toys
         cabinet.hoverSlot = nil
         if cabinet.isOverShelf(p) {
-            store(toy, slot: cabinet.slotIndex(at: p))          // 放进指定的格子（可以和别的玩具换位置）
+            store(toy, slot: cabinet.slotIndex(at: p))
         } else if let cat = cats.first(where: { $0.isUnder(p) }) {
-            cat.receiveToy(toy, CACurrentMediaTime())          // 扔到猫身上：猫马上开始玩
+            cat.receiveToy(toy, CACurrentMediaTime())
         } else if cabinet.isOverBody(p) {
             store(toy, slot: nil)
         } else {
@@ -252,10 +247,8 @@ final class Playroom {
         let count = ToyKind.allCases.count
         func free(_ s: Int) -> Bool { storedToy(inSlot: s) == nil }
         func firstFree(excluding x: Int) -> Int { (0..<count).first { $0 != x && free($0) } ?? x }
-        // 没指定格子：回原来的格子（还空着的话），否则找第一个空格
         let target = wanted ?? ((toy.slot.map(free) ?? false) ? toy.slot! : firstFree(excluding: -1))
         if let other = storedToy(inSlot: target), other !== toy {
-            // 被挤开的玩具挪到这个玩具原来的格子；原来那格被占了就挪到第一个空格
             if let old = toy.slot, old != target, free(old) {
                 other.slot = old
             } else {
@@ -301,13 +294,11 @@ final class Playroom {
             Log.debug("[演示] 打开柜子。格子：\(slots())")
             await wait(1)
 
-            // 1. 拿一个出来扔到地上
             if let toy = toys.first(where: { $0.inCabinet && !$0.locked }) {
                 await drag(toy, from: cabinet.slotCenter(toy.slot!), to: CGPoint(x: cabinet.rightEdge + 260, y: ground.y + 150))
                 await wait(1.2)
                 Log.debug("[演示] 拖出\(toy.kind.displayName)：在柜子里=\(toy.inCabinet)，落地 y=\(Int(toy.pos.y))（地面 \(Int(ground.y))）")
             }
-            // 2. 拖到另一个有玩具的格子上：两个互换
             let stored = toys.filter { $0.inCabinet && !$0.locked }
             if stored.count >= 2 {
                 let a = stored[0], b = stored[stored.count - 1]
@@ -315,7 +306,6 @@ final class Playroom {
                 await drag(a, from: cabinet.slotCenter(sa), to: cabinet.slotCenter(sb))
                 Log.debug("[演示] 把\(a.kind.displayName)(第\(sa)格)拖到\(b.kind.displayName)(第\(sb)格)上 → \(a.kind.displayName)在第\(a.slot!)格，\(b.kind.displayName)在第\(b.slot!)格")
             }
-            // 3. 拖到空格子
             if let empty = (0..<10).first(where: { storedToy(inSlot: $0) == nil }), let c = toys.first(where: { $0.inCabinet && !$0.locked }) {
                 let from = c.slot!
                 await drag(c, from: cabinet.slotCenter(from), to: cabinet.slotCenter(empty))
@@ -323,7 +313,6 @@ final class Playroom {
             }
             Log.debug("[演示] 格子：\(slots())")
             await wait(1)
-            // 4. 把纸箱扔到猫身上
             if let cat = cats.first, let box = toys.first(where: { $0.kind == .box }) {
                 let start = box.inCabinet ? cabinet.slotCenter(box.slot!) : CGPoint(x: box.pos.x, y: box.pos.y + box.gripHeight)
                 let onCat = CGPoint(x: cat.pos.x, y: cat.pos.y + cat.catHeight * 0.5)

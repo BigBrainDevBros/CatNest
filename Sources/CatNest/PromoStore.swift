@@ -1,3 +1,5 @@
+// Sources/CatNest/PromoStore.swift — Promostore implementation.
+
 #if canImport(CryptoKit)
 import CryptoKit
 #endif
@@ -46,7 +48,7 @@ enum PromoStore {
         #if canImport(CryptoKit)
         let hash = Array(SHA256.hash(data: Data(payload)))
         #else
-        let hash = SHA256Lite.hash(payload)        // Windows 没有 CryptoKit
+        let hash = SHA256Lite.hash(payload)
         #endif
         return hash.map { String(format: "%02x", $0) }.joined()
     }

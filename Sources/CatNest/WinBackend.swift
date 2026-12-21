@@ -1,21 +1,10 @@
+// Sources/CatNest/WinBackend.swift — Winbackend implementation.
+
 #if os(Windows)
 import WinSDK
 import Foundation
 
-// =============================================================================
-// 真正跟 Windows 打交道的地方（Win32 API）。只有这个文件在 Mac 上没法检查。
-//
-// 坐标换算全在这里：
-//   Mac 坐标（共用代码用的）：单位"点"，原点在主屏幕左下角，y 向上
-//   Windows 坐标：单位"像素"，原点在主屏幕左上角，y 向下
-//   像素 = 点 × scale（scale = 系统缩放，100% 是 1，150% 是 1.5）
-//
-// Win32 的常量在 Swift 里导入后的类型不太统一（有的是 Int32，有的是 UInt32），
-// 所以这里用到的常量都自己写在 K 里，类型写死，不容易出错。
-// =============================================================================
-
 private enum K {
-    // 窗口样式
     static let WS_POPUP: DWORD = 0x8000_0000
     static let WS_CAPTION: DWORD = 0x00C0_0000
     static let WS_SYSMENU: DWORD = 0x0008_0000
@@ -35,7 +24,6 @@ private enum K {
     static let BS_DEFPUSHBUTTON: DWORD = 0x0001
     static let SS_LEFT: DWORD = 0x0000
 
-    // 消息
     static let WM_NULL: UINT = 0x0000
     static let WM_CLOSE: UINT = 0x0010
     static let WM_QUERYENDSESSION: UINT = 0x0011
@@ -56,7 +44,7 @@ private enum K {
     static let WM_CAPTURECHANGED: UINT = 0x0215
     static let WM_POWERBROADCAST: UINT = 0x0218
     static let WM_MOUSELEAVE: UINT = 0x02A3
-    static let WM_TRAY: UINT = 0x8001                // WM_APP + 1：托盘图标的回调
+    static let WM_TRAY: UINT = 0x8001
     static let EM_SETSEL: UINT = 0x00B1
 
     static let MA_NOACTIVATE: LRESULT = 3
@@ -67,7 +55,6 @@ private enum K {
     static let PBT_APMRESUMEAUTOMATIC: WPARAM = 0x0012
     static let PBT_POWERSETTINGCHANGE: WPARAM = 0x8013
 
-    // SetWindowPos / ShowWindow
     static let SWP_NOSIZE: UINT = 0x0001
     static let SWP_NOMOVE: UINT = 0x0002
     static let SWP_NOZORDER: UINT = 0x0004
@@ -76,7 +63,6 @@ private enum K {
     static let SW_SHOW: Int32 = 5
     static let SW_SHOWNOACTIVATE: Int32 = 4
 
-    // 画图
     static let BI_RGB: DWORD = 0
     static let DIB_RGB_COLORS: UINT = 0
     static let AC_SRC_OVER: BYTE = 0
@@ -94,7 +80,6 @@ private enum K {
     static let LOGPIXELSX: Int32 = 88
     static let SM_CYSCREEN: Int32 = 1
 
-    // 托盘、菜单
     static let NIM_ADD: DWORD = 0
     static let NIM_MODIFY: DWORD = 1
     static let NIM_DELETE: DWORD = 2
@@ -110,13 +95,11 @@ private enum K {
     static let TPM_NONOTIFY: UINT = 0x0080
     static let TPM_RETURNCMD: UINT = 0x0100
 
-    // 任务栏
     static let ABM_GETSTATE: DWORD = 0x0004
     static let ABM_GETTASKBARPOS: DWORD = 0x0005
     static let ABS_AUTOHIDE: UINT_PTR = 0x0001
     static let ABE_BOTTOM: UINT = 3
 
-    // 其他
     static let PM_REMOVE: UINT = 0x0001
     static let QS_ALLINPUT: DWORD = 0x04FF
     static let RID_INPUT: UINT = 0x1000_0003
@@ -205,19 +188,16 @@ enum Backend {
 
     /// 准备好一切。返回 false = 已经有一个 CatNest 在运行了
     static func start() -> Bool {
-        // 只允许开一个。调大小时程序会重启自己，旧的那个还没退出，所以最多等 3 秒
         let mutex = CreateMutexW(nil, false, wide("Local\\CatNestSingleInstance"))
         let r = WaitForSingleObject(mutex, 3000)
-        if r != 0 && r != 0x80 { return false }         // 0 = 拿到了，0x80 = 上一个异常退出了也算拿到
+        if r != 0 && r != 0x80 { return false }
 
-        // 告诉 Windows 我们自己处理缩放（不然它会把像素画放大得模模糊糊）
         _ = SetProcessDPIAware()
         screenDC = GetDC(nil)
         scale = max(1, CGFloat(GetDeviceCaps(screenDC, K.LOGPIXELSX)) / 96)
         primaryHeightPx = CGFloat(GetSystemMetrics(K.SM_CYSCREEN))
         measureDC = CreateCompatibleDC(screenDC)
 
-        // 动画要准时：把系统计时器精度调到 1 毫秒（winmm.dll 里的 timeBeginPeriod）
         if let winmm = LoadLibraryW(wide("winmm.dll")), let f = GetProcAddress(winmm, "timeBeginPeriod") {
             typealias Fn = @convention(c) (UINT) -> UINT
             _ = unsafeBitCast(f, to: Fn.self)(1)
@@ -227,27 +207,23 @@ enum Backend {
         wc.cbSize = UINT(MemoryLayout<WNDCLASSEXW>.size)
         wc.lpfnWndProc = catNestWndProc
         wc.hInstance = instance
-        wc.hCursor = LoadCursorW(nil, UnsafePointer<WCHAR>(bitPattern: 32512))      // IDC_ARROW
+        wc.hCursor = LoadCursorW(nil, UnsafePointer<WCHAR>(bitPattern: 32512))
         className.withUnsafeBufferPointer { p in
             wc.lpszClassName = p.baseAddress
             _ = RegisterClassExW(&wc)
         }
 
-        // 一个永远不显示的窗口：收系统消息（睡眠、显示器变化）、托盘图标的点击、键盘计数
         messageWindow = CreateWindowExW(K.WS_EX_TOOLWINDOW, className, wide("CatNest"), K.WS_POPUP,
                                         0, 0, 0, 0, nil, nil, instance, nil)
         taskbarCreatedMsg = RegisterWindowMessageW(wide("TaskbarCreated"))
 
-        // 键盘计数：Raw Input 只告诉我们"按了一下键"，不需要装全局钩子，也不知道是哪个键
         var rid = RAWINPUTDEVICE(usUsagePage: 0x01, usUsage: 0x06, dwFlags: K.RIDEV_INPUTSINK, hwndTarget: messageWindow)
         _ = RegisterRawInputDevices(&rid, 1, UINT(MemoryLayout<RAWINPUTDEVICE>.size))
 
-        // 显示器熄屏 / 亮屏
         var displayState = GUID(Data1: 0x6FE6_9556, Data2: 0x704A, Data3: 0x47A0,
                                 Data4: (0x8F, 0x24, 0xC2, 0x8D, 0x93, 0x6F, 0xDA, 0x47))
         _ = RegisterPowerSettingNotification(UnsafeMutableRawPointer(messageWindow), &displayState, 0)
 
-        // 换了前台程序（判断全屏）
         _ = SetWinEventHook(K.EVENT_SYSTEM_FOREGROUND, K.EVENT_SYSTEM_FOREGROUND, nil, foregroundHookProc,
                             0, 0, K.WINEVENT_OUTOFCONTEXT)
         return true
@@ -257,18 +233,14 @@ enum Backend {
     static func runMainLoop() {
         var msg = MSG()
         while true {
-            // 1. 到点的计时器（猫的动画）、主线程上排队的任务
             _ = RunLoop.main.limitDate(forMode: .default)
             _ = RunLoop.main.run(mode: .default, before: Date())
-            // 2. 所有窗口消息（鼠标、系统通知……）
             while PeekMessageW(&msg, nil, 0, 0, K.PM_REMOVE) {
                 if msg.message == K.WM_QUIT { return }
                 TranslateMessage(&msg)
                 DispatchMessageW(&msg)
             }
-            // 3. 把这一轮要重画的窗口画出来
             onIdle?()
-            // 4. 睡到下一个计时器到点，或者来了新消息（最多 50 毫秒，主线程任务也能及时跑）
             var waitMs = 50.0
             if let next = RunLoop.main.limitDate(forMode: .default) {
                 waitMs = min(waitMs, max(0, next.timeIntervalSinceNow * 1000))
@@ -308,11 +280,10 @@ enum Backend {
             var mi = MONITORINFO()
             mi.cbSize = DWORD(MemoryLayout<MONITORINFO>.size)
             guard GetMonitorInfoW(mon, &mi) else { continue }
-            let primary = (mi.dwFlags & 1) != 0                 // MONITORINFOF_PRIMARY
+            let primary = (mi.dwFlags & 1) != 0
             if primary { primaryHeightPx = CGFloat(mi.rcMonitor.bottom - mi.rcMonitor.top) }
             found.append((primary, mi.rcMonitor, mi.rcWork))
         }
-        // 主屏幕排第一（共用代码默认第一块是有任务栏的主屏幕）；主屏幕高度确定以后再换算坐标
         return found.sorted { $0.primary && !$1.primary }
             .map { WinScreenInfo(frame: toPoints($0.monitor), visible: toPoints($0.work), scale: scale) }
     }
@@ -362,7 +333,7 @@ enum Backend {
 
     /// 从下到上依次放到"置顶"的最上面，最后一个就在最前
     static func setTopmostOrder(_ bottomToTop: [WinHandle]) {
-        let topmost = HWND(bitPattern: -1)                      // HWND_TOPMOST
+        let topmost = HWND(bitPattern: -1)
         for h in bottomToTop {
             _ = SetWindowPos(hwnd(h), topmost, 0, 0, 0, 0, K.SWP_NOMOVE | K.SWP_NOSIZE | K.SWP_NOACTIVATE)
         }
@@ -409,7 +380,7 @@ enum Backend {
         var bmi = BITMAPINFO()
         bmi.bmiHeader.biSize = DWORD(MemoryLayout<BITMAPINFOHEADER>.size)
         bmi.bmiHeader.biWidth = LONG(width)
-        bmi.bmiHeader.biHeight = -LONG(height)          // 负数 = 第 0 行在最上面
+        bmi.bmiHeader.biHeight = -LONG(height)
         bmi.bmiHeader.biPlanes = 1
         bmi.bmiHeader.biBitCount = 32
         bmi.bmiHeader.biCompression = K.BI_RGB
@@ -422,9 +393,9 @@ enum Backend {
         let key = "\(sizePx)-\(weight)"
         if let f = fonts[key] { return f }
         let f = CreateFontW(-Int32(sizePx), 0, 0, 0, Int32(weight), 0, 0, 0,
-                            1,      // DEFAULT_CHARSET
+                            1,
                             0, 0,
-                            4,      // ANTIALIASED_QUALITY：灰度抗锯齿，画在透明位图上不会有彩边
+                            4,
                             0, wide("Microsoft YaHei UI"))
         if let f { fonts[key] = f }
         return f
@@ -461,7 +432,6 @@ enum Backend {
         let dc = CreateCompatibleDC(screenDC)
         let oldBmp = SelectObject(dc, UnsafeMutableRawPointer(dib))
         let px = bits.bindMemory(to: UInt32.self, capacity: w * h)
-        // 把底下已经画好的东西拷过来（文字是叠在上面的）
         for row in 0..<h {
             let cy = y + row
             for col in 0..<w {
@@ -478,7 +448,6 @@ enum Backend {
         var ws = wide(s)
         _ = DrawTextW(dc, &ws, -1, &rc, format(style))
         _ = GdiFlush()
-        // 拷回去。GDI 画字会把透明度清成 0，所以透明度用原来的
         for row in 0..<h {
             let cy = y + row
             guard cy >= 0 && cy < canvas.height else { continue }
@@ -513,7 +482,7 @@ enum Backend {
         var abd = APPBARDATA()
         abd.cbSize = DWORD(MemoryLayout<APPBARDATA>.size)
         let state = SHAppBarMessage(K.ABM_GETSTATE, &abd)
-        if (UINT_PTR(state) & K.ABS_AUTOHIDE) != 0 { return nil }         // 自动隐藏：当它不存在
+        if (UINT_PTR(state) & K.ABS_AUTOHIDE) != 0 { return nil }
         guard SHAppBarMessage(K.ABM_GETTASKBARPOS, &abd) != 0, abd.uEdge == K.ABE_BOTTOM else { return nil }
         return toPoints(abd.rc)
     }
@@ -548,7 +517,7 @@ enum Backend {
         var rc = RECT()
         var gotDwm = false
         if strict, let dwm = dwmGetAttribute {
-            gotDwm = dwm(h, K.DWMWA_EXTENDED_FRAME_BOUNDS, &rc, DWORD(MemoryLayout<RECT>.size)) == 0   // 不含看不见的阴影边
+            gotDwm = dwm(h, K.DWMWA_EXTENDED_FRAME_BOUNDS, &rc, DWORD(MemoryLayout<RECT>.size)) == 0
         }
         if !gotDwm { _ = GetWindowRect(h, &rc) }
         var pid: DWORD = 0
@@ -658,7 +627,7 @@ enum Backend {
                 _ = AppendMenuW(menu, flags, UINT_PTR(max(0, it.id)), &title)
             }
         }
-        if let b = boldIndex { _ = SetMenuDefaultItem(menu, b, 1) }       // "默认项"会显示成粗体
+        if let b = boldIndex { _ = SetMenuDefaultItem(menu, b, 1) }
         return menu
     }
 
@@ -667,12 +636,12 @@ enum Backend {
         guard let menu = buildMenu(items) else { return nil }
         var cursor = POINT()
         _ = GetCursorPos(&cursor)
-        _ = SetForegroundWindow(messageWindow)           // 不先这样做，点菜单外面菜单不会消失（Windows 的老规矩）
+        _ = SetForegroundWindow(messageWindow)
         let r = TrackPopupMenu(menu, K.TPM_RETURNCMD | K.TPM_RIGHTBUTTON | K.TPM_NONOTIFY,
                                cursor.x, cursor.y, 0, messageWindow, nil)
         _ = PostMessageW(messageWindow, K.WM_NULL, 0, 0)
         _ = DestroyMenu(menu)
-        let chosen = Int(unsafeBitCast(r, to: Int32.self))   // 带 TPM_RETURNCMD 时返回值就是选中项的 id
+        let chosen = Int(unsafeBitCast(r, to: Int32.self))
         return chosen > 0 ? chosen : nil
     }
 
@@ -694,7 +663,7 @@ enum Backend {
         let s = scale
         func px(_ v: CGFloat) -> Int32 { Int32((v * s).rounded()) }
         let w = px(380), h = px(190)
-        let sw = GetSystemMetrics(0), sh = GetSystemMetrics(1)       // 主屏幕宽高
+        let sw = GetSystemMetrics(0), sh = GetSystemMetrics(1)
         let style = K.WS_POPUP | K.WS_CAPTION | K.WS_SYSMENU
         askWindow = CreateWindowExW(K.WS_EX_TOPMOST | K.WS_EX_DLGMODALFRAME, className, wide(title), style,
                                     (sw - w) / 2, (sh - h) / 2, w, h, nil, nil, instance, nil)
@@ -714,13 +683,13 @@ enum Backend {
         _ = ShowWindow(dlg, K.SW_SHOW)
         _ = SetForegroundWindow(dlg)
         _ = SetFocus(askEdit)
-        _ = SendMessageW(askEdit, K.EM_SETSEL, 0, -1)                       // 全选，直接打字就替换
+        _ = SendMessageW(askEdit, K.EM_SETSEL, 0, -1)
 
         askDone = false
         askResult = nil
         var msg = MSG()
         while !askDone && GetMessageW(&msg, nil, 0, 0) {
-            if !IsDialogMessageW(dlg, &msg) {                    // 回车 = 确定，Esc = 取消，Tab 换输入框
+            if !IsDialogMessageW(dlg, &msg) {
                 TranslateMessage(&msg)
                 DispatchMessageW(&msg)
             }
@@ -742,7 +711,6 @@ enum Backend {
     // MARK: - 窗口消息
 
     static func handleMessage(_ h: HWND?, _ msg: UINT, _ wParam: WPARAM, _ lParam: LPARAM) -> LRESULT {
-        // 改名输入框
         if let dlg = askWindow, h == dlg {
             switch msg {
             case K.WM_COMMAND:
@@ -762,7 +730,6 @@ enum Backend {
             }
         }
 
-        // 收系统消息的隐藏窗口
         if let mw = messageWindow, h == mw {
             switch msg {
             case K.WM_INPUT:
@@ -784,7 +751,6 @@ enum Backend {
                 case K.PBT_APMSUSPEND: onSystem?(.willSleep)
                 case K.PBT_APMRESUMESUSPEND, K.PBT_APMRESUMEAUTOMATIC: onSystem?(.didWake)
                 case K.PBT_POWERSETTINGCHANGE:
-                    // POWERBROADCAST_SETTING：GUID(16 字节) + 长度(4 字节) + 数据。数据 0 = 熄屏，1 = 亮，2 = 变暗
                     if let p = UnsafeRawPointer(bitPattern: Int(lParam)) {
                         let v = p.load(fromByteOffset: 20, as: UInt8.self)
                         onSystem?(v == 0 ? .displayOff : .displayOn)
@@ -797,7 +763,7 @@ enum Backend {
                 onSystem?(.displaysChanged)
                 return 0
             case K.WM_SETTINGCHANGE:
-                if wParam == K.SPI_SETWORKAREA { onSystem?(.displaysChanged) }      // 任务栏挪了 / 变大了
+                if wParam == K.SPI_SETWORKAREA { onSystem?(.displaysChanged) }
                 return DefWindowProcW(h, msg, wParam, lParam)
             case K.WM_QUERYENDSESSION:
                 return 1
@@ -808,7 +774,7 @@ enum Backend {
                 }
                 return 0
             default:
-                if msg == taskbarCreatedMsg && taskbarCreatedMsg != 0 {      // 资源管理器重启了：托盘图标要重新放
+                if msg == taskbarCreatedMsg && taskbarCreatedMsg != 0 {
                     trayAdded = false
                     addTray()
                     return 0
@@ -817,17 +783,16 @@ enum Backend {
             }
         }
 
-        // 猫、玩具、面板的窗口
         let wh = handle(h)
         func send(_ kind: WinMouse, _ delta: CGFloat = 0) {
             onMouse?(wh, kind, mouseLocation(), delta)
         }
         switch msg {
         case K.WM_MOUSEACTIVATE:
-            return K.MA_NOACTIVATE                              // 点我们的窗口不抢焦点
+            return K.MA_NOACTIVATE
         case K.WM_LBUTTONDOWN:
             captured = h
-            _ = SetCapture(h)                                   // 拖出窗口外也能继续收到鼠标消息
+            _ = SetCapture(h)
             send(.leftDown)
             return 0
         case K.WM_LBUTTONUP:
@@ -837,7 +802,7 @@ enum Backend {
             if was != nil { send(.leftUp) }
             return 0
         case K.WM_CAPTURECHANGED:
-            if captured != nil {                                // 被别人抢走了：当作松手
+            if captured != nil {
                 captured = nil
                 send(.leftUp)
             }
@@ -860,7 +825,7 @@ enum Backend {
             return 0
         case K.WM_MOUSEWHEEL:
             let delta = Int16(truncatingIfNeeded: (wParam >> 16) & 0xFFFF)
-            send(.scroll, CGFloat(delta) / 120 * 4)              // 一格滚轮 ≈ Mac 上滚一下
+            send(.scroll, CGFloat(delta) / 120 * 4)
             return 0
         default:
             return DefWindowProcW(h, msg, wParam, lParam)

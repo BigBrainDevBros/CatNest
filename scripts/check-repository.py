@@ -13,7 +13,6 @@ EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 BINARY_LINK_RE = re.compile(r"https?://\S+\.(zip|dmg|pkg|exe|tar\.gz|app)\b", re.IGNORECASE)
 MARKDOWN_DOCS = ["readme.md", "readme.zh-cn.md", "changelog.md", "security.md"]
 
-
 def check_markdown() -> list[str]:
     errors: list[str] = []
     for rel in MARKDOWN_DOCS:
@@ -29,7 +28,6 @@ def check_markdown() -> list[str]:
             errors.append(f"{rel}: missing trailing newline")
     return errors
 
-
 def check_lowercase_new_paths() -> list[str]:
     errors: list[str] = []
     for rel_dir in ["sources/catnestmain", "tests", "scripts"]:
@@ -41,7 +39,6 @@ def check_lowercase_new_paths() -> list[str]:
                 errors.append(f"{p.relative_to(ROOT)}: path must be lowercase")
     return errors
 
-
 def main() -> int:
     errors = check_markdown() + check_lowercase_new_paths()
     if errors:
@@ -50,7 +47,6 @@ def main() -> int:
         return 1
     print("Compliance checks passed.")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

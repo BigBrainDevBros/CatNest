@@ -1,3 +1,5 @@
+// Sources/CatNest/SHA256Lite.swift — Sha256Lite implementation.
+
 /// 纯 Swift 写的 SHA-256（一种"指纹"算法：同样的文字永远算出同样的 64 位十六进制串，反过来却推不回原文）。
 /// Mac 上兑换码用苹果的 CryptoKit 算；Windows 没有 CryptoKit，就用这个。两边算出来的结果完全一样。
 enum SHA256Lite {
@@ -19,7 +21,6 @@ enum SHA256Lite {
     static func hash(_ message: [UInt8]) -> [UInt8] {
         var h: [UInt32] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
                            0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
-        // 补位：先补一个 1，再补 0，最后 8 字节写原文长度（位数），凑成 64 字节的整数倍
         var data = message
         let bitLength = UInt64(message.count) * 8
         data.append(0x80)

@@ -1,3 +1,5 @@
+// Sources/CatNest/CatActs.swift — Catacts implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -12,26 +14,25 @@ import QuartzCore
 
 /// 小动作：不走也不跳，就在原地做的那些事。
 enum Act: Equatable {
-    case stretch        // 伸懒腰
-    case yawn           // 打哈欠
-    case earScratch     // 后腿挠耳朵
-    case spin           // 追着自己的尾巴转圈
-    case knead          // 踩奶：两只前爪一下一下地踩
-    case hop            // 开心得原地蹦
-    case wiggle         // 撅屁股扭两下，然后往前一扑
-    case beg            // 站起来作揖（看到猫条）
-    case purr           // 趴着打呼噜，冒音符
-    case zoom           // 不是动作本身：排在队伍最后，表示"接着去疯跑"
-    // 猫爬架上的动作（见 CatTreeBehavior.swift）
-    case scratchPost    // 扒着剑麻柱磨爪子
-    case batBall        // 站起来拍毛球
-    case lookout        // 在高处左右张望
-    case swatDown       // 趴在平台边，往下伸爪子逗下面的猫
-    case peek           // 在窗口/柜子边缘探头张望
-    case pawBat         // 挥爪逗玩（靠近鼠标或地上玩耍）
-    case slowBlink      // 亲密慢眨眼（表达喜爱）
-    case sunbathe       // 晒太阳打盹
-    case nap            // 不是动作本身：表示"接着睡觉"（软垫床上先踩奶再睡）
+    case stretch
+    case yawn
+    case earScratch
+    case spin
+    case knead
+    case hop
+    case wiggle
+    case beg
+    case purr
+    case zoom
+    case scratchPost
+    case batBall
+    case lookout
+    case swatDown
+    case peek
+    case pawBat
+    case slowBlink
+    case sunbathe
+    case nap
 
     var displayName: String {
         switch self {
@@ -180,7 +181,7 @@ extension CatController {
     /// 做动作时用哪张图
     func actSpriteKey(_ key: inout SpriteKey, _ act: Act, _ now: CFTimeInterval) {
         let t = now - activityStart
-        let p = t / max(0.05, activityEnd - activityStart)      // 进度 0...1
+        let p = t / max(0.05, activityEnd - activityStart)
         switch act {
         case .stretch:
             key.pose = .stretch; key.frame = (p > 0.2 && p < 0.85) ? 1 : 0; key.eyesClosed = true
@@ -229,7 +230,7 @@ extension CatController {
         let t = now - activityStart
         let p = min(1, t / max(0.05, activityEnd - activityStart))
         switch act {
-        case .hop: return (0, (abs(sin(p * 2 * .pi)) * 5).rounded())      // 连蹦两下
+        case .hop: return (0, (abs(sin(p * 2 * .pi)) * 5).rounded())
         case .wiggle: return (Int(t * 12) % 2 == 0 ? -1 : 1, 0)
         default: return (0, 0)
         }
@@ -330,15 +331,15 @@ extension CatController {
         dropPlans()
         let side: CGFloat = pos.x < stick.pos.x ? -1 : 1
         walk(to: stick.pos.x + side * halfWidth * 0.7, now)
-        pendingTreat = stick              // 要在 walk 之后设置：walk 一开始会把它清掉
+        pendingTreat = stick
         stick.claimedBy = self
-        zoomiesLeft = 1                   // 用跑的
+        zoomiesLeft = 1
     }
 
     /// 跑到猫条旁边了
     func arriveAtTreat(_ stick: TreatStick, _ now: CFTimeInterval) {
         guard stick.state == .resting, abs(stick.pos.x - pos.x) < halfWidth + 40 else {
-            setActivity(.sitting, now, duration: 1)     // 被你拿走了
+            setActivity(.sitting, now, duration: 1)
             return
         }
         facingLeft = stick.pos.x < pos.x
@@ -363,15 +364,15 @@ extension CatController {
         cleanupPlay()
         usingStation?.user = nil
         usingStation = nil
-        if k.state != .resting {                    // 直接放到猫身上的：摆到它嘴前面
+        if k.state != .resting {
             let side: CGFloat = facingLeft ? -1 : 1
             k.serve(at: CGPoint(x: pos.x + side * (halfWidth * 0.6 + 3 * ps), y: pos.y), by: self)
-        } else {                                    // 地上那撮：脸朝着它
+        } else {
             facingLeft = k.pos.x < pos.x
             k.serve(at: k.pos, by: self)
         }
         setActivity(.eating, now, duration: 3.5)
-        kibble = k                                  // 要在 setActivity 之后设置：它会清掉旧的
+        kibble = k
         spawnHearts(1)
         requestFrame()
     }
@@ -417,9 +418,9 @@ extension CatController {
             let middle: [Act] = [.spin, .knead, .wiggle, .beg].shuffled()
             actQueue = [.hop, middle[0], .hop, middle[1], .purr, .zoom]
         } else {
-            actQueue = [.knead, .purr]          // 在窗口 / 柜子顶上：不蹦不跑，免得掉下去
+            actQueue = [.knead, .purr]
         }
-        setActivity(.licking, now, duration: 1.5)       // 先舔舔嘴
+        setActivity(.licking, now, duration: 1.5)
     }
 
     /// 每帧：你手里拿着猫条的时候，地上闲着的猫会跟着跑，到了跟前就站起来作揖
@@ -434,7 +435,7 @@ extension CatController {
         let tx = clamp(stick.pos.x, range.lowerBound, range.upperBound)
         if abs(tx - pos.x) > halfWidth * 0.6 + 8 {
             if case .walking = activity {
-                activity = .walking(targetX: tx)        // 已经在走：只改目的地，不打断走路动画
+                activity = .walking(targetX: tx)
                 activityEnd = now + 5
             } else {
                 dropPlans()

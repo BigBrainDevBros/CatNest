@@ -1,3 +1,5 @@
+// Sources/CatNest/CatNeeds.swift — Catneeds implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -19,7 +21,7 @@ struct Needs: Codable {
     var energy = 0.8
     var mood = 0.6
     var bond = 0.0
-    var hydration = 0.8             // 水分
+    var hydration = 0.8
 
     /// 亲密度升到每一级需要的点数
     static let levelThresholds: [Double] = [10, 30, 70, 130, 220]
@@ -49,20 +51,19 @@ struct Needs: Codable {
     var isThirsty: Bool { hydration < 0.3 }
     var isSleepy: Bool { energy < 0.25 }
     var isHyper: Bool { energy > 0.8 && mood > 0.55 }
-    var isGloomy: Bool { mood < 0.35 }           // 只有饿了很久才会到这里
+    var isGloomy: Bool { mood < 0.35 }
 
     enum Pace { case sleeping, active, idle }
 
     /// 每帧调用：随时间慢慢变化
     mutating func tick(dt: Double, pace: Pace) {
-        fullness = max(0.1, fullness - dt / (8 * 3600))            // 8 小时从满到空，最低 10%
-        hydration = max(0.1, hydration - dt / (6 * 3600))          // 6 小时从满到空，最低 10%
+        fullness = max(0.1, fullness - dt / (8 * 3600))
+        hydration = max(0.1, hydration - dt / (6 * 3600))
         switch pace {
-        case .sleeping: energy = min(1, energy + dt / (8 * 60))    // 睡 8 分钟回满
-        case .active: energy = max(0, energy - dt / (12 * 60))     // 连续跑跳 12 分钟耗尽
+        case .sleeping: energy = min(1, energy + dt / (8 * 60))
+        case .active: energy = max(0, energy - dt / (12 * 60))
         case .idle: energy = max(0, energy - dt / (90 * 60))
         }
-        // 心情慢慢回落到"普通"(0.45)，不会因为没人理就变差；只有饿着 / 渴着的时候才会更低一点
         let floor = (isHungry || isThirsty) ? 0.3 : 0.45
         if mood > floor { mood = max(floor, mood - dt / (3 * 3600)) }
     }
@@ -121,7 +122,7 @@ extension CatController {
             gainBond(1)
             onEvent?(.petted)
         }
-        if needs.level >= 1 {                    // 1 级：蹭你，多冒两颗爱心
+        if needs.level >= 1 {
             spawnHearts(2)
             facingLeft = NSEvent.mouseLocation.x < pos.x
         }
@@ -129,7 +130,7 @@ extension CatController {
 
     /// 玩得开心
     func playedHappily(_ kind: ToyKind? = nil) {
-        needs.cheer(kind != nil && kind == favToy ? 0.2 : 0.08)      // 玩的是最爱的玩具：加倍开心
+        needs.cheer(kind != nil && kind == favToy ? 0.2 : 0.08)
         gainBond(2)
         if let kind {
             if kind == favToy { spawnHearts(3) }
@@ -190,7 +191,7 @@ extension CatController {
         var tx = s.pos.x + nearSide * offset
         if !range.contains(tx) { tx = s.pos.x - nearSide * offset }
         walk(to: tx, now)
-        pendingStation = s            // 要在 walk 之后设置：walk 一开始会把它清掉
+        pendingStation = s
         s.user = self
     }
 
@@ -203,7 +204,7 @@ extension CatController {
         }
         facingLeft = s.pos.x < pos.x
         setActivity(.eating, now, duration: 3.5)
-        usingStation = s              // 要在 setActivity 之后设置
+        usingStation = s
     }
 
     /// 吃完 / 喝完：碗里少一份，猫的状态涨上去
@@ -225,7 +226,7 @@ extension CatController {
 
     /// 碗 / 饮水机刚被加满：正闲着又饿 / 渴的猫马上过去
     func noticeRefill(_ s: Station, _ now: CFTimeInterval) {
-        guard case .ground = surface, pendingStation == nil, wants(s) else { return }   // 已经在去吃 / 喝的路上就不打断
+        guard case .ground = surface, pendingStation == nil, wants(s) else { return }
         switch activity {
         case .sitting, .licking, .loafing, .walking: goUse(s, now)
         default: break
@@ -250,7 +251,7 @@ extension CatController {
     func zoomNext(_ now: CFTimeInterval) {
         let range = currentTerrain.walkRange(halfWidth: halfWidth)
         let mid = (range.lowerBound + range.upperBound) / 2
-        let dir: CGFloat = pos.x < mid ? 1 : -1                   // 往空地多的那边跑
+        let dir: CGFloat = pos.x < mid ? 1 : -1
         walk(to: pos.x + dir * .random(in: 250...500), now)
     }
 
@@ -288,7 +289,7 @@ extension CatController {
             dropPlans()
             cleanupPlay()
             walk(to: x + (x > pos.x ? -40 : 40), now)
-            zoomiesLeft = 1                       // 跑着过去
+            zoomiesLeft = 1
             pendingVisit = true
         } else {
             happyUntil = now + 1.5

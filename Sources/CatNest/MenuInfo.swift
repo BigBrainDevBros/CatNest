@@ -1,3 +1,5 @@
+// Sources/CatNest/MenuInfo.swift — Menuinfo implementation.
+
 import Foundation
 
 /// 菜单里要显示的信息（由 AppDelegate 提供）
@@ -8,12 +10,11 @@ struct MenuInfo {
     var growthLine: String
     var fedLine: String
     var isHidden: Bool
-    // 下面这些是信息面板用的
     var name = ""
     var stageName = ""
     var coatSummary = ""
     var companionText = ""
-    var growthProgress = 0.0            // 0...1，离下一个成长阶段的进度
+    var growthProgress = 0.0
     var feedCount = 0
     var cabinetOpen = false
     var fullness = 0.0
@@ -23,27 +24,27 @@ struct MenuInfo {
     var bondLine = ""
     var sexSymbol = ""
     var canAdopt = false
-    var isStray = false             // 面板上这只是来串门的流浪猫（"领养"按钮变成"收养它"）
+    var isStray = false
     var canRename = false
     var hydration = 0.0
-    var foodLevel = 0.0             // 碗里还剩多少
-    var waterLevel = 0.0            // 饮水机里还剩多少
+    var foodLevel = 0.0
+    var waterLevel = 0.0
     var sizePercent = 100
-    var fish = 0                    // 小鱼干
-    var nextToyPrice: Int?          // 下一个玩具要多少小鱼干（全解锁了就是 nil）
-    var traitLine = ""              // "性格：贪吃、粘人 · 最爱：毛线球"
-    var diaryLines: [String] = []   // 猫日记，最新的在前
-    var treatsMissing = 0           // 猫条架上还差几根才满
-    var treatsCost = 0              // 补满要多少小鱼干
+    var fish = 0
+    var nextToyPrice: Int?
+    var traitLine = ""
+    var diaryLines: [String] = []
+    var treatsMissing = 0
+    var treatsCost = 0
     var catCount = 1
-    var hideInFullscreen = false        // 全屏时把猫藏起来
+    var hideInFullscreen = false
     var calmMode = false
     var ghostMode = false
     var focusRemainingLabel: String? = nil
     var workflowLabel: String? = nil
-    var walkDogTitle: String?       // "带豆豆去散步"（没养狗、或者正在散步 = nil）
-    var updateTitle: String? = nil  // "更新到 0.6.4"（没有新版本 = nil，菜单里就不显示）
-    var updateBusy = false          // 正在下载新版本
+    var walkDogTitle: String?
+    var updateTitle: String? = nil
+    var updateBusy = false
 }
 
 /// 把秒数变成"3 小时 12 分钟"或"3h 12m"这样的文字

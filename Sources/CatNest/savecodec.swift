@@ -1,3 +1,5 @@
+// Sources/CatNest/savecodec.swift — Savecodec implementation.
+
 import Foundation
 
 enum SaveCodecError: Error, Equatable {

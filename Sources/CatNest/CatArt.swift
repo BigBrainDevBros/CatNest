@@ -1,3 +1,5 @@
+// Sources/CatNest/CatArt.swift — Catart implementation.
+
 import Foundation
 #if canImport(CoreGraphics)
 import CoreGraphics
@@ -7,8 +9,8 @@ import CoreGraphics
 enum CatCanvas {
     static let width = 36
     static let height = 34
-    static let footY = 1                  // 脚底所在的行（第 0 行留给脚下的描边）
-    static let centerX = 18               // 猫的"中心线"
+    static let footY = 1
+    static let centerX = 18
     /// 1 个像素格 = 几 pt。默认 3（100%），可以在面板里调，所有东西一起变大变小
     static var pixelSize: CGFloat = 3
     /// 可选的大小档位（pt）和对应的百分比
@@ -19,15 +21,15 @@ enum CatCanvas {
 /// 姿势
 enum Pose: Hashable, CaseIterable {
     case stand, walk, crouch, leap, sit, lick, loaf, sleep, eat, dangle
-    case swat       // 伸爪子拍
-    case sniff      // 低头闻
-    case scratch    // 站起来磨爪子
-    case roll       // 肚皮朝天打滚 / 抱着玩具蹬
-    case stretch    // 伸懒腰：前爪往前趴，屁股撅起来
-    case yawn       // 打哈欠
-    case earScratch // 后腿挠耳朵
-    case beg        // 站起来，两只前爪一起作揖
-    case treat      // 坐着舔猫条
+    case swat
+    case sniff
+    case scratch
+    case roll
+    case stretch
+    case yawn
+    case earScratch
+    case beg
+    case treat
 }
 
 /// 一帧画面的"钥匙"：姿势 + 第几帧 + 是否闭眼 + 朝向。同一把钥匙永远画出同一张图，所以可以缓存。
@@ -55,7 +57,7 @@ private enum Region {
         case .tailTip: return 0.66
         case .haunch: return 0.8
         case .back: return 0.88
-        case .head, .forehead, .ear, .tail: return 2      // 头和尾巴永远保留底色
+        case .head, .forehead, .ear, .tail: return 2
         }
     }
 }
@@ -65,8 +67,8 @@ private enum Region {
 struct CatArtist {
     let coat: Coat
     let dims: Dims
-    var legWidth: Int           // 腿有几格宽（描边另算），默认看成长阶段，见 Growth.swift
-    var bigPaws: Bool           // 脚底往前多一格，像小脚掌
+    var legWidth: Int
+    var bigPaws: Bool
 
     /// legWidth / bigPaws 不传就用这个成长阶段的默认值（传进来是给 --leg-compare 对比图用的）
     init(coat: Coat, dims: Dims, legWidth: Int? = nil, bigPaws: Bool? = nil) {
@@ -144,7 +146,7 @@ struct CatArtist {
     private enum HeadStyle {
         case normal(EyeState)
         case eating(bob: Int)
-        case lowered(bob: Int)      // 低头闻东西
+        case lowered(bob: Int)
     }
 
     private func drawSide(_ g: inout PixelGrid, legPhase: Int, legs: LegStyle, tailFrame: Int, head: HeadStyle,
@@ -157,17 +159,14 @@ struct CatArtist {
         let by0 = foot + legH
         let by1 = by0 + d.bodyH - 1
 
-        // 1. 尾巴（在身体后面，最先画）
         if legs == .leap {
             drawTail(&g, from: (bx0, by1 - 1), path: Self.tailBack, sway: 0, maxLen: 6)
         } else {
             drawTail(&g, from: (bx0, by1 - 1), path: Self.tailUp, sway: tailFrame % 2 == 1 ? 1 : 0)
         }
 
-        // 2. 四条腿的位置。走路时对角的两条腿一起前后摆动。
         var backFar: Int, backNear: Int, frontFar: Int, frontNear: Int
         if legWidth == 1 {
-            // 细腿：同一对腿隔开 2 格（有小脚掌时隔 3 格，脚掌才不会粘在一起）
             let space = bigPaws ? 3 : 2
             backFar = bx0 + 1; backNear = backFar + space
             frontNear = bx1 - (bigPaws ? 1 : 0); frontFar = frontNear - space
@@ -176,7 +175,7 @@ struct CatArtist {
             backFar = bx0; backNear = bx0 + 2 + gap
             frontFar = bx1 - 3 - gap; frontNear = bx1 - 1
         }
-        var bottomA = foot, bottomB = foot     // A 组 = 后近 + 前远，B 组 = 后远 + 前近
+        var bottomA = foot, bottomB = foot
         switch legPhase {
         case 1:
             backNear += 1; frontFar += 1; backFar -= 1; frontNear -= 1; bottomA += 1
@@ -185,17 +184,15 @@ struct CatArtist {
         default:
             break
         }
-        if legs == .leap {          // 腾空：前腿往前伸，后腿往后蹬
+        if legs == .leap {
             backFar = bx0 - 2; backNear = bx0
             frontFar = bx1 - 1; frontNear = bx1 + 1
             bottomA = foot + 1; bottomB = foot + 1
         }
 
-        // 3. 远侧的两条腿（颜色暗一点）
         drawLeg(&g, x: backFar, bottom: bottomB, top: by0, far: true)
         drawLeg(&g, x: frontFar, bottom: bottomA, top: by0, far: true)
 
-        // 4. 身体
         var body = Part()
         let bellyRows = d.bodyH >= 6 ? 2 : 1
         body.roundRect(bx0, by0, bx1, by1, radius: 2) { x, y in
@@ -206,14 +203,11 @@ struct CatArtist {
         }
         g.stamp(body, outline: .silhouette)
 
-        // 5. 近侧的两条腿
         drawLeg(&g, x: backNear, bottom: bottomA, top: by0, far: false)
         if let s = swat {
             if s == 0 {
-                // 拍之前：前爪抬起来往回收
                 drawLeg(&g, x: frontNear - 2 + legWidth, bottom: foot + 2, top: by0, far: false, outline: .full)
             } else {
-                // 拍出去：前爪往前伸直
                 var arm = Part()
                 for x in (bx1 - 1)...(bx1 + 3) {
                     for y in (by0 - legWidth + 1)...by0 { arm.add(x, y, x >= bx1 + 2 ? fur(.paw) : fur(.leg)) }
@@ -224,7 +218,6 @@ struct CatArtist {
             drawLeg(&g, x: frontNear, bottom: bottomB, top: by0, far: false)
         }
 
-        // 6. 头
         switch head {
         case .normal(let eyes):
             drawHead(&g, x0: bx1 - 2, y0: by1 - 2, eyes: eyes)
@@ -262,7 +255,7 @@ struct CatArtist {
             x - chestX0 >= chestW - 3 ? fur(.chest) : fur(.back, stripe: (y - foot) % 3 == 1)
         }
         g.stamp(chest, outline: .silhouette)
-        drawLeg(&g, x: chestX0, bottom: foot, top: foot + 2, far: false)      // 后脚站着
+        drawLeg(&g, x: chestX0, bottom: foot, top: foot + 2, far: false)
 
         let hx0 = (chestX0 + chestX1) / 2 - d.headW / 2 - 2
         let hy0 = foot + torsoH - 2
@@ -270,13 +263,11 @@ struct CatArtist {
 
         let armBottom = foot + torsoH / 2
         if beg {
-            // 作揖：两只前爪并在胸前，一起上下点
             let top = hy0 - 1 + frame
             drawLeg(&g, x: chestX1, bottom: armBottom, top: top, far: true, outline: .full, paw: false)
             drawLeg(&g, x: chestX1 + legWidth + 1, bottom: armBottom, top: top, far: false, outline: .full, paw: false)
             return
         }
-        // 两只前爪往前上方伸，一高一低交替
         drawLeg(&g, x: chestX1, bottom: armBottom, top: hy0 + (frame == 0 ? 1 : 3), far: true, outline: .full, paw: false)
         drawLeg(&g, x: chestX1 + legWidth + 1, bottom: armBottom, top: hy0 + (frame == 0 ? 3 : 1), far: false, outline: .full, paw: false)
     }
@@ -293,11 +284,10 @@ struct CatArtist {
 
         var body = Part()
         body.roundRect(lx0, foot, lx1, foot + lh - 1, radius: 3) { x, y in
-            y - foot >= lh - 2 ? fur(.belly) : fur(.back, stripe: (x - lx0) % 3 == 1)   // 肚皮在上面
+            y - foot >= lh - 2 ? fur(.belly) : fur(.back, stripe: (x - lx0) % 3 == 1)
         }
         g.stamp(body, outline: .silhouette)
 
-        // 四条腿朝天乱蹬
         let legLen = max(2, d.legH)
         let xs = [lx0 + 2, lx0 + 4 + (d.bodyW >= 12 ? 1 : 0), lx1 - 6, lx1 - 4]
         for (i, x) in xs.enumerated() {
@@ -313,7 +303,7 @@ struct CatArtist {
         }
 
         drawHead(&g, x0: lx1 - d.headW / 2, y0: foot, eyes: .closed)
-        g.anchor = (lx0 + lw / 2, foot + lh + 1)        // 抱着玩具的位置：肚皮上
+        g.anchor = (lx0 + lw / 2, foot + lh + 1)
     }
 
     // MARK: - 坐着（舔毛也是坐姿）
@@ -335,10 +325,8 @@ struct CatArtist {
         let chestX1 = sx0 + haunchW + 1
         let chestX0 = chestX1 - chestW + 1
 
-        // 尾巴放在地上，尾尖翘起来摇
         drawTail(&g, from: (sx0, foot + 1), path: Self.tailGround, sway: tailFrame % 2 == 1 ? 1 : 0)
 
-        // 屁股（圆圆的一团）
         var haunch = Part()
         haunch.roundRect(sx0, foot, sx0 + haunchW - 1, foot + haunchH - 1, radius: 3) { x, y in
             let lx = x - sx0, ly = y - foot
@@ -346,7 +334,6 @@ struct CatArtist {
         }
         g.stamp(haunch, outline: .silhouette)
 
-        // 胸口（竖着的）
         var chest = Part()
         chest.roundRect(chestX0, foot, chestX1, foot + torsoH - 1, radius: 2) { x, y in
             if x - chestX0 >= chestW - 3 { return fur(.chest) }
@@ -354,12 +341,11 @@ struct CatArtist {
         }
         g.stamp(chest, outline: .silhouette)
 
-        // 头
         let licking = lickFrame != nil
-        var bob = (lickFrame ?? 1) % 2 == 0 ? -1 : 0      // 舔的时候头一点一点
+        var bob = (lickFrame ?? 1) % 2 == 0 ? -1 : 0
         var mouth = Mouth.closed
         switch extra {
-        case .yawn(let open): if open { bob = 1; mouth = .open }     // 打哈欠：仰头张大嘴
+        case .yawn(let open): if open { bob = 1; mouth = .open }
         case .earScratch(let f): bob = f == 0 ? 0 : -1
         case .treat(let f): bob = f == 0 ? -1 : 0; mouth = f == 0 ? .tongue : .closed
         case .none: break
@@ -369,10 +355,8 @@ struct CatArtist {
         let c = hx0 + d.headW / 2
 
         if licking {
-            // 远侧前腿撑地
             drawLeg(&g, x: chestX1 - legWidth + 1, bottom: foot, top: foot + torsoH / 2, far: true)
             drawHead(&g, x0: hx0, y0: hy0, eyes: .closed)
-            // 近侧前爪抬到嘴边（4 帧有轻微高低起伏 + 舌头节奏）
             let lf = lickFrame ?? 0
             let pawLift = (lf == 2) ? 1 : 0
             var paw = Part()
@@ -389,7 +373,6 @@ struct CatArtist {
             drawHead(&g, x0: hx0, y0: hy0, eyes: eyes, mouth: mouth)
         }
         if case .earScratch(let f) = extra {
-            // 后腿从屁股那里抬起来，够到脸旁边，一上一下地挠
             var leg = Part()
             let x0 = sx0 + haunchW / 2, y0 = foot + haunchH - 1
             let x1 = hx0 - 1, y1 = hy0 + d.headH / 2 - 1 + f
@@ -409,16 +392,14 @@ struct CatArtist {
         let bx0 = cx - span / 2 + 1
         let bx1 = bx0 + d.bodyW - 1
         let by0 = foot + d.legH
-        let dropMax = d.legH + frame                    // 胸口比屁股低多少；第二帧压得更低
+        let dropMax = d.legH + frame
 
         drawTail(&g, from: (bx0, by0 + d.bodyH - 2), path: Self.tailUp, sway: frame)
 
-        // 后腿站直
         let backFar = legWidth == 1 ? bx0 + 1 : bx0
         drawLeg(&g, x: backFar, bottom: foot, top: by0, far: true)
         drawLeg(&g, x: backFar + (legWidth == 1 ? (bigPaws ? 3 : 2) : 2), bottom: foot, top: by0, far: false)
 
-        // 身体：一列一列画，越往前越低，就成了一条斜线
         var body = Part()
         for x in bx0...bx1 {
             let lx = x - bx0
@@ -426,13 +407,12 @@ struct CatArtist {
             let y0 = max(foot, by0 - drop), y1 = by0 + d.bodyH - 1 - drop
             guard y1 >= y0 else { continue }
             for y in y0...y1 {
-                if (lx == 0 || lx == d.bodyW - 1) && (y == y0 || y == y1) { continue }      // 圆角
+                if (lx == 0 || lx == d.bodyW - 1) && (y == y0 || y == y1) { continue }
                 body.add(x, y, y == y0 ? fur(lx >= d.bodyW - 4 ? .chest : .belly) : fur(.back, stripe: lx % 3 == 1))
             }
         }
         g.stamp(body, outline: .silhouette)
 
-        // 前腿贴着地面往前伸直
         let hx0 = bx1 - 2
         var arms = Part()
         let armEnd = hx0 + d.headW + 1
@@ -464,7 +444,6 @@ struct CatArtist {
         }
         g.stamp(body, outline: .silhouette)
 
-        // 前爪露在前面
         var paws = Part()
         for x in (lx1 - 1)...(lx1 + 2) { paws.add(x, foot, fur(.paw)) }
         g.stamp(paws, outline: .full)
@@ -504,7 +483,6 @@ struct CatArtist {
 
         drawTail(&g, from: (vx0, vy0 + 2), path: Self.tailHang, sway: swing)
 
-        // 后腿晃来晃去
         drawLeg(&g, x: vx0 + swing + (legWidth == 1 ? 1 : 0), bottom: foot, top: vy0 + 1, far: false, paw: false)
         drawLeg(&g, x: vx1 - legWidth + 1 + swing - (legWidth == 1 ? 1 : 0), bottom: foot, top: vy0 + 1, far: false, paw: false)
 
@@ -515,7 +493,6 @@ struct CatArtist {
         }
         g.stamp(body, outline: .silhouette)
 
-        // 前腿垂在身体两侧
         let armTop = vy1 - 2, armBottom = vy1 - 3 - d.legH
         drawLeg(&g, x: vx0 - 1, bottom: armBottom, top: armTop, far: false, outline: .full, paw: false)
         drawLeg(&g, x: vx1 + 2 - legWidth, bottom: armBottom, top: armTop, far: false, outline: .full, paw: false)
@@ -536,11 +513,11 @@ struct CatArtist {
         let n = min(dims.tailLen, path.count, maxLen)
         for i in 0..<n {
             var (dx, dy) = path[i]
-            if i >= n / 2 { dx += sway }               // 尾巴后半段左右摆
+            if i >= n / 2 { dx += sway }
             let region: Region = i >= n - 2 ? .tailTip : .tail
             let ink = fur(region, stripe: i % 2 == 1)
             p.add(base.0 + dx, base.1 + dy, ink)
-            if dims.bodyW >= 14 && i < n - 1 {          // 成年猫尾巴粗一点
+            if dims.bodyW >= 14 && i < n - 1 {
                 p.add(base.0 + dx, base.1 + dy + 1, ink)
             }
         }
@@ -559,7 +536,7 @@ struct CatArtist {
                 p.add(x + dx, y, ink)
             }
         }
-        if bigPaws && paw { p.add(x + legWidth, bottom, fur(.paw, far: far)) }     // 脚掌往前多一格
+        if bigPaws && paw { p.add(x + legWidth, bottom, fur(.paw, far: far)) }
         g.stamp(p, outline: outline)
     }
 
@@ -568,8 +545,8 @@ struct CatArtist {
 
     private func drawHead(_ g: inout PixelGrid, x0: Int, y0: Int, eyes: EyeState, mouth: Mouth = .closed) {
         let w = dims.headW, h = dims.headH
-        let c = x0 + w / 2                 // 脸的中线
-        let gap = w / 2 - 2                // 眼睛离中线的距离
+        let c = x0 + w / 2
+        let gap = w / 2 - 2
         let eyeY = y0 + h / 2 - 1
         let noseY = eyeY - 1
 
@@ -583,7 +560,6 @@ struct CatArtist {
                 || (ly == h / 2 && (x == x0 || x == x0 + w - 1))
             return fur(forehead ? .forehead : .head, stripe: stripe)
         }
-        // 耳朵：底宽 2~3 格的小三角
         let earBase = w >= 11 ? 3 : 2
         for r in 0..<earBase {
             for i in 0..<(earBase - r) {
@@ -608,16 +584,16 @@ struct CatArtist {
         g[c, noseY] = .nose
         switch mouth {
         case .closed: break
-        case .tongue:                                   // 吐一点舌头
+        case .tongue:
             g[c, max(y0, noseY - 1)] = .tongue
-        case .open:                                     // 张大嘴：鼻子下面一块粉红
+        case .open:
             for y in max(y0, noseY - 2)..<max(y0 + 1, noseY) {
                 for x in (c - 1)...(c + 1) { g[x, y] = .tongue }
             }
         }
         g[c - gap - 1, noseY] = .blush
         g[c + gap + 1, noseY] = .blush
-        g.anchor = (c, y0)          // 记下嘴的位置（叼玩具用）
+        g.anchor = (c, y0)
     }
 
     private func drawBowl(_ g: inout PixelGrid, x0: Int, y0: Int) {
@@ -638,7 +614,7 @@ struct CatArtist {
 struct Sprite {
     let image: CGImage
     let box: GridBox
-    var anchor: CGPoint? = nil      // 锚点（像素格坐标，格子中心）
+    var anchor: CGPoint? = nil
 }
 
 /// 画过的帧都存起来，下次直接用，不用重画（带容量上限的 LRU 缓存）。

@@ -1,3 +1,5 @@
+// Sources/CatNest/Tutorial.swift — Tutorial implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -92,7 +94,7 @@ final class TutorialController: NSObject {
 
     /// 弹一张只有一页的小纸条（小鱼干不够……），用的是和教程一样的气泡
     func showNote(title: String, body: String, target: TutorialStep.Target, button: String) {
-        guard !panel.isVisible || isNote else { return }      // 教程正开着就不打扰
+        guard !panel.isVisible || isNote else { return }
         isNote = true
         steps = [TutorialStep(target: target, title: title, body: body)]
         index = 0
@@ -118,7 +120,7 @@ final class TutorialController: NSObject {
         view.lastButtonTitle = nil
         Log.debug("新手教程开始")
         showStep()
-        startFollowing()                    // 猫会走动，气泡每 0.25 秒跟一下
+        startFollowing()
         panel.alphaValue = 0
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { ctx in
@@ -151,7 +153,7 @@ final class TutorialController: NSObject {
         timer?.invalidate()
         timer = nil
         panel.orderOut(nil)
-        if isNote {                         // 只是一张纸条：关掉就行，不算"看完教程"
+        if isNote {
             isNote = false
             return
         }
@@ -176,7 +178,6 @@ final class TutorialController: NSObject {
         guard !steps.isEmpty else { return }
         let size = TutorialView.size
         let main = NSScreen.screens.first?.visibleFrame ?? .zero
-        // 找不到目标（比如猫被隐藏了）：摆在主屏幕下方中间，不画尖角
         guard let target = targetFrame?(steps[index].target) else {
             view.arrowX = nil
             panel.setFrameOrigin(NSPoint(x: (main.midX - size.width / 2).rounded(), y: (main.minY + 80).rounded()))
@@ -200,7 +201,7 @@ final class TutorialController: NSObject {
 
 /// 气泡本身：木框 + 纸张 + 小尖角，全部用代码画。
 final class TutorialView: NSView {
-    static let arrow: CGFloat = 12                  // 上下各留出画尖角的地方
+    static let arrow: CGFloat = 12
     static let size = NSSize(width: 312, height: 192 + arrow * 2)
 
     var step: TutorialStep? { didSet { needsDisplay = true } }
@@ -264,7 +265,6 @@ final class TutorialView: NSView {
         NSGraphicsContext.current?.imageInterpolation = .none
         let c = card
 
-        // 小尖角：一层一层变窄的像素台阶（先画，卡片会盖住它的根部）
         if let ax = arrowX {
             let x = (ax / u).rounded() * u
             for i in 0..<4 {
@@ -282,17 +282,14 @@ final class TutorialView: NSView {
 
         guard let step else { return }
 
-        // 标题
         NSAttributedString(string: step.title, attributes: [.font: InfoPanelView.font(17, .bold), .foregroundColor: C.text])
             .draw(at: NSPoint(x: c.minX + pad, y: c.minY + pad - 2))
 
-        // 进度小圆点：走到第几步，第几个就是橙色（只有一页的纸条不画）
         for i in 0..<(count > 1 ? count : 0) {
             let d = NSRect(x: c.maxX - pad - CGFloat(count - i) * 12 + 6, y: c.minY + pad + 5, width: 6, height: 6)
             d.paint(i == index ? C.accent : C.dot)
         }
 
-        // 说明文字（自动换行）
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 3
         let body = NSAttributedString(string: step.body, attributes: [.font: InfoPanelView.font(13, .medium), .foregroundColor: C.text,
@@ -307,7 +304,7 @@ final class TutorialView: NSView {
     private func drawButton(_ button: Button) {
         let r = rect(for: button)
         let down = pressed == button && hover == button
-        if button == .skip {                        // "跳过"只是一行小字，不抢眼
+        if button == .skip {
             let text = NSAttributedString(string: title(for: button),
                                           attributes: [.font: InfoPanelView.font(12, .medium),
                                                        .foregroundColor: hover == button ? C.accentDark : C.sub])

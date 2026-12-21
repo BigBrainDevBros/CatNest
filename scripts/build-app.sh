@@ -1,6 +1,6 @@
 #!/bin/bash
-# 把 CatNest 打包成可以双击运行、可以发给朋友的 CatNest.app（外加一个 zip）。
-# 用法：在 CatNest 文件夹里运行  ./scripts/build-app.sh
+# scripts/build-app.sh — Build App script.
+
 set -euo pipefail
 
 cd "$(dirname "$0")/.."            # 切到项目根目录
@@ -12,8 +12,6 @@ MIN_MACOS="13.0"
 OUT="build"
 APP="$OUT/$APP_NAME.app"
 
-# 注意：新版 Swift 工具会把不同芯片的编译结果放进同一个文件夹（后编译的会覆盖先编译的），
-# 所以每编译完一种，马上把结果拷到 build/ 里，再合并。
 mkdir -p "$OUT"
 build_arch() {      # 用法：build_arch arm64   → 生成 build/CatNest-arm64
     local triple="$1-apple-macosx$MIN_MACOS"
@@ -39,7 +37,6 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/$APP_NAME"
 
-# Info.plist：告诉 macOS 这个 App 叫什么、图标是哪个、要不要在 Dock 显示……
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -76,7 +73,6 @@ rm -rf "$ICONSET"
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
 echo "▶ 5/5 签名并压缩"
-# "-" = ad-hoc 签名：不需要开发者账号，但朋友第一次打开时 macOS 会拦一下（见 README）
 codesign --force --sign - "$APP"
 codesign --verify --verbose "$APP"
 rm -f "$OUT/$APP_NAME-$VERSION.zip"

@@ -1,15 +1,17 @@
+// Sources/CatNest/Growth.swift — Growth implementation.
+
 import Foundation
 
 /// 身体各部分的尺寸，单位是"像素格"。
 struct Dims {
-    let bodyW: Int     // 身体长度
-    let bodyH: Int     // 身体高度
-    let legH: Int      // 腿长
-    let headW: Int     // 头宽（用奇数，脸才能左右对称）
-    let headH: Int     // 头高
-    let tailLen: Int   // 尾巴长度
-    let legW: Int      // 腿有几格宽（描边另算）
-    let paws: Bool     // 脚底往前多一格，像小脚掌
+    let bodyW: Int
+    let bodyH: Int
+    let legH: Int
+    let headW: Int
+    let headH: Int
+    let tailLen: Int
+    let legW: Int
+    let paws: Bool
 }
 
 /// 成长阶段。按"陪伴时长"决定：奶猫 0–10 小时，小猫 10–40 小时，成年 40 小时以上。
@@ -59,7 +61,6 @@ enum LifeStage: Int, CaseIterable {
     /// 体型逐级变大：奶猫头大身子小，成年猫身体更长、腿更长
     var dims: Dims {
         switch self {
-        // 奶猫和小猫腿细、带小脚掌；成年猫身子大，腿粗一点（2 格）比例才对
         case .kitten: return Dims(bodyW: 9, bodyH: 5, legH: 2, headW: 9, headH: 7, tailLen: 5, legW: 1, paws: true)
         case .young: return Dims(bodyW: 12, bodyH: 6, legH: 3, headW: 9, headH: 7, tailLen: 7, legW: 1, paws: true)
         case .adult: return Dims(bodyW: 16, bodyH: 7, legH: 4, headW: 11, headH: 8, tailLen: 9, legW: 2, paws: false)

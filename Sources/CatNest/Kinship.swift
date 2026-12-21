@@ -1,3 +1,5 @@
+// Sources/CatNest/Kinship.swift — Kinship implementation.
+
 import Foundation
 
 /// 判断两只猫是不是近亲。近亲之间不会生小猫，免得一家子越生越像、越生越少花样。
@@ -8,9 +10,9 @@ import Foundation
 enum Kinship {
     static func related(_ a: CatRecord, _ b: CatRecord) -> Bool {
         let pa = parentKeys(a), pb = parentKeys(b)
-        if !selfKeys(a).isDisjoint(with: pb) { return true }    // a 是 b 的爸爸或妈妈
-        if !selfKeys(b).isDisjoint(with: pa) { return true }    // b 是 a 的爸爸或妈妈
-        return !pa.isDisjoint(with: pb)                         // 有同一个爸爸或妈妈
+        if !selfKeys(a).isDisjoint(with: pb) { return true }
+        if !selfKeys(b).isDisjoint(with: pa) { return true }
+        return !pa.isDisjoint(with: pb)
     }
 
     /// a 和 b 一起生过几只小猫（在 records 里数爸妈正好是它俩的猫）

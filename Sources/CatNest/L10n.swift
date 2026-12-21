@@ -1,3 +1,5 @@
+// Sources/CatNest/L10n.swift — L10N implementation.
+
 import Foundation
 
 /// Supported UI languages for CatNest. `.auto` follows the system locale.

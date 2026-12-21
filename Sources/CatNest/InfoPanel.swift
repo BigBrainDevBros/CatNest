@@ -1,3 +1,5 @@
+// Sources/CatNest/InfoPanel.swift — Infopanel implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -21,10 +23,10 @@ final class InfoPanelController: NSObject {
     var onToggleCabinet: (@MainActor () -> Void)?
     var onAdopt: (@MainActor () -> Void)?
     var onRename: (@MainActor () -> Void)?
-    var onScale: (@MainActor (Int) -> Void)?        // -1 = 小一档，+1 = 大一档
+    var onScale: (@MainActor (Int) -> Void)?
     var onToggleHidden: (@MainActor () -> Void)?
     var onQuit: (@MainActor () -> Void)?
-    var onShop: (@MainActor (CGRect) -> Void)?     // 打开小鱼干商店（传入猫的位置，商店弹在猫上方）
+    var onShop: (@MainActor (CGRect) -> Void)?
     var onRedeem: (@MainActor () -> Void)?
     var onSwitchCat: (@MainActor (Int) -> Void)?
 
@@ -32,15 +34,15 @@ final class InfoPanelController: NSObject {
     private let view: InfoPanelView
     private var timer: Timer?
     private var monitors: [Any] = []
-    private var lastAnchor: CGRect = .zero          // 上次弹出时猫在哪
+    private var lastAnchor: CGRect = .zero
 
     override init() {
         view = InfoPanelView(frame: NSRect(origin: .zero, size: InfoPanelView.size))
         panel = PetPanel(size: InfoPanelView.size, level: PetPanel.Layer.menu)
         super.init()
         panel.contentView = view
-        panel.ignoresMouseEvents = false         // 面板整块都接收点击
-        panel.hasShadow = true                   // 透明窗口的阴影会贴着画出来的形状，像浮在桌面上
+        panel.ignoresMouseEvents = false
+        panel.hasShadow = true
         view.onButton = { [unowned self] button in self.handle(button) }
     }
 
@@ -61,7 +63,7 @@ final class InfoPanelController: NSObject {
         if !panel.isVisible {
             panel.alphaValue = 0
             panel.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { ctx in       // 0.12 秒淡入
+            NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.12
                 panel.animator().alphaValue = 1
             }
@@ -99,18 +101,15 @@ final class InfoPanelController: NSObject {
             timer = makeTimer(1, tolerance: 0.2) { [unowned self] in self.tick() }
         }
         guard monitors.isEmpty else { return }
-        // 点到别的 App 上（global monitor，监听鼠标不需要额外权限）
         if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }) { monitors.append(m) }
-        // 点到我们自己的其他窗口上（猫、玩具、柜子）
         if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
             MainActor.assumeIsolated {
                 if event.window !== self?.panel { self?.close() }
             }
             return event
         }) { monitors.append(m) }
-        // Esc 键关闭
         if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
             if event.keyCode == 53 {
                 MainActor.assumeIsolated { self?.close() }
@@ -132,7 +131,7 @@ final class InfoPanelController: NSObject {
             onToggleCabinet?()
             refresh()
         case .rename:
-            close()                                  // 先关面板，再弹输入框
+            close()
             onRename?()
         case .adopt:
             if view.info?.canAdopt == true { onAdopt?() }
@@ -147,7 +146,7 @@ final class InfoPanelController: NSObject {
         case .quit:
             onQuit?()
         case .shop:
-            close()                                  // 先关面板，再开商店
+            close()
             onShop?(lastAnchor)
         case .redeem:
             close()
@@ -169,7 +168,7 @@ final class InfoPanelController: NSObject {
 /// 面板本身：全部用代码画（像素风的木框、纸张、按钮），按钮的点击也自己判断。
 /// isFlipped = true：坐标原点在左上角、y 向下，排版文字更直观。
 final class InfoPanelView: NSView {
-    #if canImport(AppKit) && !WINSHIM      // 读屏用的说明，Windows 版没有
+    #if canImport(AppKit) && !WINSHIM
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .popover }
     override func accessibilityLabel() -> String? { info?.title ?? "CatNest Info Panel" }
@@ -181,11 +180,11 @@ final class InfoPanelView: NSView {
     var portrait: CGImage? { didSet { needsDisplay = true } }
     var onButton: ((Button) -> Void)?
 
-    private let u: CGFloat = 3              // 一个像素格 = 3pt，和猫一样
+    private let u: CGFloat = 3
     private let pad: CGFloat = 18
     private var hover: Button?
     private var pressed: Button?
-    private var renameRect = NSRect.zero         // 名字旁边的"改名"小按钮（不能改名时是空的）
+    private var renameRect = NSRect.zero
 
     /// 配色：暖色木头 + 奶油色纸张
     private enum C {
@@ -277,27 +276,24 @@ final class InfoPanelView: NSView {
         NSGraphicsContext.current?.imageInterpolation = .none
         let b = bounds
 
-        // 外框：深色描边 → 木头边框 → 奶油色纸张（四个角都切掉一格，像素风的"圆角"）
         fillCut(b, C.outline)
         fillCut(b.insetBy(dx: u, dy: u), C.wood)
-        NSRect(x: b.minX + 2 * u, y: b.minY + u, width: b.width - 4 * u, height: u).paint(C.woodLight)   // 木框上沿的高光
+        NSRect(x: b.minX + 2 * u, y: b.minY + u, width: b.width - 4 * u, height: u).paint(C.woodLight)
         fillCut(b.insetBy(dx: 3 * u, dy: 3 * u), C.paper)
 
         guard let info else { return }
 
-        // 头像框 + 猫
         let portraitBox = NSRect(x: pad, y: pad, width: 72, height: 72)
         fillCut(portraitBox, C.outline)
         fillCut(portraitBox.insetBy(dx: u, dy: u), C.paperDark)
         if let img = portrait {
             let w = CGFloat(img.width), h = CGFloat(img.height)
-            let k: CGFloat = (w * 3 <= 60 && h * 3 <= 60) ? 3 : 2         // 尽量用 3pt 一格，太大就用 2pt
+            let k: CGFloat = (w * 3 <= 60 && h * 3 <= 60) ? 3 : 2
             let r = NSRect(x: portraitBox.midX - w * k / 2, y: portraitBox.maxY - 6 - h * k, width: w * k, height: h * k)
             NSImage(cgImage: img, size: r.size).draw(in: r, from: .zero, operation: .sourceOver, fraction: 1,
                                                     respectFlipped: true, hints: [.interpolation: NSNumber(value: NSImageInterpolation.none.rawValue)])
         }
 
-        // 名字、成长阶段小标签、毛色
         let left = portraitBox.maxX + 12
         let renameTitle = NSAttributedString(string: title(for: .rename), attributes: [.font: Self.font(13, .bold)])
         let renameWidth = max(46, renameTitle.size().width + 16)
@@ -308,7 +304,6 @@ final class InfoPanelView: NSView {
         let drawnNameWidth = min(nameText.size().width, maxNameWidth)
         nameText.draw(with: NSRect(x: left, y: pad + 2, width: maxNameWidth, height: 26),
                       options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
-        // 成年前还没改过名：名字右边有个"改名"小按钮
         renameRect = info.canRename ? NSRect(x: min(left + drawnNameWidth + 8, closeLeft - renameWidth - 4), y: pad + 3, width: renameWidth, height: 24) : .zero
         if info.canRename { drawButton(.rename) }
         let chipText = NSAttributedString(string: info.stageName, attributes: [.font: Self.font(12, .bold), .foregroundColor: NSColor.white])
@@ -321,13 +316,11 @@ final class InfoPanelView: NSView {
         NSAttributedString(string: info.coatSummary, attributes: [.font: Self.font(12, .medium), .foregroundColor: C.sub, .paragraphStyle: coatPara])
             .draw(with: NSRect(x: left, y: pad + 57, width: max(40, b.width - pad - left), height: 18),
                   options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
-        // 亲密度：5 颗像素爱心，几级就亮几颗（夹紧右边界，避免长标签挤出面板）
         let heartsX = min(chip.maxX + 10, b.width - pad - 5 * 18 + 4)
         for i in 0..<5 {
             drawHeart(at: NSPoint(x: heartsX + CGFloat(i) * 18, y: chip.minY + 3), filled: i < info.bondLevel)
         }
 
-        // 陪伴时长 + 成长进度条
         let row1: CGFloat = 104
         draw(L10n.tr("Companion Time", "陪伴时长", "陪伴時長"), at: NSPoint(x: pad, y: row1), font: Self.font(13, .medium), color: C.sub)
         drawRight(info.companionText, rightX: b.width - pad, y: row1 - 1, font: Self.font(14, .bold), color: C.text)
@@ -343,14 +336,11 @@ final class InfoPanelView: NSView {
         }
         draw(info.growthLine, at: NSPoint(x: pad, y: bar.maxY + 6), font: Self.font(12, .medium), color: C.sub)
 
-        // 喂食记录
         let row2: CGFloat = 172
         draw(info.fedLine, at: NSPoint(x: pad, y: row2), font: Self.font(13, .medium), color: C.text)
-        // 右边：小鱼干有多少，下一个玩具要多少
         let fishText = "🐟 \(info.fish)" + (info.nextToyPrice.map { L10n.tr(" · next toy \($0)", " · 下个玩具 \($0)", " · 下個玩具 \($0)") } ?? "")
         drawRight(fishText, rightX: b.width - pad, y: row2, font: Self.font(12, .bold), color: C.accentDark)
 
-        // 四个状态条：饱食、水分、精力、心情
         let stats: [(String, Double, NSColor)] = [
             (L10n.tr("Full", "饱食", "飽食"), info.fullness, C.accent),
             (L10n.tr("Water", "水分", "水分"), info.hydration, NSColor(rgb: 0x5BAEEA)),
@@ -378,13 +368,11 @@ final class InfoPanelView: NSView {
             .draw(with: NSRect(x: pad, y: 260, width: b.width - pad * 2, height: 18),
                   options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
-        // 按钮
         for button in [Button.feed, .water, .cabinet, .adopt, .shop, .redeem, .hide, .quit, .scaleDown, .scaleUp] { drawButton(button) }
         if info.catCount > 1 {
             drawButton(.prevCat)
             drawButton(.nextCat)
         }
-        // 大小：− 100% +（换一档后 App 会自动重启一下）
         let down = rect(for: .scaleDown), up = rect(for: .scaleUp)
         draw(L10n.tr("Overall Size", "所有东西的大小", "所有東西的大小"), at: NSPoint(x: pad, y: down.minY + 5), font: Self.font(12, .medium), color: C.sub)
         let pct = NSAttributedString(string: "\(info.sizePercent)%", attributes: [.font: Self.font(13, .bold), .foregroundColor: C.text])
@@ -401,7 +389,7 @@ final class InfoPanelView: NSView {
         fillCut(r, C.outline)
         let inner = r.insetBy(dx: u, dy: u)
         inner.paint(fill)
-        if !down {                                  // 底下一条深色，像按钮的厚度；按下去时消失
+        if !down {
             NSRect(x: inner.minX, y: inner.maxY - u, width: inner.width, height: u)
                 .paint(disabled ? C.mutedShade : (isQuit && hover != button ? C.quitShade : C.buttonShade))
         }
@@ -462,7 +450,6 @@ final class InfoPanelView: NSView {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
-        // .activeAlways：我们的 App 不在前台也能收到鼠标移动
         addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
                                        owner: self, userInfo: nil))
     }
@@ -485,7 +472,7 @@ final class InfoPanelView: NSView {
         if let b, b == wasPressed { onButton?(b) }
     }
 
-    override func rightMouseDown(with event: NSEvent) {}      // 在面板上右键什么都不做
+    override func rightMouseDown(with event: NSEvent) {}
 
     private func setHover(_ b: Button?) {
         if b != hover {

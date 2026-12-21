@@ -1,3 +1,5 @@
+// Sources/CatNest/WalkPanel.swift — Walkpanel implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -12,10 +14,10 @@ import QuartzCore
 
 /// 散步结束时交回去的结果
 struct WalkResult {
-    var seconds: Double         // 走了多久
-    var completed: Bool         // 走满了没有
-    var fish: Int               // 路上捡到几条小鱼干
-    var fetches: Int            // 捡回来几次球
+    var seconds: Double
+    var completed: Bool
+    var fish: Int
+    var fetches: Int
 }
 
 // MARK: - 草地上发生的事（只管逻辑，不管怎么画）
@@ -29,12 +31,12 @@ final class WalkScene {
     struct Thing {
         enum Kind { case flower, treat, ball, butterfly }
         var kind: Kind
-        var x: CGFloat              // 世界坐标（不是屏幕坐标）
+        var x: CGFloat
         var y: CGFloat
         var vx: CGFloat = 0
         var vy: CGFloat = 0
-        var variant = 0             // 花的颜色
-        var done = false            // 花被闻过了
+        var variant = 0
+        var done = false
         var age: Double = 0
     }
 
@@ -43,12 +45,12 @@ final class WalkScene {
 
     static let width: CGFloat = 204
     static let height: CGFloat = 105
-    static let pathY: CGFloat = 11              // 狗脚踩的那一行
-    static let ownerOffset: CGFloat = 26        // 你（牵绳子的手）在画面左边第几格
+    static let pathY: CGFloat = 11
+    static let ownerOffset: CGFloat = 26
     let duration: Double
-    static let maxFish = 6                      // 一次散步最多捡几条小鱼干
+    static let maxFish = 6
 
-    var cam: CGFloat = 0                        // 画面最左边对着世界的哪里
+    var cam: CGFloat = 0
     var elapsed: Double = 0
     var finished = false
     var things: [Thing] = []
@@ -56,13 +58,12 @@ final class WalkScene {
     var fish = 0
     var fetches = 0
 
-    // 小狗
     var dogX: CGFloat
     var dogFacingLeft = false
-    var dogMoving: CGFloat = 0                  // 这一帧走了多快（决定走路还是跑的动画）
+    var dogMoving: CGFloat = 0
     var mode: Mode = .follow
     var modeUntil: Double = 0
-    var target: Int?                            // 正在闻 / 追 / 捡的那个东西
+    var target: Int?
     var carrying = false
     var hopUntil: Double = 0
     private var nextSpawnX: CGFloat = 70
@@ -73,7 +74,6 @@ final class WalkScene {
     init(duration: Double) {
         self.duration = duration
         dogX = Self.ownerOffset + 30
-        // 一开始脚边就有一个球，让你知道可以扔
         things.append(Thing(kind: .ball, x: Self.ownerOffset + 52, y: Self.pathY))
         while nextSpawnX < Self.width + 40 { spawn() }
     }
@@ -89,12 +89,11 @@ final class WalkScene {
             target = nil
             carrying = false
         }
-        if !finished { cam += 10 * t }           // 你一直慢慢往右走
+        if !finished { cam += 10 * t }
         while nextSpawnX < cam + Self.width + 40 { spawn() }
 
         stepThings(dt)
         stepDog(dt)
-        // 掉到后面看不见的东西扔掉（叼着的球不扔）
         things.removeAll { $0.x < cam - 30 && !($0.kind == .ball && carrying) }
         for i in particles.indices {
             particles[i].age += t
@@ -128,11 +127,11 @@ final class WalkScene {
         for i in things.indices {
             things[i].age += dt
             switch things[i].kind {
-            case .butterfly:            // 忽上忽下地飘
+            case .butterfly:
                 things[i].x += things[i].vx * t
                 things[i].y = min(50, max(22, things[i].y + CGFloat(sin(things[i].age * 3)) * 8 * t + things[i].vy * t))
                 things[i].vy *= 0.97
-            case .ball:                 // 扔出去的球：抛物线、落地弹几下、慢慢停住
+            case .ball:
                 guard !(carrying && target == i) else { continue }
                 if things[i].y > Self.pathY || things[i].vy > 0 {
                     things[i].vy -= 140 * t
@@ -173,14 +172,14 @@ final class WalkScene {
             goal = things[i].x - (dogFacingLeft ? -8 : 8)
             if abs(dogX - goal) < 1.5 && modeUntil == 0 { modeUntil = elapsed + 2.2 }
             if modeUntil > 0 && elapsed >= modeUntil { finishSniff(i) }
-            if dogX < owner - 14 { finishSniff(i) }                     // 绳子拉直了：不闻了，跟上
+            if dogX < owner - 14 { finishSniff(i) }
         case .chase:
             guard let i = target, i < things.count, elapsed < modeUntil else { mode = .follow; target = nil; return stepDog(dt) }
             goal = things[i].x
             fast = true
             if abs(dogX - goal) < 10 {
                 hopUntil = elapsed + 0.3
-                things[i].vx = 14                                        // 蝴蝶吓得往前飞
+                things[i].vx = 14
                 things[i].vy = 10
             }
         case .fetch:
@@ -188,7 +187,7 @@ final class WalkScene {
             goal = things[i].x - (dogFacingLeft ? -7 : 7)
             fast = true
             if abs(dogX - goal) < 2 && things[i].y <= Self.pathY + 1 {
-                carrying = true                                          // 叼起来
+                carrying = true
                 mode = .carry
             }
         case .carry:
@@ -198,7 +197,7 @@ final class WalkScene {
                 things[i].x = dogX + (dogFacingLeft ? -7 : 7)
                 things[i].y = Self.pathY + 7
             }
-            if abs(dogX - goal) < 2 {                                    // 送回来了：放在你脚边，蹦一下
+            if abs(dogX - goal) < 2 {
                 if let i = target, i < things.count {
                     things[i].x = dogX + 9
                     things[i].y = Self.pathY
@@ -220,7 +219,6 @@ final class WalkScene {
             goal = owner + 20
         }
 
-        // 绳子有多长：不能跑到你后面太远，也不能离你太远（扔球时绳子放长）
         let maxAhead: CGFloat = (mode == .fetch || mode == .carry) ? 150 : 90
         goal = min(max(goal, owner - 10), owner + maxAhead)
         let d = goal - dogX
@@ -240,7 +238,6 @@ final class WalkScene {
             let ahead = th.x - dogX
             switch th.kind {
             case .ball where !carrying && ahead > -10 && ahead < 45 && th.y <= Self.pathY && th.vx == 0 && abs(th.x - owner) > 30:
-                // 路上碰到球：自己捡回来给你
                 mode = .fetch
                 target = i
                 return
@@ -263,7 +260,6 @@ final class WalkScene {
     private func finishSniff(_ i: Int) {
         if i < things.count {
             things[i].done = true
-            // 有时候闻出一条小鱼干（就埋在花旁边）
             if Double.random(in: 0..<1) < 0.35 && fish + pendingTreats < Self.maxFish {
                 things.append(Thing(kind: .treat, x: things[i].x + 6, y: Self.pathY + 1))
                 sparkle(at: things[i].x + 6 - cam, y: Self.pathY + 6)
@@ -282,7 +278,6 @@ final class WalkScene {
     @discardableResult
     func click(at p: CGPoint) -> Bool {
         let wx = p.x + cam
-        // 小鱼干：捡起来
         if let i = things.firstIndex(where: { $0.kind == .treat && abs($0.x - wx) < 6 && abs($0.y + 2 - p.y) < 6 }) {
             let th = things.remove(at: i)
             if let tgt = target, tgt > i { target = tgt - 1 } else if target == i { target = nil }
@@ -292,7 +287,6 @@ final class WalkScene {
             }
             return true
         }
-        // 地上的球：扔出去，狗追
         if !carrying, let i = things.firstIndex(where: { $0.kind == .ball && abs($0.x - wx) < 7 && abs($0.y + 2 - p.y) < 7 }) {
             guard !finished else { return true }
             things[i].vx = .random(in: 60...80)
@@ -303,7 +297,6 @@ final class WalkScene {
             hopUntil = elapsed + 0.3
             return true
         }
-        // 小狗：摸摸
         if abs(wx - dogX) < 13 && p.y < Self.pathY + 22 {
             hearts(3)
             hopUntil = elapsed + 0.5
@@ -416,10 +409,10 @@ enum MeadowArt {
                 }
                 g[x, y] = ink
             }
-            if x % 7 == 2 { g[x, 28 - 1] = .grassLight; g[x, 26] = .grassLight }      // 后面草丛的小草尖
+            if x % 7 == 2 { g[x, 28 - 1] = .grassLight; g[x, 26] = .grassLight }
         }
         for (x, y, ink) in [(9, 24, Ink.flowerY), (31, 22, .flowerW), (50, 25, .flowerP), (20, 3, .flowerW), (44, 4, .flowerY)] {
-            g[x, y] = ink                                                            // 草里的小野花
+            g[x, y] = ink
         }
         return g
     }
@@ -557,7 +550,7 @@ final class WalkController {
 /// 遛狗窗口里画的东西。isFlipped = true：原点在左上角、y 向下（和商店面板一样）
 final class WalkView: NSView {
     static let size = NSSize(width: 630, height: 372)
-    private let u: CGFloat = 3                  // 一个草地像素 = 3pt
+    private let u: CGFloat = 3
     private let headerH: CGFloat = 48
     var onClose: (() -> Void)?
     var onDrag: ((NSPoint) -> Void)?
@@ -627,7 +620,6 @@ final class WalkView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         NSGraphicsContext.current?.imageInterpolation = .none
         let b = bounds
-        // 木框 + 纸
         fillCut(b, C.outline)
         fillCut(b.insetBy(dx: u, dy: u), C.wood)
         NSRect(x: b.minX + 2 * u, y: b.minY + u, width: b.width - 4 * u, height: u).paint(C.woodLight)
@@ -646,7 +638,7 @@ final class WalkView: NSView {
             case .treat:
                 put(fishImg, x: x - CGFloat(fishImg.width) / 2, y: th.y + CGFloat(Int(th.age * 3) % 2))
             case .ball:
-                if !(scene.carrying && scene.target == i) { put(ballImg, x: x - 3, y: th.y - 1) }   // 叼在嘴里的球画在狗身上
+                if !(scene.carrying && scene.target == i) { put(ballImg, x: x - 3, y: th.y - 1) }
             }
         }
         drawLeash()
@@ -659,7 +651,6 @@ final class WalkView: NSView {
             let img = p.kind == .heart ? heartImg : sparkleImg
             put(img, x: p.x.rounded(.down), y: p.y.rounded(.down), alpha: max(0, 1 - pow(p.age / p.life, 3)))
         }
-        // 草地四边盖一道深色描边
         let s = sceneRect
         C.outline.setFill()
         NSRect(x: s.minX - u, y: s.minY - u, width: s.width + 2 * u, height: u).fill()
@@ -674,7 +665,6 @@ final class WalkView: NSView {
         s.fill()
         C.sky.setFill()
         NSRect(x: s.minX, y: s.minY + s.height * 0.35, width: s.width, height: s.height * 0.65).fill()
-        // 几朵慢慢飘的云
         for (i, base) in [(0, 20.0), (1, 95.0), (2, 160.0)] {
             let span = WalkScene.width + 50
             var x = CGFloat(base) - (scene.cam * 0.08 + CGFloat(scene.elapsed) * 1.5).truncatingRemainder(dividingBy: span)
@@ -707,7 +697,6 @@ final class WalkView: NSView {
         guard x1 > x0, y1 > y0 else { return }
         var image = img
         if x0 > x || x1 < x + iw || y0 > y || y1 < y + ih {
-            // 图片的第 0 行在最上面
             let crop = CGRect(x: (x0 - x).rounded(), y: (y + ih - y1).rounded(), width: (x1 - x0).rounded(), height: (y1 - y0).rounded())
             guard crop.width > 0, crop.height > 0, let c = img.cropping(to: crop) else { return }
             image = c
@@ -733,12 +722,11 @@ final class WalkView: NSView {
         let key = scene.dogKey()
         let m = book.sprite(key).mouth
         let cx = CGFloat(key.facingLeft ? DogArtist.width - DogArtist.centerX : DogArtist.centerX)
-        // 脖子在嘴后面、低一点的地方
         let neckX = scene.dogX - scene.cam - cx + m.x + (key.facingLeft ? 4 : -4)
         let neckY = WalkScene.pathY - CGFloat(DogArtist.foot) + m.y - 1
         let hand = CGPoint(x: WalkScene.ownerOffset - 6, y: WalkScene.height + 2)
         let dist = hypot(neckX - hand.x, neckY - hand.y)
-        let sag = max(0, 60 - dist * 0.35)                     // 离得近绳子就松一点、垂下来
+        let sag = max(0, 60 - dist * 0.35)
         let n = Int(dist / 1.2) + 2
         var last: (Int, Int)?
         for i in 0...n {
@@ -756,7 +744,6 @@ final class WalkView: NSView {
     private func drawHeader() {
         let title = L10n.tr("Walking \(dogName)", "和\(dogName)去散步", "和\(dogName)去散步")
         draw(title, at: NSPoint(x: 18, y: 14), font: InfoPanelView.font(18, .bold), color: C.text)
-        // 右边：捡到的小鱼干、时间（或"回家"按钮）、×
         let total = Int(scene.duration), now = min(Int(scene.elapsed), total)
         var right = closeRect.minX - 14
         if scene.finished {
@@ -778,14 +765,12 @@ final class WalkView: NSView {
         }
         let fish = NSAttributedString(string: "🐟 +\(scene.fish)", attributes: [.font: InfoPanelView.font(15, .bold), .foregroundColor: C.accentDark])
         fish.draw(at: NSPoint(x: right - fish.size().width, y: 15))
-        // ×
         let color = pressedClose ? C.accentDark : C.sub
         let r = closeRect
         for i in 1...5 {
             NSRect(x: r.minX + CGFloat(i) * u, y: r.minY + CGFloat(i) * u, width: u, height: u).paint(color)
             NSRect(x: r.minX + CGFloat(6 - i) * u, y: r.minY + CGFloat(i) * u, width: u, height: u).paint(color)
         }
-        // 进度条（标题栏下沿一条细线）
         let s = sceneRect
         let k = CGFloat(min(1, scene.elapsed / scene.duration))
         NSRect(x: s.minX, y: s.minY - 2 * u, width: s.width * k, height: u).paint(C.accent)

@@ -1,21 +1,10 @@
+// Sources/CatNest/WinKit.swift — Winkit implementation.
+
 #if !canImport(AppKit) || WINSHIM
 import Foundation
 #if canImport(CoreGraphics)
 import CoreGraphics
 #endif
-
-// =============================================================================
-// WinKit：Windows 上的"仿 AppKit"。
-//
-// 共用代码（猫、玩具、面板……）是照着 Mac 的 AppKit 写的：NSColor、NSFont、NSView、NSWindow……
-// Windows 上没有这些。与其把共用代码改成两套，不如在 Windows 上自己写一份"长得一样"的小 AppKit，
-// 只实现 CatNest 真正用到的那一点点功能，底下再交给 Backend（WinBackend.swift，真正调用 Win32）。
-//
-// 这个文件：基础类型 + 画布（颜色、字体、文字、图片、填矩形）。
-// 窗口、视图、屏幕、鼠标事件在 WinWindows.swift。
-//
-// 在 Mac 上加 -D WINSHIM 也会编译这些文件（只做类型检查），所以这里不能直接调用 Win32。
-// =============================================================================
 
 // MARK: - Windows 上缺的 CoreGraphics / QuartzCore 小零件
 
@@ -129,7 +118,7 @@ final class NSColor {
 /// 字体：Windows 上统一用"微软雅黑 UI"，中英文都好看
 final class NSFont {
     struct Weight: Equatable {
-        let value: Int          // GDI 的粗细：400 常规，700 粗体
+        let value: Int
         static let regular = Weight(value: 400)
         static let medium = Weight(value: 500)
         static let semibold = Weight(value: 600)
@@ -202,11 +191,11 @@ extension NSString {
 
 /// 一段文字要怎么画（交给 Backend 用 GDI 画）
 struct TextStyle {
-    var size: CGFloat           // 点
-    var weight: Int             // GDI 粗细
+    var size: CGFloat
+    var weight: Int
     var color: NSColor
-    var wrap: Bool              // 自动换行
-    var ellipsis: Bool          // 放不下就用"…"结尾
+    var wrap: Bool
+    var ellipsis: Bool
     var alignment: NSTextAlignment
 }
 
@@ -354,9 +343,9 @@ final class NSGraphicsContext {
     nonisolated(unsafe) static var current: NSGraphicsContext?
 
     var canvas: WinCanvas
-    let scale: CGFloat          // 1 点 = 几个像素
-    let flipped: Bool           // 视图是不是"原点在左上角"
-    let viewHeight: CGFloat     // 视图高度（点）
+    let scale: CGFloat
+    let flipped: Bool
+    let viewHeight: CGFloat
     var fillColor: NSColor = .black
     var imageInterpolation: NSImageInterpolation = .default
 

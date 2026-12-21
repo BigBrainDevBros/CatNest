@@ -1,3 +1,5 @@
+// Sources/CatNest/CatPhysics.swift — Catphysics implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -8,9 +10,9 @@ import CoreGraphics
 #endif
 
 enum Physics {
-    static let gravity: CGFloat = 2200          // pt/秒²
+    static let gravity: CGFloat = 2200
     static let maxFallSpeed: CGFloat = 1800
-    static let maxJumpDistance: CGFloat = 280   // 水平距离超过这个就先走过去再跳
+    static let maxJumpDistance: CGFloat = 280
 }
 
 /// 把 v 限制在 lo...hi 之间。<T: Comparable> 是泛型：任何能比大小的类型都能用。
@@ -43,7 +45,7 @@ extension CatController {
         guard let s = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: p.x, y: p.y - 1)) }) else {
             return false
         }
-        let vf = s.visibleFrame      // visibleFrame = 屏幕去掉菜单栏和 Dock 之后的区域
+        let vf = s.visibleFrame
         return p.y > vf.minY + 8 && p.y + catHeight <= vf.maxY
             && p.x >= vf.minX + halfWidth * 0.5 && p.x <= vf.maxX - halfWidth * 0.5
     }
@@ -85,13 +87,11 @@ extension CatController {
         let ground = t.groundY
         let range = t.walkRange(halfWidth: halfWidth)
         if pos.y > ground + 2 {
-            // 脚下空了：进了全屏（全屏没有 Dock）、或者 Dock 自动隐藏了
             Log.debug("脚下没有 Dock 了 → 掉到屏幕底部")
             startFalling(ignoring: nil, now)
             return false
         }
         if pos.y < ground - 2 {
-            // 脚下冒出了 Dock（比如退出全屏）：跳上去
             Log.debug("Dock 出现在脚下 → 跳上去")
             let x = t.landingX(near: pos.x, halfWidth: halfWidth)
             launch(JumpPlan(target: CGPoint(x: x, y: ground), windowID: nil, apexExtra: 18), now)
@@ -99,7 +99,6 @@ extension CatController {
         }
         pos.y = ground
         if !range.contains(pos.x) {
-            // 站到 Dock 外面去了（比如有 App 退出、Dock 变窄）：自己走回 Dock 上
             switch activity {
             case .sitting, .licking, .loafing, .sleeping:
                 Log.debug("站在 Dock 外面了 → 走回去")
@@ -133,7 +132,7 @@ extension CatController {
         let moved = hypot(p.x - pos.x, p.y - pos.y)
         if moved > 0.5 {
             if now > followBoostUntil { Log.debug("窗口在移动，跟着走") }
-            followBoostUntil = now + 1.0        // 窗口在被拖动：临时 60fps，跟得更顺
+            followBoostUntil = now + 1.0
             if moved > 18 && activity == .sleeping {
                 setActivity(.sitting, now, duration: 2)
             }
@@ -141,7 +140,6 @@ extension CatController {
         pos = p
         surface = .window(id: id, offsetX: offset)
 
-        // Cursor-safe avoidance: if user's cursor lingers close on the window edge while loafing/sitting, scoot aside
         if activity == .sitting || activity == .loafing {
             let m = NSEvent.mouseLocation
             if abs(m.x - p.x) < 22 && abs(m.y - p.y) < 18 && w.frame.width > halfWidth * 4 {
@@ -154,7 +152,7 @@ extension CatController {
             }
         }
 
-        if now - lastCoverCheck > 1.0 {         // 每秒检查一次有没有被别的窗口盖住
+        if now - lastCoverCheck > 1.0 {
             lastCoverCheck = now
             if WindowScanner.isPerchCovered(windowID: id, at: CGPoint(x: p.x, y: p.y - 3)) {
                 Log.debug("趴的地方被别的窗口挡住了 → 掉下去")
@@ -183,8 +181,8 @@ extension CatController {
     /// 按抛物线算好初速度，正好落到目标点
     func launch(_ plan: JumpPlan, _ now: CFTimeInterval) {
         let g = Physics.gravity
-        let apex = max(pos.y, plan.target.y) + plan.apexExtra         // 最高点
-        let vy = sqrt(2 * g * max(apex - pos.y, 1))                   // 上升初速度：v² = 2gh
+        let apex = max(pos.y, plan.target.y) + plan.apexExtra
+        let vy = sqrt(2 * g * max(apex - pos.y, 1))
         let flightTime = vy / g + sqrt(2 * max(apex - plan.target.y, 0) / g)
         vel = CGVector(dx: (plan.target.x - pos.x) / flightTime, dy: vy)
         if abs(vel.dx) > 5 { facingLeft = vel.dx < 0 }
@@ -208,7 +206,7 @@ extension CatController {
             pos.y += vel.dy * h
             keepInsideScreens(previousX: prev.x)
 
-            guard vel.dy <= 0 else { continue }          // 还在往上飞，不会落地
+            guard vel.dy <= 0 else { continue }
             if !skipPerchesDuringFall {
                 if let (w, top) = landingWindow(from: prev, to: pos) {
                     pos.y = top
@@ -219,7 +217,6 @@ extension CatController {
                 }
                 if let plat = room?.cabinetPlatform, prev.y >= plat.y - 0.01, pos.y <= plat.y,
                    pos.x >= plat.minX - 2, pos.x <= plat.maxX + 2 {
-                    // 落在柜子顶上
                     Log.debug("站到柜子上了")
                     pos.y = plat.y
                     surface = .cabinet(offsetX: pos.x - plat.minX)
@@ -227,7 +224,6 @@ extension CatController {
                     return
                 }
                 if let (id, r) = room?.treeLanding(for: self, from: prev, to: pos) {
-                    // 落在猫爬架的某一层上（或者钻进猫窝）
                     pos.y = r.y
                     surface = .tree(spot: id, offsetX: clamp(pos.x - r.minX, 0, r.maxX - r.minX))
                     Log.debug("落在猫爬架上（第 \(id) 个位置）")
@@ -239,7 +235,6 @@ extension CatController {
             let ground = t.groundY
             let range = t.walkRange(halfWidth: halfWidth)
             if t.dock != nil, !range.contains(pos.x), pos.y > ground {
-                // 在 Dock 外面往下掉：像猫一样在空中调整方向，保证落在 Dock 上
                 let above = pos.y - ground
                 let fallTime = (vel.dy + sqrt(vel.dy * vel.dy + 2 * Physics.gravity * above)) / Physics.gravity
                 let targetX = t.landingX(near: pos.x, halfWidth: halfWidth)
@@ -248,7 +243,6 @@ extension CatController {
             }
             if pos.y <= ground {
                 if prev.y < ground - 0.5 && ground - pos.y > 4 {
-                    // 本来就在 Dock 那一条的高度以下（比如在那里松手）：跳上 Dock
                     let x = t.landingX(near: pos.x, halfWidth: halfWidth)
                     launch(JumpPlan(target: CGPoint(x: x, y: ground), windowID: nil, apexExtra: 18), now)
                     return

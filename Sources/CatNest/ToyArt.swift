@@ -1,3 +1,5 @@
+// Sources/CatNest/ToyArt.swift — Toyart implementation.
+
 import Foundation
 #if canImport(CoreGraphics)
 import CoreGraphics
@@ -74,17 +76,17 @@ enum ToyKind: String, Codable, CaseIterable {
 struct ToyState: Codable {
     var kind: ToyKind
     var inCabinet: Bool
-    var x: Double?          // 在地上的位置；nil = 还没摆好
-    var slot: Int?          // 在置物架的第几格（0~9）；老存档没有这一项
+    var x: Double?
+    var slot: Int?
 }
 
 /// 玩具的几种画法
 enum ToyVariant: Hashable {
     case normal
-    case held           // 逗猫棒被拎起来
-    case on             // 激光笔 / 泡泡机打开了
-    case boxBack        // 纸箱后半边（猫在里面时，画在猫后面）
-    case boxFront       // 纸箱前半边（画在猫前面，挡住身子）
+    case held
+    case on
+    case boxBack
+    case boxFront
 }
 
 struct ToyKey: Hashable {
@@ -194,7 +196,7 @@ enum ToyArtist {
 
     /// 逗猫棒（被拎起来）：棒子竖着，下面吊着羽毛，跟着手的动作左右摆
     private static func wandHeld(_ g: inout PixelGrid, _ cx: Int, _ h: Int, _ frame: Int) {
-        let sway = frame - 1            // frame 0/1/2 → 向左 / 中间 / 向右
+        let sway = frame - 1
         var stick = Part()
         stick.rect(cx, h - 10, cx, h - 2, .wood)
         stick.rect(cx, h - 3, cx, h - 2, .woodDark)
@@ -209,7 +211,7 @@ enum ToyArtist {
             for dx in -half...half { feather.add(fx + dx, fy + dy, [Ink.feather1, .feather2, .feather3][(dx + dy + 6) % 3]) }
         }
         g.stamp(feather, outline: .full)
-        g.anchor = (fx, fy + 1)         // 羽毛尖：猫跳起来要够到的地方
+        g.anchor = (fx, fy + 1)
     }
 
     /// 激光笔：深色小笔，打开时笔尖亮红光
@@ -228,9 +230,9 @@ enum ToyArtist {
         let x0 = cx - 10, x1 = cx + 9
         if variant != .boxFront {
             var back = Part()
-            back.rect(x0 + 1, foot + 9, x1 - 1, foot + 11, .cardboardDark)        // 后面那片盖子
-            back.rect(x0 + 1, foot + 8, x1 - 1, foot + 8, .shelfDark)            // 箱子里面（黑黑的）
-            for i in 0..<3 {                                                     // 左右两片盖子
+            back.rect(x0 + 1, foot + 9, x1 - 1, foot + 11, .cardboardDark)
+            back.rect(x0 + 1, foot + 8, x1 - 1, foot + 8, .shelfDark)
+            for i in 0..<3 {
                 back.rect(x0 - 1 - i, foot + 9 + i, x0 - i, foot + 9 + i, .cardboard)
                 back.rect(x1 + i, foot + 9 + i, x1 + 1 + i, foot + 9 + i, .cardboard)
             }
@@ -239,9 +241,9 @@ enum ToyArtist {
         if variant != .boxBack {
             var front = Part()
             front.roundRect(x0, foot, x1, foot + 7, radius: 0) { x, y in
-                if y == foot + 7 { return .cardboardLight }                      // 上沿
+                if y == foot + 7 { return .cardboardLight }
                 if x == x0 || x == x1 { return .cardboardDark }
-                if y == foot + 4 && abs(x - cx) <= 1 { return .cardboardDark }   // 把手洞
+                if y == foot + 4 && abs(x - cx) <= 1 { return .cardboardDark }
                 return .cardboard
             }
             g.stamp(front, outline: variant == .boxFront ? .full : .silhouette)
@@ -339,21 +341,21 @@ enum ToyArtist {
         var g = PixelGrid(width: w, height: h)
         let cx = w / 2
         var p = Part()
-        p.rect(cx - 7, foot, cx - 6, foot, .woodDark)                       // 两只小脚
+        p.rect(cx - 7, foot, cx - 6, foot, .woodDark)
         p.rect(cx + 6, foot, cx + 7, foot, .woodDark)
         p.roundRect(cx - 8, foot + 1, cx + 8, foot + 12, radius: 0) { x, y in
             if open && x > cx - 8 && x < cx + 8 && y > foot + 1 && y < foot + 12 {
-                return y == foot + 6 ? .woodDark : .shelf                    // 柜子里：隔板 + 暗色背板
+                return y == foot + 6 ? .woodDark : .shelf
             }
             if x == cx - 8 || y == foot + 12 { return .woodLight }
             if x == cx + 8 || y == foot + 1 { return .woodDark }
-            if !open && x == cx { return .woodDark }                         // 两扇门中间的缝
+            if !open && x == cx { return .woodDark }
             if !open && (y == foot + 3 || y == foot + 10) && abs(x - cx) >= 2 && abs(x - cx) <= 6 { return .woodDark }
             return .wood
         }
-        p.rect(cx - 9, foot + 13, cx + 9, foot + 13, .wood)                 // 顶板
+        p.rect(cx - 9, foot + 13, cx + 9, foot + 13, .wood)
         p.rect(cx - 9, foot + 14, cx + 9, foot + 14, .woodLight)
-        if open {                                                           // 打开的门板（往两边翻开）
+        if open {
             p.roundRect(cx - 12, foot + 1, cx - 10, foot + 12, radius: 0) { x, _ in x == cx - 12 ? .woodDark : .wood }
             p.roundRect(cx + 10, foot + 1, cx + 12, foot + 12, radius: 0) { x, _ in x == cx + 12 ? .woodDark : .wood }
         }
@@ -361,7 +363,6 @@ enum ToyArtist {
         if open {
             g[cx - 11, foot + 7] = .knob
             g[cx + 11, foot + 7] = .knob
-            // 隔板上放着几个小玩具（彩色小点）
             let colors: [Ink] = [.yarn, .gold, .fishBlue, .leaf, .feather1, .cardboard, .mouseGray, .plastic, .sisal, .laserRed]
             for i in 0..<min(storedCount, 10) {
                 let x = cx - 6 + (i % 5) * 3, y = i < 5 ? foot + 7 : foot + 2
@@ -389,8 +390,8 @@ enum ToyArtist {
         var g = PixelGrid(width: w, height: h)
         var p = Part()
         p.roundRect(1, 1, w - 2, h - 2, radius: 1) { x, y in
-            if x <= 2 || x >= w - 3 || y <= 2 || y >= h - 3 { return (x + y) % 7 == 0 ? .woodDark : .wood }   // 木框
-            if y == 16 || y == 17 { return .woodLight }                                                     // 中间隔板
+            if x <= 2 || x >= w - 3 || y <= 2 || y >= h - 3 { return (x + y) % 7 == 0 ? .woodDark : .wood }
+            if y == 16 || y == 17 { return .woodLight }
             return .shelfDark
         }
         g.stamp(p, outline: .full)

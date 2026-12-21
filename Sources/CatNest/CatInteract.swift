@@ -1,3 +1,5 @@
+// Sources/CatNest/CatInteract.swift — Catinteract implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -38,14 +40,14 @@ extension CatController {
                 break
             }
         }
-        happyUntil = now + 0.4                          // 眯着眼
+        happyUntil = now + 0.4
         activityEnd = max(activityEnd, now + 1.5)
         if now >= nextStrokeAt {
             nextStrokeAt = now + 0.5
             spawnHearts(1)
             needs.cheer(0.015)
             strokeTicks += 1
-            if strokeTicks % 8 == 0 { gainBond(1) }     // 每顺 4 秒加 1 点亲密度
+            if strokeTicks % 8 == 0 { gainBond(1) }
         }
     }
 
@@ -62,7 +64,6 @@ extension CatController {
         if case .ground = surface { onGround = true } else { onGround = false }
         let ground = currentTerrain.groundY
         let dx = abs(m.x - pos.x)
-        // Gentle cursor curiosity: turn toward nearby cursor, or playfully bat if playful/lively
         if dx < 110 && abs(m.y - pos.y) < maxJumpHeight && speed > 40 && speed <= 700 {
             if activity == .sitting || activity == .loafing {
                 facingLeft = m.x < pos.x
@@ -100,7 +101,7 @@ extension CatController {
     func bellyRub(_ now: CFTimeInterval) {
         switch activity {
         case .rolling:
-            activityEnd = max(activityEnd, now + 1.2)   // 继续滚轮就继续翻着
+            activityEnd = max(activityEnd, now + 1.2)
         case .sitting, .licking, .loafing, .sleeping, .walking:
             guard case .ground = surface else { return }
             zoomiesLeft = 0
@@ -140,7 +141,6 @@ extension CatController {
     func nearestFriend() -> CatController? {
         guard let loop else { return nil }
         return loop.cats.filter { other in
-            // 正要去吃饭 / 喝水的猫不打扰
             guard other !== self, other.pendingStation == nil, other.pendingTreat == nil, case .ground = other.surface else { return false }
             switch other.activity {
             case .sitting, .licking, .loafing, .walking: return true
@@ -156,7 +156,6 @@ extension CatController {
         let side: CGFloat = pos.x < friend.pos.x ? -1 : 1
         let target = friend.pos.x + side * (halfWidth + friend.halfWidth) * 0.8
         walk(to: target, now)
-        // 对方坐下来等（如果正在睡觉就别吵醒它，过去挨着睡）
         if friend.activity != .sleeping {
             friend.dropPlans()
             friend.cleanupPlay()
@@ -233,7 +232,6 @@ extension CatController {
                 startZoomies(now)
             }
         } else if Double.random(in: 0..<1) < 0.45 {
-            // Mutual grooming side-by-side
             setActivity(.licking, now, duration: .random(in: 3...5))
             friend.setActivity(.licking, now, duration: .random(in: 3...5))
         } else if stage == .kitten && (tier == .family || tier == .bestFriend) {
@@ -248,8 +246,8 @@ extension CatController {
 
     /// 一公一母两只成年猫蹭蹭：不是近亲、都不饿、心情不差、休息够了、这一对一起生的还不到 2 只，
     /// 蹭满 5 次才生一只小猫（有一只是流浪猫的话 3 次就够，它待不了多久）。返回 true 表示生了
-    static let maxKidsPerPair = 2       // 每一对猫最多一起生几只（换个伴还能再生）
-    static let courtshipsNeeded = 5     // 要"看对眼"几次才生
+    static let maxKidsPerPair = 2
+    static let courtshipsNeeded = 5
 
     private func courtship(with friend: CatController, _ now: CFTimeInterval) -> Bool {
         guard let loop, sex != friend.sex, stage == .adult, friend.stage == .adult,

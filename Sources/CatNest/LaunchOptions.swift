@@ -1,25 +1,27 @@
+// Sources/CatNest/LaunchOptions.swift — Launchoptions implementation.
+
 import Foundation
 
 /// 命令行启动参数
 struct LaunchOptions {
-    var previewStage: LifeStage?    // --preview-stage：临时看看长大后的样子（不改存档，对所有猫生效）
-    var debugLog = false            // --debug：打印状态切换
-    var debugSleep = false          // --debug-sleep：落地就睡觉（测 CPU 用）
-    var debugFast = false           // --debug-fast：行为加速，方便测试
-    var debugPlay: ToyKind?         // --debug-play <玩具>：落地后马上去玩这个玩具
-    var debugTutorial = false       // --debug-tutorial：不管是不是第一次，都弹出新手教程
-    var debugTreat = false          // --debug-treat：自动演示喂猫条
-    var debugKibble = false         // --debug-kibble：自动演示手喂猫粮
-    var debugWalk = false           // --debug-walk：没有狗就送一只，3 秒后带它去散步，自动扔球、捡小鱼干
-    var debugShop = false           // --debug-shop：临时多给 2000 条小鱼干，把商店里每样东西都买一遍（测试用）
-    var debugTree = false           // --debug-tree：临时搭满猫爬架（不存档），自动演示猫在上面的动作
-    var debugCabinet = false        // --debug-cabinet：自动演示开柜子、拖玩具
-    var debugPanel = false          // --debug-panel：启动 3 秒后自动弹出信息面板
-    var debugNeeds: [Double]?       // --debug-needs 饱食,精力,心情,亲密度：临时指定状态（测试用）
-    var debugRename = false         // --debug-rename：启动 3 秒后弹出改名输入框
-    var debugUpdate = false         // --debug-update：马上检查更新，有新版就自动装（测试一键更新用）
-    var debugStray = false          // --debug-stray：3 秒后来一只流浪猫，待 90 秒就走（加 --debug-breed：10 秒后它直接生小猫）
-    var debugBreed = false          // --debug-breed：凑够两只猫（配合 --preview-stage adult --debug-fast 测繁殖）
+    var previewStage: LifeStage?
+    var debugLog = false
+    var debugSleep = false
+    var debugFast = false
+    var debugPlay: ToyKind?
+    var debugTutorial = false
+    var debugTreat = false
+    var debugKibble = false
+    var debugWalk = false
+    var debugShop = false
+    var debugTree = false
+    var debugCabinet = false
+    var debugPanel = false
+    var debugNeeds: [Double]?
+    var debugRename = false
+    var debugUpdate = false
+    var debugStray = false
+    var debugBreed = false
 }
 
 extension LaunchOptions {

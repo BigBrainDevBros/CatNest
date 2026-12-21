@@ -1,3 +1,5 @@
+// Sources/CatNest/workflowmonitor.swift — Workflowmonitor implementation.
+
 import Foundation
 #if canImport(AppKit) && !WINSHIM
 import AppKit

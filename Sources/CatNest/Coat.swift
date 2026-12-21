@@ -1,3 +1,5 @@
+// Sources/CatNest/Coat.swift — Coat implementation.
+
 import Foundation
 
 // MARK: - 颜色小工具
@@ -113,8 +115,8 @@ enum TailStyle: String, Codable, CaseIterable {
 /// 一只猫的毛色参数。v0.1 只有三个"基因"，现在支持可选的 Genetics 2.0 扩展字段（向后兼容老存档）。
 struct Coat: Codable, Equatable {
     var base: FurColor
-    var tabby: Bool             // 是否虎斑
-    var whiteSpotting: Double   // 白斑程度：0 = 没有，1 = 几乎全白
+    var tabby: Bool
+    var whiteSpotting: Double
     var pattern: CoatPattern? = nil
     var eyeColor: EyeColor? = nil
     var earStyle: EarStyle? = nil
@@ -178,14 +180,14 @@ struct Palette {
 
     init(coat: Coat) {
         let base = coat.base.rgb
-        let dark = base.luminance < 0.35          // 深色猫：眼睛用亮黄色才看得见
+        let dark = base.luminance < 0.35
         var t = [RGB](repeating: RGB(0, 0, 0), count: Ink.allCases.count)
         func set(_ ink: Ink, _ c: RGB) { t[Int(ink.rawValue)] = c }
 
         set(.outline, dark ? RGB(hex: 0x16131A) : RGB(hex: 0x2B2228))
         set(.base, base)
         set(.stripe, coat.base.stripeRGB)
-        set(.shade, base.scaled(0.84))            // 远处的腿稍微暗一点，有立体感
+        set(.shade, base.scaled(0.84))
         set(.white, RGB(hex: 0xFAF7F2))
         set(.whiteShade, RGB(hex: 0xDCD6CC))
         set(.eye, dark ? RGB(hex: 0xE9C46A) : RGB(hex: 0x2B2228))
@@ -202,7 +204,6 @@ struct Palette {
         set(.heart, RGB(hex: 0xFF5C7C))
         set(.heartLight, RGB(hex: 0xFFC2CE))
         set(.zzz, RGB(hex: 0xD6DEF7))
-        // 玩具和家具（不随毛色变化）
         let fixed: [(Ink, UInt32)] = [
             (.yarn, 0xE5677D), (.yarnDark, 0xB9445C), (.yarnLight, 0xF6A3B2),
             (.gold, 0xF2C14E), (.goldDark, 0xC48A1E), (.goldLight, 0xFFE9A6),
@@ -216,10 +217,8 @@ struct Palette {
             (.leaf, 0x6FBF5B), (.leafDark, 0x3E8A3A), (.cloth, 0xE8D7B0), (.clothDark, 0xB8A27A),
             (.plastic, 0x57A0D3), (.plasticDark, 0x3A73A0), (.bubble, 0xBFE9FF), (.bubbleShine, 0xFFFFFF),
             (.shelf, 0x4A3020), (.shelfDark, 0x2E1E14), (.slot, 0x5C3D26), (.sparkle, 0xFFE066), (.note, 0x6A5AD0),
-            // 小狗（白色博美）
             (.fur, 0xFFFBF3), (.furShade, 0xEADCC6), (.furCream, 0xF6DDB8), (.dogNose, 0x4A3530),
             (.collar, 0xE0414F), (.collarTag, 0xF2C14E),
-            // 遛狗的草地
             (.sky, 0x9FD4F5), (.skyLight, 0xC9E8FA), (.cloud, 0xFFFFFF), (.cloudShade, 0xDCEEFA),
             (.hill, 0x8CCB7A), (.hillDark, 0x6CB264), (.grass, 0x79C25B), (.grassDark, 0x58A447), (.grassLight, 0x9AD872),
             (.dirt, 0xD8B98A), (.dirtDark, 0xBF9C6C), (.flowerY, 0xFFD447), (.flowerW, 0xFFF8F0), (.flowerP, 0xF59AC0),

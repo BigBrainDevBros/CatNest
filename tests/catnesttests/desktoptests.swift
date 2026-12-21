@@ -1,3 +1,5 @@
+// tests/catnesttests/desktoptests.swift — Desktoptests implementation.
+
 import XCTest
 @testable import CatNestLib
 
@@ -7,7 +9,7 @@ final class DesktopTests: XCTestCase {
         let vf = CGRect(x: 0, y: 60, width: 1440, height: 840)
         let range = Terrain.safePerchRange(windowFrame: win, visibleFrame: vf, halfWidth: 30)
         XCTAssertNotNil(range)
-        XCTAssertGreaterThanOrEqual(range!.lowerBound, 184) // 100 + 84pt traffic lights
+        XCTAssertGreaterThanOrEqual(range!.lowerBound, 184)
         XCTAssertLessThanOrEqual(range!.upperBound, 466)
 
         let tinyWin = CGRect(x: 100, y: 200, width: 110, height: 100)

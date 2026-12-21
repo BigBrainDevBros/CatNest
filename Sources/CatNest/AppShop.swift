@@ -1,3 +1,5 @@
+// Sources/CatNest/AppShop.swift — Appshop implementation.
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 #else
@@ -21,10 +23,10 @@ import QuartzCore
 /// - 领养小狗：每只的品种和毛色是随机的（规则在 AppDog.swift）
 extension AppDelegate {
 
-    static let feederPrices = [80, 120, 180, 260, 360]     // 买喂食器、升到 2/3/4/5 级
-    static let tankPrices = [70, 120, 180]                 // 水箱升到 1/2/3 级
+    static let feederPrices = [80, 120, 180, 260, 360]
+    static let tankPrices = [70, 120, 180]
     static let catnipPrice = 25
-    static let catnipCooldown: TimeInterval = 180          // 猫薄荷的劲儿过了才能再撒
+    static let catnipCooldown: TimeInterval = 180
 
     func openShop(near anchor: CGRect?) {
         infoPanel.close()
@@ -144,7 +146,7 @@ extension AppDelegate {
         let item = shopItem(id)
         guard item.available, let price = item.price else { return }
         let have = save.fish ?? 0
-        guard have >= price else { return }                 // 面板上按钮已经是"还差 N 条"了，点了也没用
+        guard have >= price else { return }
         let now = CACurrentMediaTime()
         switch id {
         case .feeder:
@@ -165,7 +167,6 @@ extension AppDelegate {
             room.tree.addPiece()
             let piece = room.tree.pieces - 1
             writeDiary(L10n.tr("Added to the cat tree: \(CatTree.pieceName(piece))", "猫爬架加了一块：\(CatTree.pieceName(piece))", "貓爬架加了一塊：\(CatTree.pieceName(piece))"))
-            // 一只闲着的猫好奇地跑过去，试试新的这一层
             let newSpots = CatTree.allSpots.filter { $0.piece == piece && $0.kind != .condo }
             let target = newSpots.first?.id ?? (piece == 1 ? CatTree.condoID : nil)
             if let target, let cat = cats.filter({ $0.isIdle && $0.surface == .ground }).randomElement() {
@@ -181,9 +182,9 @@ extension AppDelegate {
             sprinkleCatnip(now)
         case .toy:
             guard let toy = room.toys.filter(\.locked).min(by: { ($0.slot ?? 99) < ($1.slot ?? 99) }) else { return }
-            room.tryUnlock(toy)                              // 扣小鱼干、记日记都在 unlock(_:) 里
+            room.tryUnlock(toy)
         case .dog:
-            adoptDog()                                       // 扣小鱼干、记日记都在 adoptDog() 里
+            adoptDog()
         }
         Log.debug("商店：买了 \(id.rawValue)，还剩 \(save.fish ?? 0) 条小鱼干")
         persist()
