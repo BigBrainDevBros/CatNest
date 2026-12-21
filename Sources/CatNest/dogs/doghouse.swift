@@ -195,6 +195,11 @@ final class DogHouse: PixelMouseHandler {
         shownSignature = ""
     }
 
+    /// 一键整理：把狗窝中心摆到 x
+    func place(centerX x: CGFloat, ground: Floor) {
+        state.offsetX = Double(x - homeX(ground))
+    }
+
     // MARK: - 每帧
 
     func step(now: CFTimeInterval, dt: CGFloat, ground g: Floor) {
