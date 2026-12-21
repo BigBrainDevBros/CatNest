@@ -61,6 +61,20 @@ struct UpdateRelease: Sendable, Equatable {
     }
 }
 
+/// 一键更新时新版装到哪里（纯计算，方便测试）
+enum UpdateTarget {
+    /// macOS 把从下载文件夹直接打开的 App 放在一个只读的临时位置跑（App Translocation）
+    static func isTranslocated(_ appPath: String) -> Bool {
+        appPath.contains("/AppTranslocation/")
+    }
+
+    /// 能原地替换就原地替换；被隔离运行、或者所在文件夹没有写权限，就装到自己的 ~/Applications（一定能写）
+    static func choose(appPath: String, parentWritable: Bool, home: String) -> String {
+        if parentWritable && !isTranslocated(appPath) { return appPath }
+        return home + "/Applications/CatNest.app"
+    }
+}
+
 #if canImport(AppKit) && !WINSHIM
 import AppKit
 
@@ -123,11 +137,21 @@ final class Updater {
 
     func install() {
         guard let release = latest, state == .idle else { return }
-        let dest = appURL
-        // 装在没有写权限的地方：自动换不了，打开发布页让你手动下载
-        guard FileManager.default.isWritableFile(atPath: dest.deletingLastPathComponent().path) else {
-            NSWorkspace.shared.open(release.pageURL)
-            return
+        let fm = FileManager.default
+        let here = appURL
+        let dest = URL(fileURLWithPath: UpdateTarget.choose(
+            appPath: here.path,
+            parentWritable: fm.isWritableFile(atPath: here.deletingLastPathComponent().path),
+            home: fm.homeDirectoryForCurrentUser.path))
+        if dest.standardizedFileURL != here.standardizedFileURL {
+            // 原来那个换不了（没写权限 / 被系统隔离运行）：装到 ~/Applications，先说一声
+            guard confirmRelocate(to: dest) else { return }
+            do {
+                try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+            } catch {
+                NSWorkspace.shared.open(release.pageURL)        // 连自己的文件夹都建不了：只好手动下载
+                return
+            }
         }
         state = .downloading
         onChange?()
@@ -149,6 +173,22 @@ final class Updater {
             }
             Task { @MainActor [weak self] in self?.unpacked(result, release: release, dest: dest) }
         }.resume()
+    }
+
+    /// 新版要装到别的地方：问一下，顺便告诉你旧的那个可以删掉
+    private func confirmRelocate(to dest: URL) -> Bool {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = L10n.tr("Install the update in your own Applications folder?",
+                                    "把新版装到你自己的「应用程序」文件夹？",
+                                    "把新版裝到你自己的「應用程式」檔案夾？")
+        alert.informativeText = L10n.tr(
+            "This copy of CatNest can't replace itself (its folder is read-only). The new version goes to \(dest.path), and later updates will work in one click there.\nAfterwards you can move the old CatNest to the Trash. Your cats and save are kept.",
+            "现在这个 CatNest 所在的位置不能替换（只读或没有权限）。新版会装到 \(dest.path)，以后在那里都能一键更新。\n更新好以后，可以把旧的 CatNest 拖进废纸篓。猫和存档都会保留。",
+            "現在這個 CatNest 所在的位置不能替換（唯讀或沒有權限）。新版會裝到 \(dest.path)，以後在那裡都能一鍵更新。\n更新好以後，可以把舊的 CatNest 拖進垃圾桶。貓和存檔都會保留。")
+        alert.addButton(withTitle: L10n.tr("Update", "更新", "更新"))
+        alert.addButton(withTitle: L10n.tr("Cancel", "取消", "取消"))
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     enum UpdateError: Error {
@@ -210,7 +250,9 @@ final class Updater {
         PID="$1"; NEW="$2"; DEST="$3"
         for i in $(seq 1 150); do kill -0 "$PID" 2>/dev/null || break; sleep 0.2; done
         BAK="$DEST.old-$$"
-        if mv "$DEST" "$BAK"; then
+        if [ ! -e "$DEST" ]; then
+          mkdir -p "$(dirname "$DEST")" && ditto "$NEW" "$DEST"       # 装到新地方（~/Applications）
+        elif mv "$DEST" "$BAK"; then
           if ditto "$NEW" "$DEST"; then rm -rf "$BAK"; else rm -rf "$DEST"; mv "$BAK" "$DEST"; fi
         fi
         xattr -dr com.apple.quarantine "$DEST" 2>/dev/null

@@ -6,6 +6,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **One-Click Update No Longer Opens The Web Page (`Sources/CatNest/app/updater.swift`, `tests/catnesttests/updatetargettests.swift`)**: When CatNest can't replace itself, because its folder is read-only or macOS runs it from a temporary read-only copy (App Translocation, common after opening a browser download directly), the update now installs the new version to `~/Applications/CatNest.app` after asking, instead of opening the release page. Later updates then work in one click.
+
 ---
 
 ## [0.8.2] - 2026-12-20
