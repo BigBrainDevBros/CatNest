@@ -116,6 +116,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                         feeder: save.feederLevel ?? 0, feederStock: save.feederStock ?? 0, tank: save.tankLevel ?? 0,
                         treePieces: options.debugTree ? CatTree.maxPieces : (save.treePieces ?? 0), treeOffset: save.treeOffset)
         room.tree.onMoved = { [unowned self] in self.persist() }
+        // 送的小家（猫的小房子、蛇的饲养箱）：读回上次的位置，挪了就存档
+        for (key, state) in save.petHomes ?? [:] {
+            if let kind = PetHomeKind(rawValue: key) { room.homeStates[kind] = state }
+        }
+        room.onHomeMoved = { [unowned self] in self.persist() }
         room.treats.onBuyRequest = { [unowned self] in self.buyTreats(1) }
         room.onUnlockRequest = { [unowned self] toy in self.unlock(toy) }          // 柜子和玩具
         room.onRefill = { [unowned self] _ in self.completeWish(.refillBowl) }
@@ -566,6 +571,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             save.treeOffset = room.tree.offset.map(Double.init)
             saveDogHouse()
             saveAquarium()
+            let homes = room.currentHomeStates()
+            save.petHomes = homes.isEmpty ? save.petHomes : Dictionary(uniqueKeysWithValues: homes.map { ($0.key.rawValue, $0.value) })
         }
         save.treats = room?.treats.savedCount
         save.treatDay = room?.treats.day

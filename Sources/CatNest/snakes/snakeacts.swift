@@ -152,9 +152,30 @@ extension Snake {
             spawnSparkles(2)
         case .follow:
             startFollow(now)
+        case .sleep:
+            // 有饲养箱、里面没有别的蛇在睡：爬回去睡
+            if let bed = terrariumBed() {
+                walk(to: bed, then: .sleep, now)
+            } else {
+                set(.sleep, now, Self.defaultDuration(.sleep))
+            }
         default:
             set(a, now, Self.defaultDuration(a))
         }
+    }
+
+    /// 饲养箱里睡觉的地方（没有饲养箱、或者别的蛇已经睡在里面 / 正爬过去，就是 nil）
+    func terrariumBed() -> CGFloat? {
+        guard let h = room.home(.terrarium), h.placed else { return nil }
+        let bed = h.bedX
+        let others: [Double] = room.snakes.compactMap { s in
+            guard s !== self else { return nil }
+            if s.act == .sleep { return Double(s.pos.x) }
+            if s.afterArrive == .sleep, let t = s.targetX { return Double(t) }
+            return nil
+        }
+        guard !PetHomeRules.bedTaken(bedX: Double(bed), sleepersX: others, tolerance: Double(h.halfWidth)) else { return nil }
+        return bed
     }
 
     func startFollow(_ now: CFTimeInterval) {
