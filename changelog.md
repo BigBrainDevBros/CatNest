@@ -8,6 +8,7 @@ All notable changes, features, and fixes for this project are documented in this
 
 ### Added
 
+- **Free Homes For Cats And Snakes (`Sources/CatNest/world/pethome.swift`, `Sources/CatNest/world/pethomeart.swift`, `Sources/CatNest/cats/attraction.swift`, `Sources/CatNest/snakes/snakeacts.swift`, `tests/catnesttests/pethometests.swift`)**: If you have a cat, a little wooden cat house appears on the ground; if you have a snake, a glass terrarium appears. They are free. Sleepy cats walk in and sleep on the cushion, and sleepy snakes crawl into the terrarium and coil up on the sand. Drag either one to move it (saved), and Tidy Up includes them.
 - **Tidy Up (`Sources/CatNest/world/tidyup.swift`, `Sources/CatNest/app/appinteractions.swift`, `tests/catnesttests/tidyuptests.swift`)**: A new "Tidy Up" menu item spaces the cat tree, dog house, aquarium and loose toys evenly along the ground with no overlap, keeping their left-to-right order. If everything doesn't fit, the loose toys go back into the cabinet first. The new positions are saved.
 
 ### Fixed
