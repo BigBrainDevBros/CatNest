@@ -6,6 +6,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Tidy Up (`Sources/CatNest/world/tidyup.swift`, `Sources/CatNest/app/appinteractions.swift`, `tests/catnesttests/tidyuptests.swift`)**: A new "Tidy Up" menu item spaces the cat tree, dog house, aquarium and loose toys evenly along the ground with no overlap, keeping their left-to-right order. If everything doesn't fit, the loose toys go back into the cabinet first. The new positions are saved.
+
 ### Fixed
 
 - **One-Click Update No Longer Opens The Web Page (`Sources/CatNest/app/updater.swift`, `tests/catnesttests/updatetargettests.swift`)**: When CatNest can't replace itself, because its folder is read-only or macOS runs it from a temporary read-only copy (App Translocation, common after opening a browser download directly), the update now installs the new version to `~/Applications/CatNest.app` after asking, instead of opening the release page. Later updates then work in one click.

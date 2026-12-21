@@ -137,7 +137,22 @@ extension AppDelegate {
 
     /// 菜单里的开关
     func topMenuActions() -> [MenuAction] {
-        [starterMenuAction(), awaitingStarter ? nil : roomMenuAction()].compactMap { $0 } + (awaitingStarter ? [] : studyMenuActions())
+        [starterMenuAction(), awaitingStarter ? nil : roomMenuAction(), awaitingStarter ? nil : tidyMenuAction()].compactMap { $0 }
+            + (awaitingStarter ? [] : studyMenuActions())
+    }
+
+    /// 一键整理：爬架、狗窝、鱼缸、玩具沿地面均匀排开
+    private func tidyMenuAction() -> MenuAction {
+        MenuAction(title: L10n.tr("Tidy Up", "一键整理", "一鍵整理"), symbol: "square.grid.3x1.below.line.grid.1x2") { [unowned self] in
+            let fit = self.room.tidyUp()
+            self.persist()
+            if !fit {
+                self.notify(title: L10n.tr("Not enough room", "地方有点挤", "地方有點擠"),
+                            message: L10n.tr("Everything didn't fit along the ground, so the loose toys went back into the cabinet.",
+                                             "地面放不下所有东西，散落的玩具先收回柜子里了。",
+                                             "地面放不下所有東西，散落的玩具先收回櫃子裡了。"))
+            }
+        }
     }
 
     /// 要玩之前：宠物藏着的话先放出来

@@ -412,6 +412,11 @@ final class Aquarium: PixelMouseHandler {
         return (Double((p.x - o.x) / ps), Double((p.y - o.y) / ps))
     }
 
+    /// 一键整理：把鱼缸中心摆到 x
+    func place(centerX x: CGFloat, ground: Floor) {
+        state.offsetX = Double(x - middle(ground))
+    }
+
     // MARK: - 每帧
 
     func step(now: CFTimeInterval, dt: CGFloat, ground g: Floor) {

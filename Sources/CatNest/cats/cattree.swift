@@ -212,6 +212,11 @@ final class CatTree: PixelMouseHandler {
         ballCache.removeAll()
     }
 
+    /// 一键整理：把爬架中心摆到 x（存成相对地面左边的偏移，之后慢慢滑过去）
+    func place(centerX x: CGFloat, ground: Floor) {
+        offset = x - ground.minX
+    }
+
     // MARK: - 每帧
 
     func step(now: CFTimeInterval, dt: CGFloat, ground: Floor) {
