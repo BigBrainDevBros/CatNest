@@ -6,6 +6,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+---
+
+## [0.8.3] - 2026-12-21
+
 ### Added
 
 - **Playground Window (`Sources/CatNest/world/playground.swift`, `Sources/CatNest/world/terrain.swift`, `Sources/CatNest/world/playroom.swift`, `tests/catnesttests/playgroundtests.swift`)**: A new "Playground Window" menu item (Mac) opens a pixel yard window you can move and resize. While it's open, every pet, building and toy moves into the yard and stays there, so your desktop is clear; cats don't jump onto other windows. Close it and everyone goes back to the Dock. It remembers its size and position, and reopens on launch if you left it open. Opening the Fullscreen Room closes it, and the other way round.
