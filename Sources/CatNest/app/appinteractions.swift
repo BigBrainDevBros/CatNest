@@ -87,6 +87,7 @@ struct ShakeDetector {
 extension AppDelegate {
     func setupInteractions() {
         setupFullscreenRoom()
+        restorePlayground()
         // 狗在狗窝里睡觉：猫会好奇地过去看看
         room.attractionSources.append { [weak self] in
             guard let self, let house = self.room.dogHouse, house.placed,
@@ -137,7 +138,8 @@ extension AppDelegate {
 
     /// 菜单里的开关
     func topMenuActions() -> [MenuAction] {
-        [starterMenuAction(), awaitingStarter ? nil : roomMenuAction(), awaitingStarter ? nil : tidyMenuAction()].compactMap { $0 }
+        [starterMenuAction(), awaitingStarter ? nil : roomMenuAction(), awaitingStarter ? nil : playgroundMenuAction(),
+         awaitingStarter ? nil : tidyMenuAction()].compactMap { $0 }
             + (awaitingStarter ? [] : studyMenuActions())
     }
 

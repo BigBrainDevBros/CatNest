@@ -153,6 +153,10 @@ final class Playroom {
 
     /// 柜子和玩具放在有 Dock 的那块屏幕上
     private func homeScreen() -> NSScreen? {
+        if let p = Desk.playgroundFloor,
+           let s = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: p.midX, y: p.minY + 1)) }) {
+            return s
+        }
         if let d = DockLocator.dockFrame(),
            let s = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: d.midX, y: d.midY)) }) {
             return s
@@ -167,13 +171,15 @@ final class Playroom {
         let t = Terrain.of(screen)                  // 不靠猫：一只猫都没有时，柜子和狗照样知道地面在哪
         let range = t.walkRange(halfWidth: 0)
         // 柜子放在 Dock 左端；全屏时 Dock 没了，柜子留在原来的横向位置往下掉
-        let anchor = t.dock.map { $0.minX + 4 } ?? lastAnchorX ?? (range.lowerBound + 4)
-        lastAnchorX = anchor
+        // 游乐场开着：柜子靠院子左边，饮水机和碗靠右边
+        let inYard = Desk.playgroundFloor != nil
+        let anchor = inYard ? range.lowerBound + 4 : (t.dock.map { $0.minX + 4 } ?? lastAnchorX ?? (range.lowerBound + 4))
+        if !inYard { lastAnchorX = anchor }
         cabinet.step(now: now, dt: dt, anchorX: anchor, groundY: t.groundY)
         // 饮水机和喂食碗放在 Dock 右端：饮水机靠边（稍微探出 Dock 一点），碗在它左边
         let ps = CatCanvas.pixelSize
-        let rightX = t.dock.map { min($0.maxX + 5 * ps, t.maxX - 4) } ?? lastRightX ?? (range.upperBound - 6)
-        lastRightX = rightX
+        let rightX = inYard ? range.upperBound - 6 : (t.dock.map { min($0.maxX + 5 * ps, t.maxX - 4) } ?? lastRightX ?? (range.upperBound - 6))
+        if !inYard { lastRightX = rightX }
         fountain.step(now: now, dt: dt, x: rightX - fountain.halfWidth, groundY: t.groundY)
         bowl.step(now: now, dt: dt, x: rightX - fountain.halfWidth * 2 - 3 * ps - bowl.halfWidth, groundY: t.groundY)
         // 玩具的活动范围：柜子右边到碗左边
