@@ -633,6 +633,7 @@ extension AppDelegate {
 
     func openFullscreenRoom() {
         guard !isRoomOpen, !awaitingStarter, let screen = roomScreen() else { return }
+        if isPlaygroundOpen { closePlayground() }        // 两个只能开一个
         infoPanel.close()
         shop.close()
         let r = FullscreenRoomController(screen: screen, theme: save.activeTheme ?? .classicWood)

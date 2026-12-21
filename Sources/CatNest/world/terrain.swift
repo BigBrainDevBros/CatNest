@@ -78,6 +78,9 @@ enum Desk {
     /// 全屏小屋开着的那块屏幕（见 FullscreenRoom.swift）；nil = 没开。
     /// 开着的时候，地面是小屋的地板，整条屏幕都能走
     static var roomFrame: CGRect?
+    /// 游乐场窗口里的"地面"（见 Playground.swift）：minY = 草地顶，minX / maxX = 两边的围栏；nil = 没开。
+    /// 开着的时候，所有宠物、建筑、玩具都住在里面，桌面上空出来
+    static var playgroundFloor: CGRect?
 }
 
 /// 一块屏幕的"地形"。
@@ -138,6 +141,7 @@ struct Terrain {
 extension Desk {
     /// 全屏小屋开着时，那块屏幕上别的程序的窗口都被小屋挡住了：猫不能再跳上去
     @MainActor static func hidingRoomWindows(_ list: [WindowInfo]) -> [WindowInfo] {
+        if playgroundFloor != nil { return [] }         // 游乐场开着：大家都待在院子里，不去别的窗口上
         guard let r = roomFrame else { return list }
         return list.filter { !$0.frame.intersects(r) }
     }
@@ -148,6 +152,10 @@ extension Terrain {
     @MainActor
     static func of(_ screen: NSScreen) -> Terrain {
         let f = screen.frame, vf = screen.visibleFrame
+        if let p = Desk.playgroundFloor {
+            // 游乐场：不管在哪块屏幕上，地面都是院子里的草地（大家会跳进去）
+            return Terrain(floorY: p.minY, minX: p.minX, maxX: p.maxX, dock: nil)
+        }
         if let room = Desk.roomFrame, room == f {
             // 全屏小屋：地板就在 Dock / 任务栏的上沿，左右整条都能走
             return Terrain(floorY: vf.minY, minX: vf.minX, maxX: vf.maxX, dock: nil)

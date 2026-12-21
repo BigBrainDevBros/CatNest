@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var starterPicker: StarterPickerController?
     var starterRoll: StarterRoll?               // 选择面板上"摇"好的样子和名字
     var fullscreenRoom: FullscreenRoomController?   // 全屏小屋（开着时不是 nil，见 FullscreenRoom.swift）
+    var playground: PlaygroundController?           // 游乐场窗口（开着时不是 nil，见 Playground.swift；只有 Mac 有）
     var play = PlayState()                      // 一起玩：激光笔、逗猫棒、击掌……（见 AppInteractions.swift）
     /// 选好以后调用（蛇、鱼缸的代码在这里登记：根据 save.snakes / save.aquarium 把它们摆到桌面上）
     var starterChosenHooks: [@MainActor (StarterPet) -> Void] = []
