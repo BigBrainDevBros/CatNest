@@ -34,6 +34,9 @@ final class Playroom {
     var homes: [PetHome] = []                   // 送的小家：猫的小房子、蛇的饲养箱（见 PetHome.swift）
     var homeStates: [PetHomeKind: PetHomeState] = [:]   // 小家的存档（还没摆出来的也留着）
     var onHomeMoved: (@MainActor () -> Void)?   // 小家挪了位置：AppDelegate 存档
+    var neatMode = false                        // 专注整洁：东西摆整齐、猫回小房子睡（见 NeatMode.swift）
+    var neatRestore: (@MainActor () -> Void)?   // 整理之前的摆法，休息时放回去
+    var neatStored: [Toy] = []                  // 整理时放不下、收进柜子的玩具，休息时拿出来
     /// 谁有"猫会好奇的地方"就往这里登记一个函数（见 Attraction.swift）
     var attractionSources: [@MainActor () -> [Attraction]] = []
     var attractions: [Attraction] { attractionSources.flatMap { $0() } }
@@ -218,7 +221,7 @@ final class Playroom {
         for dog in dogs { dog.step(now: now, dt: dt, floor: ground) }
         for snake in snakes { snake.step(now: now, dt: dt, floor: ground) }
         for tiger in tigers { tiger.step(now: now, dt: dt, floor: ground) }
-        if !hidden {
+        if !hidden, !neatMode {                     // 专注整洁：不互相找着玩
             social.step(now: now, cats: cats, dogs: dogs, calmMode: loop?.calmMode == true)
         }
         ready = true

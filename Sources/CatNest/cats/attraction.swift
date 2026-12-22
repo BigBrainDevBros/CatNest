@@ -72,6 +72,15 @@ extension CatController {
 
     /// 走到小房子了：软垫还空着就趴下睡一大觉，被占了就坐一会儿
     private func napAtHome(_ a: Attraction, _ now: CFTimeInterval) {
+        if room?.neatMode == true {         // 专注整洁：挤在小房子里一直睡到休息时间
+            if abs(pos.x - a.x) < 12 {
+                facingLeft = Bool.random()
+                setActivity(.sleeping, now, duration: NeatRules.napSeconds)
+            } else {
+                setActivity(.sitting, now, duration: 2)
+            }
+            return
+        }
         if abs(pos.x - a.x) < 12, homeNapSpot() != nil {
             facingLeft = Bool.random()
             Log.debug("\(name) 回小房子睡觉")

@@ -61,6 +61,8 @@ final class PetHome: PixelMouseHandler {
     var halfWidth: CGFloat { CGFloat(PetHomeArt.half(kind)) * ps }
     /// 宠物睡觉的地方（门里的软垫 / 沙子正中间）
     var bedX: CGFloat { pos.x }
+    /// 滑到位以后软垫在哪（刚整理完时小家还在路上）
+    var settledBedX: CGFloat { placed ? wantX(ground) : pos.x }
     var isMoving: Bool { dragging || sliding }
 
     var wantsFPS: Double {

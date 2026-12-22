@@ -255,6 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        room.leaveNeatMode()                // 专注整洁中退出：先把东西放回原样再存档
         walk?.close()                       // 正在散步：算它散完了这一段，再存档
         refreshMissYou(force: true)         // 关掉了：从现在起 24 小时没回来，就提醒你
         persist()
@@ -537,6 +538,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if loop.pausedForWorkflow != shouldPause { loop.pausedForWorkflow = shouldPause }
         if loop.calmMode != shouldCalm { loop.calmMode = shouldCalm }
         audioCues.isSilenced = loop.calmMode || loop.pausedForWorkflow || loop.pausedForFullscreen || save.userHidden
+        syncNeatMode()
     }
 
     func toggleManualCalm() {

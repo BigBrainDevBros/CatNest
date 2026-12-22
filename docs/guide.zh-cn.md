@@ -266,6 +266,7 @@ Dock 最左端有一个小橱柜：**单击**打开，上方会弹出置物架�
 | `tigers/tiger.swift` | 小老虎：存档记录、规则、动作（走、坐、趴、睡、舔爪子、扑玩具）、鼠标 |
 | `tigers/tigerart.swift` | 小老虎的像素画（每个姿势） |
 | `app/apptiger.swift` | 小老虎的面板、喂零食、改名、存档 |
+| `world/neatmode.swift` | "学习时整洁模式"：学习时东西摆整齐、猫回小房子睡，休息时放回原样 |
 | `world/tidyup.swift` | "一键整理"：把爬架、狗窝、鱼缸和玩具沿地面均匀排开，互不重叠 |
 | `cats/catcontroller.swift` | 主循环：每帧更新（先玩具后猫）、动态帧率、一层层画出猫和叼着的玩具、鼠标拖拽 |
 | `cats/catphysics.swift` | 物理：重力、抛物线跳跃、落地（Dock、窗口、柜子顶）、跟着窗口走 |
