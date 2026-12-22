@@ -6,11 +6,6 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
-### Added
-
-- **Neat While Studying (`Sources/CatNest/world/neatmode.swift`, `Sources/CatNest/app/appstudy.swift`, `tests/catnesttests/neatmodetests.swift`)**: A new "Neat While Studying" switch next to Study Mode in the menu. While you study, the buildings and toys are lined up neatly and every cat goes to the cat house to sleep. When the break starts (or you pause or stop), everything goes back where it was and the cats wake up. Off by default.
-- **Rename Card (`Sources/CatNest/app/apprenamecard.swift`, `Sources/CatNest/app/appshop.swift`, `tests/catnesttests/renamecardtests.swift`)**: The shop now sells a Rename Card for 50 fish. A cat's first rename is still free; each later rename uses one card. The Rename button comes back on renamed cats while you have a card.
-
 ---
 
 ## [0.8.4] - 2026-12-22
@@ -18,6 +13,8 @@ All notable changes, features, and fixes for this project are documented in this
 ### Added
 
 - **Tiger Cub (`Sources/CatNest/tigers/tiger.swift`, `Sources/CatNest/tigers/tigerart.swift`, `Sources/CatNest/app/apptiger.swift`, `tests/catnesttests/tigertests.swift`)**: A new pet you can pick when you start a new home. It's a big, sleepy cat at heart: it walks around, sits, lies down, naps, grooms its paw, yawns, and crouches and pounces on toys. Click to pet it, scroll on it to scratch its chin, drag to pick it up, and right-click for treats and renaming. Cats watch it from a safe distance.
+- **Neat While Studying (`Sources/CatNest/world/neatmode.swift`, `Sources/CatNest/app/appstudy.swift`, `tests/catnesttests/neatmodetests.swift`)**: A new "Neat While Studying" switch next to Study Mode in the menu. While you study, the buildings and toys are lined up neatly and every cat goes to the cat house to sleep. When the break starts (or you pause or stop), everything goes back where it was and the cats wake up. Off by default.
+- **Rename Card (`Sources/CatNest/app/apprenamecard.swift`, `Sources/CatNest/app/appshop.swift`, `tests/catnesttests/renamecardtests.swift`)**: The shop now sells a Rename Card for 50 fish. A cat's first rename is still free; each later rename uses one card. The Rename button comes back on renamed cats while you have a card.
 
 ### Changed
 
