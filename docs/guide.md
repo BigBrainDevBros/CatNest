@@ -24,7 +24,7 @@ When you open CatNest for the first time, a 9-step tutorial walks you through th
 ### Multiple Cats And Kittens
 
 - Click **Adopt Cat** in the panel to adopt another cat. Each cat has its own name, coat, sex, state, and bond level.
-- Cats can be renamed once before adulthood via the **Rename** button (up to 8 characters).
+- Each cat's first rename is free via the **Rename** button (up to 12 characters). To rename again, buy a **Rename Card** in the shop (50 fish each, one per rename).
 - Two adult cats of opposite sexes that rub against each other 5 times (while fed and in good mood) can have a kitten with inherited coat traits and slight random variation.
 
 ## Fish Shop And Progression

@@ -54,6 +54,11 @@ final class SaveCompatTests: XCTestCase {
         XCTAssertNil(save.tigers?.first?.fullness)
     }
 
+    func testRenameCardsLoadAndOldSavesHaveNone() throws {
+        XCTAssertNil(try decode("{}").renameCards)
+        XCTAssertEqual(try decode(#"{"renameCards": 3}"#).renameCards, 3)
+    }
+
     func testNeatFocusLoadsAndOldSavesHaveNone() throws {
         XCTAssertNil(try decode("{}").neatFocus)
         XCTAssertEqual(try decode(#"{"neatFocus": true}"#).neatFocus, true)

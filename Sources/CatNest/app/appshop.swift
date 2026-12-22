@@ -19,6 +19,7 @@ import QuartzCore
 /// - 猫薄荷：撒一点，所有猫疯一阵（打滚、转圈、蹦、打呼噜、疯跑）
 /// - 新玩具：解锁柜子里下一个还没解锁的玩具
 /// - 领养小狗：每只的品种和毛色是随机的（规则在 AppDog.swift）
+/// - 改名卡：改过名的猫还能再改一次（规则在 AppRenameCard.swift）
 /// - 狗窝：困了的狗钻进去睡觉，可以升到 3 级（规则在 AppDogHouse.swift）
 extension AppDelegate {
 
@@ -112,6 +113,8 @@ extension AppDelegate {
             return dogHouseShopItem()
         case .snake:
             return snakeShopItem()                          // 领养小蛇（见 AppSnake.swift）
+        case .renameCard:
+            return renameCardShopItem(icon: cachedIcon("renameCard") { RenameCard.draw() })
         case .aquarium, .aquaGoldfish, .aquaClownfish, .aquaJellyfish, .aquaAxolotl, .aquaTurtle, .aquaOrca:
             return aquariumShopItem(id)                     // 鱼缸和水生动物（见 AppAquarium.swift）
         case .toy:
@@ -220,6 +223,9 @@ extension AppDelegate {
             buyDogHouse()                                    // 买 / 升级狗窝（见 AppDogHouse.swift）
         case .snake:
             adoptSnake()                                     // 扣小鱼干、记日记都在 adoptSnake() 里
+        case .renameCard:
+            addFish(-price)
+            buyRenameCard()                                  // 见 AppRenameCard.swift
         case .aquarium, .aquaGoldfish, .aquaClownfish, .aquaJellyfish, .aquaAxolotl, .aquaTurtle, .aquaOrca:
             addFish(-price)
             buyAquarium(id)                                  // 买 / 升级鱼缸、领养水生动物（见 AppAquarium.swift）

@@ -394,20 +394,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         persist()
     }
 
-    /// 还没改过名就能改
+    /// 还没改过名，或者手里有改名卡，就能改
     private func canRename(_ r: CatRecord) -> Bool {
-        r.renamed != true
+        RenameCard.canRename(renamed: r.renamed == true, cards: renameCards)
     }
 
-    /// 弹出一个输入框给猫改名。每只猫成年之前只能改一次
+    /// 弹出一个输入框给猫改名。第一次免费，之后每次用一张改名卡
     private func rename(_ cat: CatController) {
         guard let r = record(of: cat), canRename(r) else { return }
+        let usesCard = r.renamed == true
         let typed = askText(
             title: L10n.tr("Rename \(r.name)", "给 \(r.name) 改名", "給 \(r.name) 改名"),
-            message: L10n.tr(
-                "Each cat can be renamed once before becoming an adult (up to 12 characters). This cannot be undone.",
-                "每只猫在成年之前只能改一次名，最多 8 个字。改了就不能再改了哦。",
-                "每隻貓在成年之前只能改一次名，最多 8 個字。改了就不能再改了哦。"),
+            message: usesCard
+                ? L10n.tr("Up to 12 characters. This uses 1 rename card (you have \(renameCards)).",
+                          "最多 8 个字。这次会用掉 1 张改名卡（你有 \(renameCards) 张）。",
+                          "最多 8 個字。這次會用掉 1 張改名卡（你有 \(renameCards) 張）。")
+                : L10n.tr("Up to 12 characters. The first rename is free; after that you need a rename card from the shop.",
+                          "最多 8 个字。第一次改名免费，以后再改要用商店里的改名卡。",
+                          "最多 8 個字。第一次改名免費，以後再改要用商店裡的改名卡。"),
             text: r.name,
             ok: L10n.tr("Rename", "改名", "改名"),
             cancel: L10n.tr("Cancel", "取消", "取消"))
@@ -417,6 +421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !name.isEmpty, name != r.name else { return }     // 没填或者没变：不算改过
         Log.debug("\(r.name) 改名叫 \(name)")
         cat.name = name
+        save.renameCards = RenameCard.cardsLeft(renamed: usesCard, cards: renameCards)
         updateRecord(of: cat) {
             $0.name = name
             $0.renamed = true
