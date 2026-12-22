@@ -54,6 +54,11 @@ final class SaveCompatTests: XCTestCase {
         XCTAssertNil(save.tigers?.first?.fullness)
     }
 
+    func testNeatFocusLoadsAndOldSavesHaveNone() throws {
+        XCTAssertNil(try decode("{}").neatFocus)
+        XCTAssertEqual(try decode(#"{"neatFocus": true}"#).neatFocus, true)
+    }
+
     /// 缺字段也不报错：名字、日期这些都给默认值
     func testMissingRequiredFieldsGetDefaults() throws {
         let save = try decode("{}")

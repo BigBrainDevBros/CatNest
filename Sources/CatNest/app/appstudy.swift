@@ -101,8 +101,36 @@ extension AppDelegate {
         statusBar.refresh()
     }
 
-    /// 菜单里的学习模式（开关 + 暂停 / 跳过）
+    // MARK: - 专注整洁
+
+    /// 学习中（没暂停）而且开了专注整洁：东西摆整齐、猫回小房子；否则放回原样
+    func syncNeatMode() {
+        let want = save.neatFocus == true && isStudying
+        guard want != room.neatMode else { return }
+        if want { room.enterNeatMode() } else { room.leaveNeatMode() }
+        persist()
+    }
+
+    func toggleNeatFocus() {
+        save.neatFocus = save.neatFocus == true ? nil : true
+        syncNeatMode()
+        statusBar.refresh()
+        persist()
+    }
+
+    private func neatFocusMenuAction() -> MenuAction {
+        MenuAction(title: L10n.tr("Neat While Studying", "学习时整洁模式", "學習時整潔模式"),
+                   checked: save.neatFocus == true, symbol: "sparkles") { [unowned self] in
+            self.toggleNeatFocus()
+        }
+    }
+
+    /// 菜单里的学习模式（开关 + 暂停 / 跳过 + 专注整洁）
     func studyMenuActions() -> [MenuAction] {
+        studyTimerMenuActions() + [neatFocusMenuAction()]
+    }
+
+    private func studyTimerMenuActions() -> [MenuAction] {
         let now = Date()
         guard study.on else {
             return [MenuAction(title: L10n.tr("Study Mode (25 + 5 min)", "学习模式（25 + 5 分钟）", "學習模式（25 + 5 分鐘）"),

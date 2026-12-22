@@ -206,6 +206,15 @@ extension CatController {
             if room?.treats.freeStick != nil { options.append((300, .jumpDown)) }
         }
 
+        // 专注整洁：大家都回小房子安静睡，别的事先不做（见 NeatMode.swift）
+        if let spot = neatNestX() {
+            switch surface {
+            case .ground: options = [(1, .attraction(Attraction(id: Self.homeNapID, x: spot, kind: .nap, weight: 0)))]
+            case .tree: options = [(1, .tree(inCondo ? .leaveCondo : .down))]
+            default: options = [(1, .jumpDown)]
+            }
+        }
+
         // Anti-repetition decay for non-urgent choices
         let adjusted = options.map { (weight, choice) -> (Double, Choice) in
             let key = choiceKey(for: choice)

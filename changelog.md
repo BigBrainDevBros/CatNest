@@ -6,6 +6,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Neat While Studying (`Sources/CatNest/world/neatmode.swift`, `Sources/CatNest/app/appstudy.swift`, `tests/catnesttests/neatmodetests.swift`)**: A new "Neat While Studying" switch next to Study Mode in the menu. While you study, the buildings and toys are lined up neatly and every cat goes to the cat house to sleep. When the break starts (or you pause or stop), everything goes back where it was and the cats wake up. Off by default.
+
 ---
 
 ## [0.8.4] - 2026-12-22
