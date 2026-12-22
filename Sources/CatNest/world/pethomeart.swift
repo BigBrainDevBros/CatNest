@@ -3,10 +3,12 @@ import CoreGraphics
 #endif
 import Foundation
 
-/// 送的小家：猫的小房子、蛇的玻璃饲养箱。不用买，家里有这种宠物就有
+/// 送的小家：猫的小房子、蛇的玻璃饲养箱、小鸟的站架、仓鼠的笼子。不用买，家里有这种宠物就有
 enum PetHomeKind: String, Codable, CaseIterable {
     case catHouse
     case terrarium
+    case birdPerch
+    case hamsterCage
 }
 
 /// 小家的存档：你把它拖到了哪里（nil = 默认位置）
@@ -17,10 +19,12 @@ struct PetHomeState: Codable, Equatable {
 /// 小家的规则：纯计算，方便写测试
 enum PetHomeRules {
     /// 家里有没有这种宠物（有才摆出来）
-    static func wanted(_ kind: PetHomeKind, cats: Int, snakes: Int) -> Bool {
+    static func wanted(_ kind: PetHomeKind, cats: Int, snakes: Int, birds: Int = 0, hamsters: Int = 0) -> Bool {
         switch kind {
         case .catHouse: return cats > 0
         case .terrarium: return snakes > 0
+        case .birdPerch: return birds > 0
+        case .hamsterCage: return hamsters > 0
         }
     }
 
@@ -42,6 +46,8 @@ enum PetHomeArt {
         switch kind {
         case .catHouse: return 19       // 屋檐
         case .terrarium: return 20
+        case .birdPerch: return 16
+        case .hamsterCage: return 19
         }
     }
 
@@ -50,13 +56,18 @@ enum PetHomeArt {
         switch kind {
         case .catHouse: return foot + 35
         case .terrarium: return foot + 27
+        case .birdPerch: return perchRow + 1
+        case .hamsterCage: return foot + 30
         }
     }
 
-    static func draw(_ kind: PetHomeKind) -> PixelGrid {
+    /// spin：仓鼠跑轮转到第几帧（别的小家不看它）
+    static func draw(_ kind: PetHomeKind, spin: Int = 0) -> PixelGrid {
         switch kind {
         case .catHouse: return drawCatHouse()
         case .terrarium: return drawTerrarium()
+        case .birdPerch: return drawBirdPerch()
+        case .hamsterCage: return drawHamsterCage(spin: spin)
         }
     }
 
@@ -179,6 +190,104 @@ enum PetHomeArt {
             g[rgt - 10 + k, glassTop - 3 - k] = .white
             g[rgt - 7 + k, glassTop - 3 - k] = .white
         }
+        return g
+    }
+
+    // MARK: - 小鸟的站架
+
+    /// 横杆最上面那一行：小鸟的脚踩在它上面一行
+    static let perchRow = foot + 30
+
+    private static func drawBirdPerch() -> PixelGrid {
+        var g = PixelGrid(width: canvas.w, height: canvas.h)
+        // 底座：一个浅盘子，里面撒着谷子
+        var tray = Part()
+        tray.rect(cx - 12, foot, cx + 11, foot, .woodDark)
+        tray.rect(cx - 13, foot + 1, cx + 12, foot + 2, .wood)
+        tray.rect(cx - 13, foot + 3, cx + 12, foot + 3, .woodLight)
+        g.stamp(tray, outline: .full)
+        for x in stride(from: cx - 10, through: cx + 9, by: 3) { g[x, foot + 3] = .goldLight }
+        // 立柱
+        var pole = Part()
+        for y in (foot + 5)...(perchRow - 2) {
+            pole.add(cx - 1, y, .woodLight)
+            pole.add(cx, y, y % 6 == 0 ? .woodDark : .wood)
+        }
+        g.stamp(pole, outline: .silhouette)
+        // 挂在横杆下面的小铃铛和一串叶子
+        var bell = Part()
+        bell.line(cx + 10, perchRow - 5, cx + 10, perchRow - 2, .sisalDark)
+        bell.ellipse(cx: Double(cx + 10), cy: Double(perchRow - 7), rx: 1.8, ry: 1.8) { x, _ in x <= cx + 9 ? .goldLight : .gold }
+        g.stamp(bell, outline: .full)
+        var leaves = Part()
+        for i in 0..<8 { leaves.add(cx - 10 + i % 2, perchRow - 2 - i, i % 3 == 0 ? .leafDark : .leaf) }
+        g.stamp(leaves, outline: .full)
+        // 横杆：一根树枝
+        var bar = Part()
+        for x in (cx - 15)...(cx + 14) {
+            bar.add(x, perchRow, (x * 5) % 7 == 0 ? .trunkDark : .trunk)
+            bar.add(x, perchRow - 1, .trunkDark)
+        }
+        g.stamp(bar, outline: .full)
+        return g
+    }
+
+    // MARK: - 仓鼠的笼子
+
+    /// 木屑有几行厚：仓鼠踩在它上面
+    static let beddingRows = 4
+    /// 跑轮：中心和半径
+    static let wheel = (x: cx + 6, y: foot + 14, r: 10)
+
+    private static func drawHamsterCage(spin: Int) -> PixelGrid {
+        var g = PixelGrid(width: canvas.w, height: canvas.h)
+        let l = cx - 18, rgt = cx + 17, top = foot + 26
+        // 顶上的提手
+        var handle = Part()
+        handle.rect(cx - 4, top + 3, cx + 3, top + 3, .plasticDark)
+        handle.rect(cx - 5, top + 2, cx - 4, top + 2, .plasticDark)
+        handle.rect(cx + 3, top + 2, cx + 4, top + 2, .plasticDark)
+        g.stamp(handle, outline: .full)
+        // 底盘 + 透明的笼身 + 顶盖
+        var box = Part()
+        for y in foot...top {
+            for x in l...rgt {
+                var ink: Ink = .skyLight
+                if y <= foot + 3 { ink = y == foot ? .clothDark : .cloth }
+                if y >= top - 1 { ink = y == top ? .cloth : .clothDark }
+                box.add(x, y, ink)
+            }
+        }
+        g.stamp(box, outline: .full)
+        // 栏杆：细细的，隔得开，看得清里面
+        for x in stride(from: l + 2, through: rgt - 2, by: 6) {
+            for y in (foot + 4)...(top - 2) { g[x, y] = .cloudShade }
+        }
+        // 木屑
+        for x in (l + 1)...(rgt - 1) {
+            for y in (foot + 2)...(foot + beddingRows - 1) { g[x, y] = (x * 3 + y * 5) % 7 < 2 ? .cardboard : .cardboardLight }
+        }
+        // 跑轮：一圈边 + 会转的辐条
+        let w = wheel
+        for y in (w.y - w.r)...(w.y + w.r) {
+            for x in (w.x - w.r)...(w.x + w.r) {
+                let d = (Double((x - w.x) * (x - w.x) + (y - w.y) * (y - w.y))).squareRoot()
+                if d <= Double(w.r) + 0.3 && d > Double(w.r) - 1.0 { g[x, y] = .yarn }
+            }
+        }
+        for k in 0..<3 {
+            let a = (Double(k) + Double(spin % 4) / 4) * Double.pi / 3
+            for i in -(w.r - 2)...(w.r - 2) {
+                g[w.x + Int((cos(a) * Double(i)).rounded()), w.y + Int((sin(a) * Double(i)).rounded())] = .yarnLight
+            }
+        }
+        g[w.x, w.y] = .yarnDark
+        // 左上角的水瓶
+        var bottle = Part()
+        bottle.rect(l + 3, foot + 15, l + 6, foot + 21, .bubble)
+        bottle.rect(l + 3, foot + 22, l + 6, foot + 22, .fishBlue)
+        g.stamp(bottle, outline: .full)
+        g[l + 6, foot + 13] = .mouseGray
         return g
     }
 }

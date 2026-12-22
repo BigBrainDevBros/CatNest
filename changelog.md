@@ -6,6 +6,12 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Birds And Hamsters (`Sources/CatNest/critters/critter.swift`, `Sources/CatNest/critters/critterart.swift`, `Sources/CatNest/app/appcritter.swift`, `tests/catnesttests/crittertests.swift`)**: Two new pets in the shop, up to 2 of each, in four colors. Birds fly between their perch, the cat tree and the top of your front window, and hop, peck and sing. Hamsters scurry around, nibble seeds and run on the wheel, mostly at night. Click to pet, drag to pick up, right-click for treats and renaming.
+- **Bird Perch And Hamster Cage (`Sources/CatNest/world/pethomeart.swift`, `Sources/CatNest/world/pethome.swift`)**: Free homes that appear with your first bird or hamster. They can be dragged, and Tidy Up includes them. In calm mode and while studying, birds and hamsters go home and rest.
+- **Playful Chases (`Sources/CatNest/cats/attraction.swift`)**: Cats come over to watch birds and hamsters and sometimes chase them for a few steps. The bird flies up and the hamster runs off, so nobody is ever caught.
+
 ---
 
 ## [0.8.4] - 2026-12-22

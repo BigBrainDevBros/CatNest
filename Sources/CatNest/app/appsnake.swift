@@ -154,6 +154,7 @@ extension AppDelegate {
         used.formUnion(room.snakes.map(\.name))
         used.formUnion((save.snakes ?? []).map(\.name))
         used.formUnion(givenNames)
+        used.formUnion((save.tigers ?? []).map(\.name) + room.critters.map(\.name))
         if let n = stray?.record.name { used.insert(n) }
         let pool = SaveData.localizedNames
         let n = room.snakes.count + 1
