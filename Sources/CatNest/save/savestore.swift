@@ -24,7 +24,7 @@ struct CatRecord: Codable {
     var favToy: String?             // 最爱的玩具（ToyKind 的名字）
     var favPlays: Int?              // 玩过几次最爱的玩具；满 3 次你就"发现"了
     var kids: Int?                  // 生过几个孩子
-    var renamed: Bool?              // 改过名了（每只猫成年前只能改一次）。用可选值，老存档没有这一项也能读
+    var renamed: Bool?              // 改过名了（第一次免费，之后要用改名卡）。用可选值，老存档没有这一项也能读
     var quirk: Quirk? = nil
     var affinities: [String: Double]? = nil
     var equippedAccessory: Accessory? = nil
@@ -89,6 +89,7 @@ struct SaveData: Codable {
     var snakes: [SnakeRecord]? = nil    // 蛇（见 Snake.swift）
     var aquarium: AquariumState? = nil  // 鱼缸和里面的水生动物（见 Aquarium.swift）
     var tigers: [TigerRecord]? = nil    // 小老虎（见 Tiger.swift）
+    var renameCards: Int? = nil         // 手里的改名卡（见 AppRenameCard.swift）；nil = 没有
     var neatFocus: Bool? = nil          // 学习时自动整洁（见 NeatMode.swift）；nil = 关
     var petHomes: [String: PetHomeState]? = nil   // 送的小家放在哪（键是 PetHomeKind，见 PetHome.swift）
 
@@ -101,7 +102,7 @@ struct SaveData: Codable {
         case strayNextAt, strayFriend, lastSeasonKey
         case dogHouse, givenAway
         case starter, snakes, aquarium
-        case petHomes, tigers, neatFocus
+        case petHomes, tigers, neatFocus, renameCards
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -204,6 +205,7 @@ extension SaveData {
         aquarium = try c.decodeIfPresent(AquariumState.self, forKey: .aquarium)
         petHomes = try c.decodeIfPresent([String: PetHomeState].self, forKey: .petHomes)
         tigers = try c.decodeIfPresent([TigerRecord].self, forKey: .tigers)
+        renameCards = try c.decodeIfPresent(Int.self, forKey: .renameCards)
         neatFocus = try c.decodeIfPresent(Bool.self, forKey: .neatFocus)
     }
 }
