@@ -6,12 +6,6 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
-### Added
-
-- **Birds And Hamsters (`Sources/CatNest/critters/critter.swift`, `Sources/CatNest/critters/critterart.swift`, `Sources/CatNest/app/appcritter.swift`, `tests/catnesttests/crittertests.swift`)**: Two new pets in the shop, up to 2 of each, in four colors. Birds fly between their perch, the cat tree and the top of your front window, and hop, peck and sing. Hamsters scurry around, nibble seeds and run on the wheel, mostly at night. Click to pet, drag to pick up, right-click for treats and renaming.
-- **Bird Perch And Hamster Cage (`Sources/CatNest/world/pethomeart.swift`, `Sources/CatNest/world/pethome.swift`)**: Free homes that appear with your first bird or hamster. They can be dragged, and Tidy Up includes them. In calm mode and while studying, birds and hamsters go home and rest.
-- **Playful Chases (`Sources/CatNest/cats/attraction.swift`)**: Cats come over to watch birds and hamsters and sometimes chase them for a few steps. The bird flies up and the hamster runs off, so nobody is ever caught.
-
 ---
 
 ## [0.8.4] - 2026-12-22
@@ -21,6 +15,9 @@ All notable changes, features, and fixes for this project are documented in this
 - **Tiger Cub (`Sources/CatNest/tigers/tiger.swift`, `Sources/CatNest/tigers/tigerart.swift`, `Sources/CatNest/app/apptiger.swift`, `tests/catnesttests/tigertests.swift`)**: A new pet you can pick when you start a new home. It's a big, sleepy cat at heart: it walks around, sits, lies down, naps, grooms its paw, yawns, and crouches and pounces on toys. Click to pet it, scroll on it to scratch its chin, drag to pick it up, and right-click for treats and renaming. Cats watch it from a safe distance.
 - **Neat While Studying (`Sources/CatNest/world/neatmode.swift`, `Sources/CatNest/app/appstudy.swift`, `tests/catnesttests/neatmodetests.swift`)**: A new "Neat While Studying" switch next to Study Mode in the menu. While you study, the buildings and toys are lined up neatly and every cat goes to the cat house to sleep. When the break starts (or you pause or stop), everything goes back where it was and the cats wake up. Off by default.
 - **Rename Card (`Sources/CatNest/app/apprenamecard.swift`, `Sources/CatNest/app/appshop.swift`, `tests/catnesttests/renamecardtests.swift`)**: The shop now sells a Rename Card for 50 fish. A cat's first rename is still free; each later rename uses one card. The Rename button comes back on renamed cats while you have a card.
+- **Birds And Hamsters (`Sources/CatNest/critters/critter.swift`, `Sources/CatNest/critters/critterart.swift`, `Sources/CatNest/app/appcritter.swift`, `tests/catnesttests/crittertests.swift`)**: Two new pets in the shop, up to 2 of each, in four colors. Birds fly between their perch, the cat tree and the top of your front window, and hop, peck and sing. Hamsters scurry around, nibble seeds and run on the wheel, mostly at night. Click to pet, drag to pick up, right-click for treats and renaming.
+- **Bird Perch And Hamster Cage (`Sources/CatNest/world/pethomeart.swift`, `Sources/CatNest/world/pethome.swift`)**: Free homes that appear with your first bird or hamster. They can be dragged, and Tidy Up includes them. In calm mode and while studying, birds and hamsters go home and rest.
+- **Playful Chases (`Sources/CatNest/cats/attraction.swift`)**: Cats come over to watch birds and hamsters and sometimes chase them for a few steps. The bird flies up and the hamster runs off, so nobody is ever caught.
 
 ### Changed
 
