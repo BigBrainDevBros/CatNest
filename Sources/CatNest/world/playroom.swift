@@ -29,6 +29,7 @@ final class Playroom {
     var dogHouse: DogHouse?                     // 狗窝（见 DogHouse.swift）；nil = 还没买
     var snakes: [Snake] = []                    // 蛇（见 Snake.swift）
     var tigers: [Tiger] = []                    // 小老虎（见 Tiger.swift）
+    var critters: [Critter] = []                // 小鸟和仓鼠（见 Critter.swift）
     var aquarium: Aquarium?                     // 鱼缸（见 Aquarium.swift）；nil = 还没有
     var studyClock: StudyClock?                 // 学习模式的木牌时钟（见 StudyClock.swift）；nil = 没开
     var homes: [PetHome] = []                   // 送的小家：猫的小房子、蛇的饲养箱（见 PetHome.swift）
@@ -140,7 +141,8 @@ final class Playroom {
         let clockFPS: Double = studyClock?.wantsFPS ?? 0
         let homeFPS: Double = homes.map(\.wantsFPS).max() ?? 0
         let tigerFPS: Double = tigers.map(\.desiredFPS).max() ?? 0
-        return max(dogFPS, thingsFPS, houseFPS, snakeFPS, tankFPS, clockFPS, homeFPS, tigerFPS)
+        let critterFPS: Double = critters.map(\.desiredFPS).max() ?? 0
+        return max(dogFPS, thingsFPS, houseFPS, snakeFPS, tankFPS, clockFPS, homeFPS, tigerFPS, critterFPS)
     }
 
     private var thingsFPS: Double {
@@ -221,6 +223,7 @@ final class Playroom {
         for dog in dogs { dog.step(now: now, dt: dt, floor: ground) }
         for snake in snakes { snake.step(now: now, dt: dt, floor: ground) }
         for tiger in tigers { tiger.step(now: now, dt: dt, floor: ground) }
+        for c in critters { c.step(now: now, dt: dt, floor: ground) }
         if !hidden, !neatMode {                     // 专注整洁：不互相找着玩
             social.step(now: now, cats: cats, dogs: dogs, calmMode: loop?.calmMode == true)
         }
@@ -242,6 +245,7 @@ final class Playroom {
         for dog in dogs { dog.render(now: now, hidden: hidden) }
         for snake in snakes { snake.render(now: now, hidden: hidden) }
         for tiger in tigers { tiger.render(now: now, hidden: hidden) }
+        for c in critters { c.render(now: now, hidden: hidden) }
     }
 
     // MARK: - 加粮加水

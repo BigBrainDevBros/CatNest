@@ -24,6 +24,8 @@ struct Attraction {
     var weight: Double = 8          // 被选中的权重（猫自己的其他事大多在 5 到 30 之间）
     /// 猫走到了：给那边一个机会做反应（比如鱼游到玻璃边、蛇抬头）
     var onVisit: (@MainActor (CatController) -> Void)? = nil
+    /// 有这个 = 猫看着看着可能会追两步（小鸟、仓鼠）。只是闹着玩，对方会先溜走，永远抓不到
+    var onChase: (@MainActor (CatController) -> Void)? = nil
 }
 
 extension CatController {
@@ -43,6 +45,11 @@ extension CatController {
         }
         facingLeft = a.x < pos.x
         a.onVisit?(self)
+        if let flee = a.onChase, loop?.calmMode != true, Double.random(in: 0..<1) < 0.35 {
+            flee(self)
+            walk(to: pos.x + (facingLeft ? -1 : 1) * .random(in: 70...130), now)
+            return
+        }
         if a.kind == .watch {
             setActivity(.sitting, now, duration: .random(in: 5...10))
             if Bool.random() { startAct(Bool.random() ? .headTilt : .pawBat, now) }

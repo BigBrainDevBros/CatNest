@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var walkNeedAtStart = 0.0                   // 出门时它有多想出门（决定有没有额外奖励）
     var nextDogLook = DogLook.random()          // 商店里下一只能领养的狗长什么样
     let snakeKeeper = SnakeKeeper()             // 蛇的面板、商店里下一条蛇（见 AppSnake.swift）
+    let critterKeeper = CritterKeeper()         // 小鸟和仓鼠的面板（见 AppCritter.swift）
     let tigerKeeper = TigerKeeper()             // 小老虎的面板（见 AppTiger.swift）
     private var userWasAway = false
     // 下面这些给 AppGameplay.swift 里的玩法逻辑用
@@ -152,6 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupDogHouse()                     // 狗窝（见 AppDogHouse.swift）
         setupSnakes()                       // 蛇（见 AppSnake.swift）
         setupTigers()                       // 小老虎（见 AppTiger.swift）
+        setupCritters()                     // 小鸟和仓鼠（见 AppCritter.swift）
         setupAquarium()                     // 鱼缸（见 AppAquarium.swift）
         // "隐藏猫咪"只在这一次运行里有效：每次打开 App 都把猫显示出来。
         // 不然上次隐藏过、这次打开就什么都看不到，像是没打开一样。
@@ -593,6 +595,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if room != nil { syncDogRecords() }
         syncSnakeRecords()                          // 蛇（见 AppSnake.swift）
         syncTigerRecords()                          // 小老虎（见 AppTiger.swift）
+        syncCritterRecords()                        // 小鸟和仓鼠（见 AppCritter.swift）
         if let first = records.first {              // 外层这几项留着，万一换回旧版本还能读
             save.name = first.name
             save.coat = first.coat

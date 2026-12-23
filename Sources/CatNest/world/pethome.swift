@@ -10,7 +10,7 @@ import CoreGraphics
 import QuartzCore
 #endif
 
-/// 送的小家：猫的小房子、蛇的玻璃饲养箱。
+/// 送的小家：猫的小房子、蛇的玻璃饲养箱、小鸟的站架、仓鼠的笼子。
 ///
 /// - 家里有猫就有小房子，有蛇就有饲养箱，不用买，也拆不掉
 /// - 第一次出现时找一块空地方放；按住可以左右拖着换位置（会存档）
@@ -49,6 +49,10 @@ final class PetHome: PixelMouseHandler {
     private var sliding = false
     private var ground = Floor(y: 0, minX: 0, maxX: 0)
     private var wobbleUntil: CFTimeInterval = 0
+    /// 仓鼠跑轮转到第几帧（仓鼠在上面跑的时候由它来改）
+    var spin = 0 {
+        didSet { if spin != oldValue { image = nil; shownWobble = .min } }
+    }
     private var image: CGImage?
     private var mask: PixelGrid?
     private var shownWobble = Int.min
@@ -104,8 +108,14 @@ final class PetHome: PixelMouseHandler {
         for other in room.homes where other !== self && other.placed {
             blocks.append((Double(other.frame.minX), Double(other.frame.maxX)))
         }
-        // 小房子偏左，饲养箱偏右
-        let share: CGFloat = kind == .catHouse ? 0.3 : 0.7
+        // 小房子偏左，饲养箱偏右，站架最左，仓鼠笼最右
+        let share: CGFloat
+        switch kind {
+        case .catHouse: share = 0.3
+        case .terrarium: share = 0.7
+        case .birdPerch: share = 0.12
+        case .hamsterCage: share = 0.88
+        }
         let preferred = g.minX + (g.maxX - g.minX) * share
         let x = AquariumRules.freeSpot(preferred: Double(preferred), half: Double(halfWidth + 3 * ps),
                                        lo: Double(r.lo), hi: Double(r.hi), blocks: blocks)
@@ -163,7 +173,7 @@ final class PetHome: PixelMouseHandler {
         if panel.frame.origin != frameOrigin { panel.setFrameOrigin(frameOrigin) }
         if !panel.isVisible { panel.orderFrontRegardless() }
         if image == nil {
-            let g = PetHomeArt.draw(kind)
+            let g = PetHomeArt.draw(kind, spin: spin)
             mask = g
             image = g.makeImage(palette: room.art.palette)
         }
@@ -232,7 +242,9 @@ extension Playroom {
     func syncHomes() {
         let catCount = cats.filter { !$0.isStray }.count
         for kind in PetHomeKind.allCases {
-            let want = PetHomeRules.wanted(kind, cats: catCount, snakes: snakes.count)
+            let want = PetHomeRules.wanted(kind, cats: catCount, snakes: snakes.count,
+                                           birds: critters.filter { $0.kind == .bird }.count,
+                                           hamsters: critters.filter { $0.kind == .hamster }.count)
             if want, home(kind) == nil {
                 let h = PetHome(room: self, kind: kind, state: homeStates[kind] ?? PetHomeState())
                 h.onMoved = { [weak self, weak h] in

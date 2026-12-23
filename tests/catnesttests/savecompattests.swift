@@ -54,6 +54,15 @@ final class SaveCompatTests: XCTestCase {
         XCTAssertNil(save.tigers?.first?.fullness)
     }
 
+    func testCrittersLoadAndOldSavesHaveNone() throws {
+        XCTAssertNil(try decode("{}").critters)
+        let save = try decode("""
+        {"critters": [{"id": "6F9619FF-8B86-D011-B42D-00CF4FC964FF", "kind": "hamster", "name": "Nut", "look": 1, "adoptedAt": "2026-12-22T00:00:00Z"}]}
+        """)
+        XCTAssertEqual(save.critters?.first?.kind, .hamster)
+        XCTAssertNil(save.critters?.first?.fullness)
+    }
+
     func testRenameCardsLoadAndOldSavesHaveNone() throws {
         XCTAssertNil(try decode("{}").renameCards)
         XCTAssertEqual(try decode(#"{"renameCards": 3}"#).renameCards, 3)

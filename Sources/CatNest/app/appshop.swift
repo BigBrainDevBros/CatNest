@@ -113,6 +113,10 @@ extension AppDelegate {
             return dogHouseShopItem()
         case .snake:
             return snakeShopItem()                          // 领养小蛇（见 AppSnake.swift）
+        case .bird:
+            return critterShopItem(.bird)                   // 小鸟和仓鼠（见 AppCritter.swift）
+        case .hamster:
+            return critterShopItem(.hamster)
         case .renameCard:
             return renameCardShopItem(icon: cachedIcon("renameCard") { RenameCard.draw() })
         case .aquarium, .aquaGoldfish, .aquaClownfish, .aquaJellyfish, .aquaAxolotl, .aquaTurtle, .aquaOrca:
@@ -223,6 +227,10 @@ extension AppDelegate {
             buyDogHouse()                                    // 买 / 升级狗窝（见 AppDogHouse.swift）
         case .snake:
             adoptSnake()                                     // 扣小鱼干、记日记都在 adoptSnake() 里
+        case .bird:
+            adoptCritter(.bird)                              // 扣小鱼干、记日记都在 adoptCritter(_:) 里
+        case .hamster:
+            adoptCritter(.hamster)
         case .renameCard:
             addFish(-price)
             buyRenameCard()                                  // 见 AppRenameCard.swift
