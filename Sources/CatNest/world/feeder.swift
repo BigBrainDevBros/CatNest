@@ -308,6 +308,6 @@ final class Station: PixelMouseHandler {
     }
 
     func pixelRightMouseDown(_ view: PixelView, with event: NSEvent) {
-        room.onRightClick?(panel.frame)
+        room.onThingRightClick?(self === room.bowl ? .bowl : .fountain, panel.frame)
     }
 }

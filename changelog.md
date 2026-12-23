@@ -18,7 +18,8 @@ All notable changes, features, and fixes for this project are documented in this
 - **Home Upgrades (`Sources/CatNest/app/apphomes.swift`, `Sources/CatNest/world/pethomedecor.swift`)**: Every pet home can be upgraded to level 3 in the shop. It looks nicer and naps there lift the pet's mood a little more, and it takes no extra space.
 - **Room Decorations (`Sources/CatNest/world/roomdecor.swift`, `Sources/CatNest/app/appdecor.swift`)**: A fireplace, bookshelf, picture wall, Christmas tree and string lights for the Fullscreen Room. Buy them in the shop and show or hide them from the menu.
 - **Four Themes (`Sources/CatNest/app/themes.swift`, `Sources/CatNest/world/fullscreenroom.swift`)**: Christmas Cabin, Sakura, Ocean and Starry Night, with their own wallpaper patterns. Themes can now be changed from the menu, on Windows too.
-- **More In The Right-Click Panels (`Sources/CatNest/ui/errandrow.swift`, `Sources/CatNest/app/apperrands.swift`)**: Play, Go Home and Playhouse buttons for every pet. Right-clicking a pet home opens the shop.
+- **More In The Right-Click Panels (`Sources/CatNest/ui/errandrow.swift`, `Sources/CatNest/app/apperrands.swift`)**: Play, Home, Playhouse and Hide buttons for every pet. Right-clicking an object opens a small menu.
+- **Hide One Thing (`Sources/CatNest/world/deskthing.swift`, `Sources/CatNest/app/apptuck.swift`)**: Right-click any pet or object to hide only that one. Hidden pets rest where they are and don't get hungry. "Show Everything" in the paw menu brings them all back.
 - **Creators (`Sources/CatNest/app/appmenu.swift`)**: Help & Language > Creators shows who made CatNest.
 
 ### Changed

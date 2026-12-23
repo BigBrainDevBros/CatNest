@@ -31,7 +31,7 @@ extension AppDelegate {
     private func installDogHouse(_ state: DogHouseState) {
         let house = DogHouse(room: room, state: state)
         house.onMoved = { [unowned self] in self.persist() }
-        house.onRightClick = { [unowned self] rect in self.openShop(near: rect) }
+        house.onRightClick = { [unowned self] rect in self.openThingMenu(.dogHouse, near: rect) }
         house.onWoke = { [unowned self] dogs in
             let names = dogs.map(\.name).joined(separator: L10n.tr(", ", "、", "、"))
             self.writeDiary(L10n.tr("Knocked on the dog house and woke up \(names)",

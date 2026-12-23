@@ -53,6 +53,13 @@ extension CatController: PlayGuest {
         setActivity(.sitting, now, duration: .random(in: 2...4))
     }
 
+    func prepareToHide(_ now: CFTimeInterval) {
+        dropPlans()
+        cleanupPlay()
+        if inCondo { leaveCondo(now) }
+        if surface == .ground { setActivity(.sitting, now, duration: 2) }
+    }
+
     func playNow(_ now: CFTimeInterval) {
         guard canBeGuided, !touring else { return }
         dropPlans()
@@ -116,6 +123,11 @@ extension Dog: PlayGuest {
         set(.wagSit, now, .random(in: 2...4))
     }
 
+    func prepareToHide(_ now: CFTimeInterval) {
+        interrupt()
+        set(.sit, now, 2)
+    }
+
     func playNow(_ now: CFTimeInterval) {
         guard canBeGuided, !touring else { return }
         interrupt()
@@ -173,6 +185,11 @@ extension Snake: PlayGuest {
         set(.tongue, now, 1.6)
     }
 
+    func prepareToHide(_ now: CFTimeInterval) {
+        interrupt()
+        set(.rest, now, 2)
+    }
+
     func playNow(_ now: CFTimeInterval) {
         guard canBeGuided, !touring else { return }
         interrupt()
@@ -224,6 +241,12 @@ extension Tiger: PlayGuest {
         mood = min(1, mood + 0.08)
         spawnHearts(2)
         set(.sit, now, 3)
+    }
+
+    func prepareToHide(_ now: CFTimeInterval) {
+        targetX = nil
+        pounceToy = nil
+        set(.sit, now, 2)
     }
 
     func playNow(_ now: CFTimeInterval) {

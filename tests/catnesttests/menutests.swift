@@ -35,6 +35,29 @@ final class MenuTests: XCTestCase {
     }
     #endif
 
+    /// 单独隐藏：每样东西在存档里的名字都不一样
+    func testDeskThingKeysAreUnique() {
+        var all: [DeskThing] = [.tree, .dogHouse, .aquarium, .cabinet, .bowl, .fountain, .treats]
+        all += PetHomeKind.allCases.map { .home($0) }
+        all += ToyKind.allCases.map { .toy($0) }
+        XCTAssertEqual(Set(all.map(\.key)).count, all.count)
+    }
+
+    func testUpgradingShowsTheRightThing() {
+        XCTAssertEqual(ShopItem.ID.feeder.thing, .bowl)
+        XCTAssertEqual(ShopItem.ID.catHouse.thing, .home(.catHouse))
+        XCTAssertNil(ShopItem.ID.renameCard.thing)
+    }
+
+    /// 面板上那排按钮：不重叠，正好排满
+    func testErrandButtonsFillTheRow() {
+        let row = ErrandRow(x: 18, y: 0, width: 252)
+        let rects = PetErrand.allCases.map(row.rect)
+        XCTAssertEqual(rects.first!.minX, 18, accuracy: 0.001)
+        XCTAssertEqual(rects.last!.maxX, 270, accuracy: 0.001)
+        for i in 1..<rects.count { XCTAssertEqual(rects[i].minX - rects[i - 1].maxX, 5, accuracy: 0.001) }
+    }
+
     func testCreators() {
         XCTAssertEqual(Creators.names, ["Luffy", "Even"])
     }

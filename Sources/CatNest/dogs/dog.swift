@@ -215,7 +215,7 @@ final class Dog: PixelMouseHandler {
 
     /// 当前是否空闲、可以参与多宠社交互动
     var isAvailableForSocial: Bool {
-        guard placed, !isOut, !isPressing, !touring else { return false }
+        guard placed, !isOut, !isPressing, !touring, !room.isTucked(id) else { return false }
         switch act {
         case .stand, .sit, .lie, .sniff, .wagSit: return true
         case .walk: return isIdleWalk

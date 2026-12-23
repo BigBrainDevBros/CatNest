@@ -37,17 +37,17 @@ extension Playroom {
             list.append(Building(id: "tree", x: Double(t.pos.x),
                                  item: .init(left: 19 * p, right: 23 * p, height: Double(t.frame.height))) { x, g in t.place(centerX: x, ground: g) })
         }
-        if let h = dogHouse {
+        if let h = openDogHouse {
             let w = Double(h.halfWidth)
             list.append(Building(id: "dogHouse", x: Double(h.pos.x),
                                  item: .init(left: w, right: w, height: Double(h.frame.height))) { x, g in h.place(centerX: x, ground: g) })
         }
-        if let a = aquarium {
+        if let a = aquarium, !isTucked(.aquarium) {
             let w = Double(a.halfWidth)
             list.append(Building(id: "aquarium", x: Double(a.pos.x),
                                  item: .init(left: w, right: w, height: Double(a.frame.height))) { x, g in a.place(centerX: x, ground: g) })
         }
-        for h in homes {
+        for h in homes where !isTucked(.home(h.kind)) {
             let w = Double(h.halfWidth)
             list.append(Building(id: h.kind.rawValue, x: Double(h.pos.x),
                                  item: .init(left: w, right: w, height: Double(h.frame.height))) { x, g in h.place(centerX: x, ground: g) })

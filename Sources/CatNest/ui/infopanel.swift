@@ -177,6 +177,7 @@ final class InfoPanelController: NSObject {
         case .play: errand(.play)
         case .goHome: errand(.home)
         case .playhouse: errand(.playhouse)
+        case .hideOne: errand(.hide)
         case .close:
             close()
         }
@@ -193,7 +194,7 @@ final class InfoPanelView: NSView {
     override func accessibilityRole() -> NSAccessibility.Role? { .popover }
     override func accessibilityLabel() -> String? { info?.title ?? "CatNest Info Panel" }
     #endif
-    enum Button: CaseIterable { case feed, water, cabinet, adopt, shop, redeem, hide, quit, rename, scaleDown, scaleUp, prevCat, nextCat, giveAway, play, goHome, playhouse, close }
+    enum Button: CaseIterable { case feed, water, cabinet, adopt, shop, redeem, hide, quit, rename, scaleDown, scaleUp, prevCat, nextCat, giveAway, play, goHome, playhouse, hideOne, close }
 
     static let size = NSSize(width: 288, height: 543 + ErrandRow.extra)
     var info: MenuInfo? { didSet { needsDisplay = true } }
@@ -258,6 +259,7 @@ final class InfoPanelView: NSView {
         case .play: return errandRow.rect(.play)
         case .goHome: return errandRow.rect(.home)
         case .playhouse: return errandRow.rect(.playhouse)
+        case .hideOne: return errandRow.rect(.hide)
         case .prevCat: return (info?.catCount ?? 1) > 1 ? NSRect(x: pad + 3, y: pad + 72 - 21, width: 18, height: 18) : .zero
         case .nextCat: return (info?.catCount ?? 1) > 1 ? NSRect(x: pad + 72 - 21, y: pad + 72 - 21, width: 18, height: 18) : .zero
         case .close: return NSRect(x: bounds.width - 33, y: 12, width: 21, height: 21)
@@ -295,12 +297,10 @@ final class InfoPanelView: NSView {
         case .nextCat: return "›"
         case .shop: return L10n.tr("🛒 Fish Shop", "🛒 小鱼干商店", "🛒 小魚乾商店")
         case .redeem: return L10n.tr("🎁 Redeem", "🎁 兑换码", "🎁 兌換碼")
-        case .hide: return info?.isHousehold == true
-            ? L10n.tr("🙈 Hide Pets", "🙈 隐藏宠物", "🙈 隱藏寵物")
-            : L10n.tr("🙈 Hide Cat", "🙈 隐藏猫咪", "🙈 隱藏貓咪")
+        case .hide: return L10n.tr("🙈 Hide All", "🙈 全部隐藏", "🙈 全部隱藏")
         case .quit: return L10n.tr("👋 Quit", "👋 退出", "👋 退出")
         case .giveAway: return info?.giveAwayTitle ?? ""
-        case .play, .goHome, .playhouse, .close: return ""      // 那一排按钮自己画字（见 ErrandRow.swift）
+        case .play, .goHome, .playhouse, .hideOne, .close: return ""      // 那一排按钮自己画字（见 ErrandRow.swift）
         }
     }
 
@@ -453,6 +453,7 @@ final class InfoPanelView: NSView {
         case .play: .play
         case .goHome: .home
         case .playhouse: .playhouse
+        case .hideOne: .hide
         default: nil
         }
         errandRow.draw(enabled: info.errands, pressed: errandDown)

@@ -261,6 +261,7 @@ extension AppDelegate {
         }
         Log.debug("商店：买了 \(id.rawValue)，还剩 \(save.fish ?? 0) 条小鱼干")
         persist()
+        if let thing = id.thing { untuck(thing) }           // 藏着的东西升级了：放出来看看
         infoPanel.refreshIfVisible()
         room.requestFrame()
     }

@@ -118,6 +118,8 @@ protocol PlayGuest: AnyObject {
     func tourPose(_ s: TourSpot, _ now: CFTimeInterval)
     /// 玩完了（held = 被你拎走的）
     func endTour(held: Bool, _ now: CFTimeInterval)
+    /// 要被单独藏起来了：手上的事都放下（见 AppTuck.swift）
+    func prepareToHide(_ now: CFTimeInterval)
     /// 右键面板上的按钮
     func playNow(_ now: CFTimeInterval)
     func goHomeNow(_ now: CFTimeInterval)
@@ -148,7 +150,7 @@ final class PlayhouseHost {
 
     func step(now: CFTimeInterval, room: Playroom) {
         guard let house = room.home(.playhouse), house.placed else {
-            endAll(now)
+            endAll(now, groundY: room.ground.y)
             return
         }
         let quiet = room.neatMode || room.loop?.calmMode == true || room.hidden
@@ -158,7 +160,7 @@ final class PlayhouseHost {
         if nextInviteAt == 0 { nextInviteAt = now + .random(in: 6...14) }
         guard now >= nextInviteAt else { return }
         nextInviteAt = now + .random(in: 14...34)
-        let free = room.playGuests.filter { $0.isFreeToPlay && !isVisiting($0) }
+        let free = room.playGuests.filter { $0.isFreeToPlay && !room.isTucked($0.guestID) && !isVisiting($0) }
         let fresh = free.filter { $0.guestID != lastGuest }     // 别老是同一只
         if let g = (fresh.isEmpty ? free : fresh).randomElement() { invite(g, room: room, now) }
     }
@@ -188,7 +190,7 @@ final class PlayhouseHost {
         guard let start = v.startedAt else {
             // 还在路上：到门口附近就开始玩（房子靠墙时身子长的走不到门边，从站着的地方接着走）；等太久就算了
             let door = house.point(PlayTour.doorX, 0)
-            if quiet || now > v.giveUpAt {
+            if quiet || now > v.giveUpAt || house.room.isTucked(g.guestID) {
                 v.giveUpAt = -1
             } else if g.canBeGuided, abs(g.pos.x - door.x) < 24 * house.ps, abs(g.pos.y - door.y) < 4 {
                 v.startedAt = now
@@ -217,9 +219,10 @@ final class PlayhouseHost {
         g.endTour(held: held, now)
     }
 
-    private func endAll(_ now: CFTimeInterval) {
+    private func endAll(_ now: CFTimeInterval, groundY: CGFloat) {
         for v in visits where v.startedAt != nil {
-            if let g = v.guest { finish(v, g, held: !g.canBeGuided, now) }
+            // 游乐屋突然没了（被你藏起来）：先回到地上
+            if let g = v.guest { if g.canBeGuided { g.pos.y = groundY }; finish(v, g, held: !g.canBeGuided, now) }
         }
         visits.removeAll()
     }

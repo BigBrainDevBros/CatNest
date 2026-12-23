@@ -92,24 +92,27 @@ final class Toy: PixelMouseHandler {
 
     var isActive: Bool { CACurrentMediaTime() < activeUntil }
     /// 好好地待在地上
-    var isOnFloor: Bool { !inCabinet && !heldByUser && !carriedByCat }
+    /// 被单独藏起来了（见 DeskThing.swift）：谁都不会去玩它
+    var isTucked: Bool { !inCabinet && room.isTucked(.toy(kind)) }
+    var isOnFloor: Bool { !isTucked && !inCabinet && !heldByUser && !carriedByCat }
     /// 猫能不能玩它（逗猫棒被你拎着时也能玩）
-    var availableForCat: Bool { !inCabinet && (!heldByUser || kind == .wand) }
+    var availableForCat: Bool { !isTucked && !inCabinet && (!heldByUser || kind == .wand) }
     /// 正在动、会把猫吸引过来
     var isLively: Bool {
+        if isTucked { return false }
         if heldByUser { return kind == .wand }
         if isActive { return true }
         return (kind == .yarn || kind == .bell) && abs(vel.dx) > 140
     }
     /// 在快速移动（需要 60 帧）
     var isMovingFast: Bool {
-        guard !inCabinet else { return false }
+        guard !inCabinet, !isTucked else { return false }
         return heldByUser || !onGround || abs(vel.dx) > 0.5 || dot != nil || (kind == .mouse && isActive)
     }
 
     /// 有慢慢变化的东西（音符、泡泡、晃动），30 帧就够
     var isAnimating: Bool {
-        guard !inCabinet else { return false }
+        guard !inCabinet, !isTucked else { return false }
         return isActive || !particles.isEmpty || CACurrentMediaTime() < wiggleUntil
     }
 
@@ -476,6 +479,6 @@ final class Toy: PixelMouseHandler {
     }
 
     func pixelRightMouseDown(_ view: PixelView, with event: NSEvent) {
-        room.onRightClick?(panel.frame)
+        room.onThingRightClick?(.toy(kind), panel.frame)
     }
 }

@@ -108,7 +108,7 @@ final class GameLoop: NSObject {
         lastTick = now
         if isRunning && !NSScreen.screens.isEmpty {
             room.step(now: now, dt: dt)                 // 先动玩具，再动猫（猫要看玩具在哪）
-            cats.forEach { $0.step(now: now, dt: dt) }
+            cats.forEach { if !$0.isTucked { $0.step(now: now, dt: dt) } }       // 藏起来的原地休息
             room.render(now: now)
             cats.forEach { $0.render(now: now) }
         }
@@ -131,7 +131,7 @@ final class GameLoop: NSObject {
         var fps = 0.0
         if isRunning {
             fps = max(2, room.wantsFPS)             // 至少 2 帧：状态值要一直走，睡觉时更省电
-            for cat in cats { fps = max(fps, cat.desiredFPS(now)) }
+            for cat in cats where !cat.isTucked { fps = max(fps, cat.desiredFPS(now)) }
             // 安静模式不再压帧率：猫会自己变懒（多睡、少走），真在走路、被拖着的时候照样流畅。
             // 以前压到 4 帧，开着 Teams 之类就一直一卡一卡的。
             let dragging = cats.contains(where: { $0.activity == .dragged }) || room.dogs.contains(where: { $0.act == .dragged })

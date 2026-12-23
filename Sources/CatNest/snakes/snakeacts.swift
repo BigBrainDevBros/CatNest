@@ -478,6 +478,7 @@ extension Snake {
 
     /// 猫会远远地来看蛇（猫那边的"好奇点"，见 Attraction.swift）；蜕下的皮猫会去拍
     var attractions: [Attraction] {
+        if room.isTucked(id) { return [] }
         var list: [Attraction] = skins.map(\.attraction)
         if placed && !room.hidden && act != .dragged && act != .falling && act != .inBox {
             let me = Attraction(id: "snake-\(id.uuidString)", x: headX, kind: .wary, weight: 5,

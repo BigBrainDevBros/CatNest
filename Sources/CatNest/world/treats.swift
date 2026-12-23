@@ -242,7 +242,7 @@ final class TreatStick: PixelMouseHandler {
     }
 
     func pixelRightMouseDown(_ view: PixelView, with event: NSEvent) {
-        room.onRightClick?(panel.frame)
+        room.onThingRightClick?(.treats, panel.frame)
     }
 }
 
@@ -479,7 +479,7 @@ final class TreatShelf: PixelMouseHandler {
     }
 
     func pixelRightMouseDown(_ view: PixelView, with event: NSEvent) {
-        room.onRightClick?(panel.frame)
+        room.onThingRightClick?(.treats, panel.frame)
     }
 
     /// --debug-kibble：自动演示手喂猫粮。先抓一撮直接喂到猫身上，再抓一撮扔到地上

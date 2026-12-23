@@ -552,7 +552,7 @@ extension Dog {
 
     /// 能去的狗窝：买了、住得下、摆在地面上（位置不对就先不去）
     func usableHouse() -> DogHouse? {
-        guard let h = room.dogHouse, h.hasRoom else { return nil }
+        guard let h = room.openDogHouse, h.hasRoom else { return nil }
         let x = h.doorX
         guard x > lastFloor.minX - 80, x < lastFloor.maxX + 80 else { return nil }
         return h
@@ -567,7 +567,7 @@ extension Dog {
 
     /// 钻进狗窝：自己的窗口藏起来（由狗窝画它），帧率降到 2，睡一会儿
     private func enterHouse(_ h: DogHouse, _ now: CFTimeInterval) {
-        guard room.dogHouse === h, h.hasRoom else {
+        guard room.openDogHouse === h, h.hasRoom else {
             set(.sleep, now, Self.defaultDuration(.sleep))
             return
         }
@@ -584,7 +584,7 @@ extension Dog {
 
     /// 在狗窝里：慢慢回精力，睡够了（或者狗窝没了）就出来
     func stepHouse(_ now: CFTimeInterval) {
-        guard let h = homeHouse, room.dogHouse === h else {
+        guard let h = homeHouse, room.openDogHouse === h else {
             leaveHouse(now)
             return
         }
@@ -673,7 +673,7 @@ extension Dog {
             guard isGreetable(cat), dx < 700, now - actStart < 15 else { giveUpErrand(now); return }
             targetX = cat.pos.x + (cat.pos.x > pos.x ? -32 : 32)
         case .house(let h):
-            guard room.dogHouse === h, h.hasRoom, now - actStart < 40 else { giveUpErrand(now); return }
+            guard room.openDogHouse === h, h.hasRoom, now - actStart < 40 else { giveUpErrand(now); return }
             targetX = h.doorX
         case .drink, .bowl:
             if now - actStart > 40 { giveUpErrand(now) }

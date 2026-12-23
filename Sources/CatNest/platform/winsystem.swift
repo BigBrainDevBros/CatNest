@@ -79,7 +79,11 @@ final class StatusBarController {
 
     /// 点了托盘图标：弹出菜单，等你选一项
     func showMenu() {
-        guard let tree = treeProvider?() else { return }
+        if let tree = treeProvider?() { popUp(tree) }
+    }
+
+    /// 在鼠标旁边弹出一个菜单（托盘图标、右键物件）
+    func popUp(_ tree: [MenuAction]) {
         var runs: [@MainActor () -> Void] = []
         let items = Self.entries(tree, runs: &runs)
         guard let chosen = Backend.popupMenu(items, at: NSEvent.mouseLocation), runs.indices.contains(chosen - 1) else { return }

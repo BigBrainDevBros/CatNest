@@ -16,8 +16,8 @@ import QuartzCore
 final class Playroom {
     weak var loop: GameLoop?
     var cats: [CatController] { loop?.cats ?? [] }
-    var onRightClick: (@MainActor (CGRect) -> Void)?     // 右键玩具 / 柜子：弹出信息面板
-    var onTreeRightClick: (@MainActor () -> Void)?       // 右键猫爬架：问要不要拆掉（见 AppShop.swift）
+    var onThingRightClick: (@MainActor (DeskThing, CGRect) -> Void)?     // 右键物件：弹出小菜单（见 AppTuck.swift）
+    var tucked: Set<String> = []                // 单独藏起来的宠物和物件（见 DeskThing.swift）
     let art = ToyArtBook()
     private(set) var toys: [Toy] = []
     private(set) var cabinet: Cabinet!
@@ -44,7 +44,6 @@ final class Playroom {
     var roomRestore: LayoutSnapshot?            // 进全屏小屋之前的摆法
     var layoutDone = ""                         // 上次是按什么情况摆的，没变就不用再摆
     let playhouse = PlayhouseHost()             // 游乐屋：请宠物进去玩（见 Playhouse.swift）
-    var onHomeRightClick: (@MainActor (CGRect) -> Void)?    // 右键小家：打开商店
     /// 谁有"猫会好奇的地方"就往这里登记一个函数（见 Attraction.swift）
     var attractionSources: [@MainActor () -> [Attraction]] = []
     var attractions: [Attraction] { attractionSources.flatMap { $0() } }
@@ -133,7 +132,7 @@ final class Playroom {
 
     /// 柜子顶面（猫可以站的平台）
     var cabinetPlatform: (minX: CGFloat, maxX: CGFloat, y: CGFloat)? {
-        (hidden || !ready) ? nil : cabinet.platform
+        (hidden || !ready || isTucked(.cabinet)) ? nil : cabinet.platform
     }
 
     var isCabinetOpen: Bool { cabinet.isOpen }
@@ -141,14 +140,14 @@ final class Playroom {
     /// 需要的帧率：有东西在快速移动就 60，只有特效在飘就 30，柜子开着 20（让鼠标反应快一点），否则不需要
     var wantsFPS: Double {
         if hidden { return 0 }
-        let dogFPS = dogs.map { $0.desiredFPS(hidden: hidden) }.max() ?? 0
-        let houseFPS: Double = dogHouse?.wantsFPS ?? 0
-        let snakeFPS: Double = snakes.map { $0.desiredFPS(hidden: hidden) }.max() ?? 0
-        let tankFPS: Double = aquarium?.wantsFPS ?? 0
+        let dogFPS = dogs.filter { !isTucked($0.id) }.map { $0.desiredFPS(hidden: hidden) }.max() ?? 0
+        let houseFPS: Double = openDogHouse?.wantsFPS ?? 0
+        let snakeFPS: Double = snakes.filter { !isTucked($0.id) }.map { $0.desiredFPS(hidden: hidden) }.max() ?? 0
+        let tankFPS: Double = isTucked(.aquarium) ? 0 : (aquarium?.wantsFPS ?? 0)
         let clockFPS: Double = studyClock?.wantsFPS ?? 0
         let homeFPS: Double = homes.map(\.wantsFPS).max() ?? 0
-        let tigerFPS: Double = tigers.map(\.desiredFPS).max() ?? 0
-        let critterFPS: Double = critters.map(\.desiredFPS).max() ?? 0
+        let tigerFPS: Double = tigers.filter { !isTucked($0.id) }.map(\.desiredFPS).max() ?? 0
+        let critterFPS: Double = critters.filter { !isTucked($0.id) }.map(\.desiredFPS).max() ?? 0
         return max(playhouse.isBusy ? 30 : 0, dogFPS, thingsFPS, houseFPS, snakeFPS, tankFPS, clockFPS, homeFPS, tigerFPS, critterFPS)
     }
 
@@ -230,10 +229,10 @@ final class Playroom {
                 }
             }
         }
-        for dog in dogs { dog.step(now: now, dt: dt, floor: ground) }
-        for snake in snakes { snake.step(now: now, dt: dt, floor: ground) }
-        for tiger in tigers { tiger.step(now: now, dt: dt, floor: ground) }
-        for c in critters { c.step(now: now, dt: dt, floor: ground) }
+        for dog in dogs where !isTucked(dog.id) { dog.step(now: now, dt: dt, floor: ground) }
+        for snake in snakes where !isTucked(snake.id) { snake.step(now: now, dt: dt, floor: ground) }
+        for tiger in tigers where !isTucked(tiger.id) { tiger.step(now: now, dt: dt, floor: ground) }
+        for c in critters where !isTucked(c.id) { c.step(now: now, dt: dt, floor: ground) }
         playhouse.step(now: now, room: self)
         if !hidden, !neatMode {                     // 整理模式：不互相找着玩
             social.step(now: now, cats: cats, dogs: dogs, calmMode: loop?.calmMode == true)
@@ -243,20 +242,20 @@ final class Playroom {
 
     func render(now: CFTimeInterval) {
         guard ready else { return }
-        tree.render(now: now, hidden: hidden)
-        dogHouse?.render(now: now, hidden: hidden)
-        aquarium?.render(now: now, hidden: hidden)
-        for h in homes { h.render(now: now, hidden: hidden) }
+        tree.render(now: now, hidden: hidden || isTucked(.tree))
+        dogHouse?.render(now: now, hidden: hidden || isTucked(.dogHouse))
+        aquarium?.render(now: now, hidden: hidden || isTucked(.aquarium))
+        for h in homes { h.render(now: now, hidden: hidden || isTucked(.home(h.kind))) }
         studyClock?.render(now: now, hidden: hidden)
-        cabinet.render(now: now, hidden: hidden)
-        bowl.render(now: now, hidden: hidden)
-        fountain.render(now: now, hidden: hidden)
-        treats.render(now: now, hidden: hidden)
-        for toy in toys { toy.render(now: now, hidden: hidden) }
-        for dog in dogs { dog.render(now: now, hidden: hidden) }
-        for snake in snakes { snake.render(now: now, hidden: hidden) }
-        for tiger in tigers { tiger.render(now: now, hidden: hidden) }
-        for c in critters { c.render(now: now, hidden: hidden) }
+        cabinet.render(now: now, hidden: hidden || isTucked(.cabinet))
+        bowl.render(now: now, hidden: hidden || isTucked(.bowl))
+        fountain.render(now: now, hidden: hidden || isTucked(.fountain))
+        treats.render(now: now, hidden: hidden || isTucked(.treats))
+        for toy in toys { toy.render(now: now, hidden: hidden || toy.isTucked) }
+        for dog in dogs { dog.render(now: now, hidden: hidden || isTucked(dog.id)) }
+        for snake in snakes { snake.render(now: now, hidden: hidden || isTucked(snake.id)) }
+        for tiger in tigers { tiger.render(now: now, hidden: hidden || isTucked(tiger.id)) }
+        for c in critters { c.render(now: now, hidden: hidden || isTucked(c.id)) }
     }
 
     // MARK: - 加粮加水

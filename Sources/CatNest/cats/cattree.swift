@@ -121,7 +121,8 @@ final class CatTree: PixelMouseHandler {
 
     // MARK: - 查询
 
-    var exists: Bool { pieces > 0 }
+    /// 在地上、看得见（单独藏起来的时候猫不会上去）
+    var exists: Bool { pieces > 0 && !room.isTucked(.tree) }
     var isFull: Bool { pieces >= Self.maxPieces }
     var nextPrice: Int? { isFull ? nil : Self.prices[pieces] }
     var hasBall: Bool { pieces > 3 }
@@ -515,7 +516,7 @@ final class CatTree: PixelMouseHandler {
     }
 
     func pixelRightMouseDown(_ v: PixelView, with event: NSEvent) {
-        if let ask = room.onTreeRightClick { ask() } else { room.onRightClick?(panel.frame) }
+        room.onThingRightClick?(.tree, panel.frame)
     }
 
     private func nearBall(_ p: CGPoint) -> Bool {

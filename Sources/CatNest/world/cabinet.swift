@@ -267,6 +267,6 @@ final class Cabinet: PixelMouseHandler {
     }
 
     func pixelRightMouseDown(_ v: PixelView, with event: NSEvent) {
-        room.onRightClick?(v === shelfView ? shelfPanel.frame : panel.frame)
+        room.onThingRightClick?(.cabinet, v === shelfView ? shelfPanel.frame : panel.frame)
     }
 }

@@ -91,6 +91,11 @@ final class SaveCompatTests: XCTestCase {
         XCTAssertEqual(save.name, "Tofu")
     }
 
+    func testTuckedLoadsAndOldSavesHaveNone() throws {
+        XCTAssertNil(try decode("{}").tucked)
+        XCTAssertEqual(try decode(#"{"tucked": ["tree", "home-catHouse"]}"#).tucked, ["tree", "home-catHouse"])
+    }
+
     func testNeatFocusLoadsAndOldSavesHaveNone() throws {
         XCTAssertNil(try decode("{}").neatFocus)
         XCTAssertEqual(try decode(#"{"neatFocus": true}"#).neatFocus, true)

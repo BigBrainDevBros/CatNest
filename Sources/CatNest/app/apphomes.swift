@@ -25,7 +25,7 @@ extension PetHomeKind {
 extension AppDelegate {
     /// 小家现在几级（0 = 还没有游乐屋）
     func homeLevel(_ kind: PetHomeKind) -> Int {
-        if let h = room.home(kind) { return h.level }
+        if let h = room.anyHome(kind) { return h.level }
         return kind == .playhouse ? (room.homeStates[kind]?.level ?? 0) : PetHomeRules.clampLevel(room.homeStates[kind]?.level ?? 1)
     }
 
@@ -48,12 +48,12 @@ extension AppDelegate {
         return ShopItem(id: id, icon: icon, name: kind.displayName, detail: detail,
                         levelText: lv > 0 ? "Lv \(lv)/\(PetHomeRules.maxLevel)" : nil, price: price,
                         buttonTitle: lv == 0 ? L10n.tr("Buy", "买", "買") : (price != nil ? L10n.tr("Upgrade", "升级", "升級") : L10n.tr("Max level", "已满级", "已滿級")),
-                        available: price != nil, hidden: kind != .playhouse && room.home(kind) == nil)
+                        available: price != nil, hidden: kind != .playhouse && room.anyHome(kind) == nil)
     }
 
     /// 买游乐屋 / 小家升一级。扣小鱼干在 buy(_:) 里
     func upgradeHome(_ kind: PetHomeKind) {
-        if let h = room.home(kind) {
+        if let h = room.anyHome(kind) {
             h.upgrade()
             room.homeStates[kind] = h.state
             writeDiary(L10n.tr("Upgraded the \(kind.displayName) to Lv \(h.level)", "\(kind.displayName)升到了 \(h.level) 级", "\(kind.displayName)升到了 \(h.level) 級"))
@@ -62,7 +62,7 @@ extension AppDelegate {
             state.level = 1
             room.homeStates[kind] = state
             room.syncHomes()
-            room.home(kind)?.celebrate()
+            room.anyHome(kind)?.celebrate()
             writeDiary(L10n.tr("Built a playhouse for everyone", "给大家搭了一座游乐屋", "給大家搭了一座遊樂屋"))
         }
     }

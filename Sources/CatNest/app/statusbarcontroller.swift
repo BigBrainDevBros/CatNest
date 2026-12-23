@@ -40,6 +40,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     /// 菜单栏图标在屏幕上的位置（教程的气泡要指着它）
     var iconFrame: CGRect? { statusItem.button?.window?.frame }
 
+    /// 在鼠标旁边弹出一个小菜单（右键物件）
+    func popUp(_ actions: [MenuAction]) {
+        let m = NSMenu()
+        m.autoenablesItems = false
+        Self.fill(m, with: actions, target: self)
+        m.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
     // MARK: - 把 MenuAction 变成 NSMenuItem
 
     /// NSMenuItem.representedObject 只能放对象，所以包一层

@@ -195,7 +195,7 @@ final class Critter: PixelMouseHandler {
 
     /// 猫会走过来看；在地上的时候偶尔追两步，它会先溜掉
     var attractions: [Attraction] {
-        guard placed, !room.hidden, act != .dragged, act != .falling, act != .fly else { return [] }
+        guard placed, !room.hidden, !room.isTucked(id), act != .dragged, act != .falling, act != .fly else { return [] }
         switch place {
         case .tree, .window: return []          // 太高了，看不清
         case .home:
@@ -467,6 +467,12 @@ final class Critter: PixelMouseHandler {
         place = .ground(pos.x)
         mood = min(1, mood + 0.08)
         spawnHearts(1)
+        set(.idle, now, 2)
+    }
+
+    func prepareToHide(_ now: CFTimeInterval) {
+        stopPlans()
+        if act == .fly || act == .falling { place = .ground(pos.x) }
         set(.idle, now, 2)
     }
 

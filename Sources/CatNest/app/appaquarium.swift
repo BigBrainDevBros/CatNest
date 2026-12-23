@@ -43,7 +43,7 @@ extension AppDelegate {
     private func installAquarium(_ state: AquariumState) {
         let tank = Aquarium(room: room, state: state)
         tank.onMoved = { [unowned self] in self.persist() }
-        tank.onRightClick = { [unowned self] rect in self.openAquariumPanel(near: rect) }
+        tank.onRightClick = { [unowned self] rect in self.openThingMenu(.aquarium, near: rect) }
         tank.onFed = { [unowned self] in
             self.writeDiary(L10n.tr("Sprinkled food into the fish tank", "给鱼缸撒了鱼食", "給魚缸撒了魚食"),
                             key: "aquarium-feed", every: 3600)

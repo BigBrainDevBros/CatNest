@@ -10,15 +10,17 @@ import CoreGraphics
 import QuartzCore
 #endif
 
-// 右键面板上的"去玩 / 回家 / 游乐屋"：现在能不能点、点了做什么。每种宠物怎么做在 PlayGuests.swift
+// 右键面板上的"去玩 / 回家 / 游乐屋 / 隐藏"：现在能不能点、点了做什么。每种宠物怎么做在 PlayGuests.swift
 extension AppDelegate {
     func errands(for guest: (any PlayGuest)?) -> Set<PetErrand> {
-        guard let g = guest, g.canBeGuided, !g.touring else { return [] }
-        var out: Set<PetErrand> = [.play]
+        guard let g = guest, !g.touring else { return [] }
+        var out: Set<PetErrand> = canTuck(g) ? [.hide] : []
+        guard g.canBeGuided else { return out }
+        out.insert(.play)
         if g.canGoHome { out.insert(.home) }
-        if room.home(.playhouse) == nil {
+        if room.anyHome(.playhouse) == nil {
             out.insert(.playhouse)                          // 还没买：点了打开商店
-        } else if !room.neatMode, room.loop?.calmMode != true, room.playhouse.hasRoom(room), !room.playhouse.isVisiting(g) {
+        } else if room.home(.playhouse) != nil, !room.neatMode, room.loop?.calmMode != true, room.playhouse.hasRoom(room), !room.playhouse.isVisiting(g) {
             out.insert(.playhouse)
         }
         return out
@@ -30,8 +32,9 @@ extension AppDelegate {
         switch errand {
         case .play: g.playNow(now)
         case .home: g.goHomeNow(now)
+        case .hide: tuck(g)
         case .playhouse:
-            if room.home(.playhouse) == nil { openShop(near: nil) } else { room.playhouse.invite(g, room: room, now) }
+            if room.anyHome(.playhouse) == nil { openShop(near: nil) } else { room.playhouse.invite(g, room: room, now) }
         }
         loop.requestFrame()
         room.requestFrame()
