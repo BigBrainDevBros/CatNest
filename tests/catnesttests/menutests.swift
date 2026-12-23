@@ -64,7 +64,7 @@ final class MenuTests: XCTestCase {
 
     /// 每种小家、每样装饰在商店里都有一张卡片，名字对得上
     func testShopHasEveryHomeAndDecor() {
-        XCTAssertEqual(Set(ShopItem.ID.allCases.compactMap(\.home)), Set(PetHomeKind.allCases))
+        XCTAssertEqual(Set(ShopItem.ID.allCases.compactMap(\.home)), Set(PetHomeKind.allCases.filter { !$0.isBranch }))     // 三根树枝共用一张卡片
         XCTAssertEqual(Set(ShopItem.ID.allCases.compactMap(\.decor)), Set(RoomDecor.allCases))
         XCTAssertNil(ShopItem.ID.feeder.home)
         XCTAssertNil(ShopItem.ID.dogHouse.decor)

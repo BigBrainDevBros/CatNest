@@ -106,7 +106,7 @@ extension AppDelegate {
         switch kind {
         case .bird:
             name = L10n.tr("Adopt a Bird", "领养小鸟", "領養小鳥")
-            detail = L10n.tr("This one: \(lookName)\nFlies & sings. Free perch!", "这一只：\(lookName)\n会飞会唱，送一个站架", "這一隻：\(lookName)\n會飛會唱，送一個站架")
+            detail = L10n.tr("This one: \(lookName)\nFlies & sings. Free hanging cage!", "这一只：\(lookName)\n会飞会唱，送吊笼和树枝", "這一隻：\(lookName)\n會飛會唱，送吊籠和樹枝")
         case .hamster:
             name = L10n.tr("Adopt a Hamster", "领养仓鼠", "領養倉鼠")
             detail = L10n.tr("This one: \(lookName)\nLoves its wheel. Free cage!", "这一只：\(lookName)\n爱跑轮，送一个小笼子", "這一隻：\(lookName)\n愛跑輪，送一個小籠子")

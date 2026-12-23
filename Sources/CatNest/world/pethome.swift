@@ -10,13 +10,14 @@ import CoreGraphics
 import QuartzCore
 #endif
 
-/// 小家：猫的小房子、蛇的玻璃饲养箱、小鸟的站架、仓鼠的笼子、狗垫、老虎窝，还有大家一起玩的游乐屋。
+/// 小家：猫的小房子、蛇的玻璃饲养箱、小鸟的吊笼、仓鼠的笼子、狗垫、老虎窝，还有大家一起玩的游乐屋。
 ///
 /// - 家里有猫就有小房子，有蛇就有饲养箱……不用买，也拆不掉；只有游乐屋要在商店里买
 /// - 商店里可以升到 3 级：更漂亮，睡得更舒服，占的地方不变
 /// - 第一次出现时找一块空地方放；按住可以左右拖着换位置（会存档）
 /// - 猫困了会走进小房子，睡在门里的软垫上；蛇困了会爬进饲养箱，盘在沙子上睡
 ///   （宠物自己的窗口在小家前面，看起来就是睡在里面）
+/// - 鸟笼和树枝从屏幕顶上挂下来，不占地面，只能左右挪
 /// - 点一下晃一晃，右键打开商店
 ///
 /// 样子在 PetHomeArt.swift。
@@ -128,10 +129,11 @@ final class PetHome: PixelMouseHandler {
         if room.tree.exists { blocks.append((Double(room.tree.leftEdge), Double(room.tree.rightEdge))) }
         if let h = room.openDogHouse { blocks.append((Double(h.frame.minX), Double(h.frame.maxX))) }
         if let a = room.aquarium { blocks.append((Double(a.pos.x - a.halfWidth), Double(a.pos.x + a.halfWidth))) }
-        for other in room.homes where other !== self && other.placed {
+        if kind.hangs { blocks = [] }               // 挂在上面的只躲开别的挂着的
+        for other in room.homes where other !== self && other.placed && other.kind.hangs == kind.hangs {
             blocks.append((Double(other.frame.minX), Double(other.frame.maxX)))
         }
-        // 小房子偏左，饲养箱偏右，站架最左，仓鼠笼最右
+        // 小房子偏左，饲养箱偏右，鸟笼最左，仓鼠笼最右
         let share: CGFloat
         switch kind {
         case .catHouse: share = 0.3
@@ -141,6 +143,9 @@ final class PetHome: PixelMouseHandler {
         case .dogBed: share = 0.8
         case .tigerDen: share = 0.6
         case .playhouse: share = 0.45
+        case .branch1: share = 0.32
+        case .branch2: share = 0.55
+        case .branch3: share = 0.75
         }
         let preferred = g.minX + (g.maxX - g.minX) * share
         let x = AquariumRules.freeSpot(preferred: Double(preferred), half: Double(halfWidth + 3 * ps),
@@ -161,8 +166,10 @@ final class PetHome: PixelMouseHandler {
         guard g.maxX > g.minX else { return }
         if state.offsetX == nil { pickFirstSpot(g) }
         let want = wantX(g)
+        // 挂着的：g 是天花板，从上往下量
+        let restY = kind.hangs ? g.y - frame.height : g.y
         if !placed {
-            pos = CGPoint(x: want, y: g.y)
+            pos = CGPoint(x: want, y: restY)
             placed = true
         }
         var dx: CGFloat = 0
@@ -171,12 +178,12 @@ final class PetHome: PixelMouseHandler {
             let slide = 300 * dt
             pos.x = abs(dx) <= slide ? want : pos.x + (dx > 0 ? slide : -slide)
         }
-        if pos.y > g.y + 0.5 {                      // 地面变低（进了全屏）：掉下去
+        if !kind.hangs, pos.y > g.y + 0.5 {                      // 地面变低（进了全屏）：掉下去
             velY -= Physics.gravity * dt
             pos.y = max(g.y, pos.y + velY * dt)
             if pos.y == g.y { velY = 0 }
         } else {
-            pos.y = g.y
+            pos.y = restY
             velY = 0
         }
         sliding = abs(dx) > 0.5 || velY != 0
@@ -280,7 +287,8 @@ extension Playroom {
                                            birds: critters.filter { $0.kind == .bird }.count,
                                            hamsters: critters.filter { $0.kind == .hamster }.count,
                                            dogs: dogs.filter { !$0.isVisitor }.count, dogHouseFits: dogHouse?.capacity ?? 0,
-                                           tigers: tigers.count, playhouseLevel: homeStates[.playhouse]?.level ?? 0)
+                                           tigers: tigers.count, playhouseLevel: homeStates[.playhouse]?.level ?? 0,
+                                           bought: (homeStates[kind]?.level ?? 0) > 0)
             if want, anyHome(kind) == nil {
                 let h = PetHome(room: self, kind: kind, state: homeStates[kind] ?? PetHomeState())
                 h.onMoved = { [weak self, weak h] in

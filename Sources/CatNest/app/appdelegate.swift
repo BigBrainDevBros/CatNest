@@ -174,19 +174,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         infoPanel = InfoPanelController()
         infoPanel.infoProvider = { [unowned self] in self.menuInfo(for: self.panelCat) }
         infoPanel.portraitProvider = { [unowned self] in self.panelCat?.portrait() ?? self.householdPortrait() }
-        infoPanel.onFeed = { [unowned self] in self.room.refill(self.room.bowl) }
-        infoPanel.onWater = { [unowned self] in self.room.refill(self.room.fountain) }
-        infoPanel.onToggleCabinet = { [unowned self] in self.room.toggleCabinet() }
         infoPanel.onAdopt = { [unowned self] in self.adopt() }
         infoPanel.onRename = { [unowned self] in
             if let cat = self.panelCat { self.rename(cat) }
         }
         infoPanel.onErrand = { [unowned self] e in self.run(e, for: self.panelCat) }
-        infoPanel.onScale = { [unowned self] step in self.changeScale(by: step) }
-        infoPanel.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
-        infoPanel.onQuit = { NSApp.terminate(nil) }
-        infoPanel.onShop = { [unowned self] anchor in self.openShop(near: anchor) }
-        infoPanel.onRedeem = { [unowned self] in self.redeemPromoCode() }
         infoPanel.onSwitchCat = { [unowned self] step in self.switchPanelCat(by: step) }
         setupGiveaway()                 // 送人、接回家的按钮
         setupInteractions()             // 激光笔、拍照、全屏小屋……（见 AppInteractions.swift）
@@ -319,7 +311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// 领养第二只猫（性别和第一只相反，这样以后能生小猫）
-    private func adopt() {
+    func adopt() {
         if panelCat?.isStray == true {  // 面板上是流浪猫："收养它"
             adoptStray()
             return

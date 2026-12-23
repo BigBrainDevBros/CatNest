@@ -27,7 +27,7 @@ final class PetHomeTests: XCTestCase {
     }
 
     func testUpgradePricesStopAtMaxLevel() {
-        for kind in PetHomeKind.allCases {
+        for kind in PetHomeKind.allCases where !kind.isBranch {
             XCTAssertNotNil(PetHomeRules.nextPrice(kind, level: 1))
             XCTAssertNil(PetHomeRules.nextPrice(kind, level: PetHomeRules.maxLevel))
         }
@@ -61,7 +61,7 @@ final class PetHomeTests: XCTestCase {
     }
 
     func testEachLevelLooksDifferent() {
-        for kind in PetHomeKind.allCases {
+        for kind in PetHomeKind.allCases where !kind.isBranch {
             let shots = (1...3).map { level -> [Ink] in
                 let g = PetHomeArt.draw(kind, level: level)
                 return (0..<g.height).flatMap { y in (0..<g.width).map { g[$0, y] } }

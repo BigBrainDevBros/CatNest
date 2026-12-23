@@ -177,6 +177,12 @@ final class Playroom {
         return NSScreen.screens.first
     }
 
+    /// 天花板：鸟笼和树枝挂在这里。桌面上是菜单栏下面，全屏小屋 / 游乐场开着时是它们的顶
+    private static func ceiling(_ screen: NSScreen) -> Floor {
+        let area = Desk.roomFrame ?? Desk.playgroundFloor ?? screen.visibleFrame
+        return Floor(y: area.maxY, minX: area.minX, maxX: area.maxX)
+    }
+
     // MARK: - 每帧
 
     func step(now: CFTimeInterval, dt: CGFloat) {
@@ -204,7 +210,8 @@ final class Playroom {
         tree.step(now: now, dt: dt, ground: ground)
         dogHouse?.step(now: now, dt: dt, ground: ground)
         aquarium?.step(now: now, dt: dt, ground: ground)
-        for h in homes { h.step(now: now, dt: dt, ground: ground) }
+        let ceiling = Self.ceiling(screen)
+        for h in homes { h.step(now: now, dt: dt, ground: h.kind.hangs ? ceiling : ground) }
         studyClock?.step(now: now, dt: dt, area: screen.visibleFrame)
         // 猫条架子挂在碗和饮水机的正上方；喂食器 / 水箱升级变高了，架子也跟着往上挪
         let shelfX = (bowl.pos.x - bowl.halfWidth + fountain.pos.x + fountain.halfWidth) / 2

@@ -15,6 +15,7 @@ struct ShopItem {
         case aquarium, aquaGoldfish, aquaClownfish, aquaJellyfish, aquaAxolotl, aquaTurtle, aquaOrca
         // 游乐屋和小家升级（见 AppHomes.swift）
         case playhouse, catHouse, terrarium, birdPerch, hamsterCage, dogBed, tigerDen
+        case branch         // 垂下来的树枝，一张卡片管三根
         // 全屏小屋的装饰（见 AppDecor.swift）
         case fireplace, bookshelf, gallery, christmasTree, stringLights
 

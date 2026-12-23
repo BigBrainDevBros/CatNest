@@ -58,14 +58,16 @@ extension PetHomeArt {
                 for y in 0..<4 { for x in (-2 - y)...(1 + y) { g[c + x, glassTop - y] = y == 3 ? .goldLight : .heart } }
                 for x in stride(from: tankLeft, through: tankRight, by: 3) { g[x, glassTop + 1] = .gold }
             }
-        case .birdPerch:                    // 2 级：横杆上缠花；3 级：底座镶金、挂一颗星
-            for (i, x) in stride(from: c - 14, through: c + 13, by: 5).enumerated() {
-                g[x, perchRow - 1] = i % 2 == 0 ? .flowerP : .flowerY
-                g[x + 1, perchRow - 1] = .leaf
+        case .birdPerch:                    // 2 级：笼子腰上缠花；3 级：金底盘、笼顶一颗星
+            for (i, x) in stride(from: c - 15, through: c + 13, by: 5).enumerated() {
+                g[x, foot + 22] = i % 2 == 0 ? .flowerP : .flowerY
+                g[x + 1, foot + 22] = i % 2 == 0 ? .flowerP : .flowerY
+                g[x, foot + 21] = .leaf
+                g[x + 2, foot + 22] = .leaf
             }
             if top {
-                for x in (c - 13)...(c + 12) { g[x, foot + 2] = .gold }
-                star(&g, c + 5, perchRow - 7)
+                for x in (c - 18)...(c + 17) { g[x, foot + 2] = .gold; g[x, foot + 3] = .goldLight }
+                star(&g, c - 1, foot + 31)
             }
         case .hamsterCage:                  // 2 级：笼顶彩灯；3 级：金色跑轮
             lights(&g, c - 17, c + 16, y: foot + 23, sag: 1)
@@ -91,7 +93,7 @@ extension PetHomeArt {
                     g[c + dx, y] = .flowerP; g[c + dx + 1, y] = .flowerY; g[c + dx, y - 1] = .flowerW
                 }
             }
-        case .playhouse:                    // 房子本身就按级数画（见 PlayhouseArt.swift）
+        case .playhouse, .branch1, .branch2, .branch3:      // 树枝不升级；房子本身就按级数画（见 PlayhouseArt.swift）
             break
         }
     }
@@ -115,14 +117,13 @@ extension PetHomeArt {
                     if y - foot < dune { g[x, y] = .sisal } else if (x - c - 9) * (x - c - 9) + (y - foot - 18) * (y - foot - 18) <= 8 { g[x, y] = .gold }
                 }
             }
-        case .birdPerch:                    // 立柱旁边一个小食槽和小镜子
-            var cup = Part()
-            cup.rect(c + 2, foot + 14, c + 7, foot + 16, .fishBlue)
-            cup.rect(c + 3, foot + 17, c + 6, foot + 17, .goldLight)
-            g.stamp(cup, outline: .full)
+        case .birdPerch:                    // 笼子里挂一面小镜子和一个铃铛
             var mirror = Part()
-            mirror.ellipse(cx: Double(c - 5), cy: Double(foot + 17), rx: 2.6, ry: 2.6) { x, y in x + y > c + foot + 12 ? .white : .skyLight }
+            mirror.ellipse(cx: Double(c - 9), cy: Double(foot + 27), rx: 2.6, ry: 2.6) { x, y in x + y > c + foot + 18 ? .white : .bubble }
             g.stamp(mirror, outline: .full)
+            var bell = Part()
+            bell.ellipse(cx: Double(c + 8), cy: Double(foot + 27), rx: 1.8, ry: 1.8) { x, _ in x <= c + 7 ? .goldLight : .gold }
+            g.stamp(bell, outline: .full)
         case .hamsterCage:                  // 左边一间小木屋
             var hut = Part()
             for y in 0..<8 { for x in 0..<9 { hut.add(c - 15 + x, foot + beddingRows + y, y % 3 == 2 ? .woodDark : .woodLight) } }
@@ -150,6 +151,7 @@ extension PetHomeArt {
                 shelf.rect(c - 17 + i * 2, foot + 12, c - 17 + i * 2, foot + 15 + i % 2, ink)
             }
             g.stamp(shelf, outline: .full)
+        case .branch1, .branch2, .branch3: break
         }
     }
 }

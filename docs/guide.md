@@ -7,7 +7,7 @@ English | [简体中文](guide.zh-cn.md) | [Back To Home](../readme.md)
 When you open CatNest for the first time, a 9-step tutorial walks you through the cat, food bowl, water dispenser, treat shelf, and toy cabinet. You can skip it at any time or replay it from the menu bar paw icon (`Tutorial`).
 
 - **Menu Bar Paw Icon**: Shows your cat's name, coat, companion time, and time until the next growth stage. Includes quick actions to refill food/water, hide/show, or quit.
-- **Right-Click Info Panel**: Right-click any cat, toy, or cabinet to open the info panel with portrait, name, stage, companion progress, feeding log, and quick buttons.
+- **Right-Click Info Panel**: Right-click a cat for its portrait, name, stage, companion progress, feeding log, and buttons to rename, play, go home or hide. Right-click an object to hide it. Everything else is in the paw menu.
 - **Click**: Pet the cat (shows hearts; wakes sleeping cats).
 - **Drag**: Pick up the cat by the scruff and drop it (flicking adds momentum).
 - **Autonomous Behavior**: Cats walk, sit, groom, loaf, and sleep above the Dock, occasionally hopping onto the top edge of the frontmost window.

@@ -47,7 +47,7 @@ extension Playroom {
             list.append(Building(id: "aquarium", x: Double(a.pos.x),
                                  item: .init(left: w, right: w, height: Double(a.frame.height))) { x, g in a.place(centerX: x, ground: g) })
         }
-        for h in homes where !isTucked(.home(h.kind)) {
+        for h in homes where !h.kind.hangs && !isTucked(.home(h.kind)) {
             let w = Double(h.halfWidth)
             list.append(Building(id: h.kind.rawValue, x: Double(h.pos.x),
                                  item: .init(left: w, right: w, height: Double(h.frame.height))) { x, g in h.place(centerX: x, ground: g) })
@@ -56,7 +56,7 @@ extension Playroom {
     }
 
     private var isDraggingBuilding: Bool {
-        tree.isDragged || dogHouse?.isDragged == true || aquarium?.isDragged == true || homes.contains(where: \.isDragged)
+        tree.isDragged || dogHouse?.isDragged == true || aquarium?.isDragged == true || homes.contains(where: { !$0.kind.hangs && $0.isDragged })
     }
 
     /// 地面、有哪些建筑、多大：这些变了就要重新摆
@@ -130,7 +130,7 @@ extension Playroom {
         let t: CatTree = tree, treeAt = t.offset
         let house = dogHouse, houseAt = house?.state.offsetX
         let tank = aquarium, tankAt = tank?.state.offsetX
-        let homeAt = homes.map { ($0, $0.state.offsetX) }
+        let homeAt = homes.filter { !$0.kind.hangs }.map { ($0, $0.state.offsetX) }
         return LayoutSnapshot(exact: {
             t.offset = treeAt
             house?.state.offsetX = houseAt

@@ -7,11 +7,17 @@ import Foundation
 enum PetHomeKind: String, Codable, CaseIterable {
     case catHouse
     case terrarium
-    case birdPerch
+    case birdPerch      // 小鸟的吊笼（以前是地上的站架，存档里的名字没改）
     case hamsterCage
     case dogBed         // 狗垫：狗窝住不下的狗睡这里
     case tigerDen       // 老虎窝：一个铺着草的小山洞
     case playhouse      // 游乐屋（见 Playhouse.swift）
+    case branch1, branch2, branch3      // 从屏幕顶上垂下来的树枝：第一根养鸟就送，后两根在商店里买
+
+    static let branches: [PetHomeKind] = [.branch1, .branch2, .branch3]
+    var isBranch: Bool { Self.branches.contains(self) }
+    /// 从屏幕顶上挂下来的，不占地面
+    var hangs: Bool { self == .birdPerch || isBranch }
 }
 
 /// 小家的存档：你把它拖到了哪里（nil = 默认位置）
@@ -24,7 +30,7 @@ struct PetHomeState: Codable, Equatable {
 enum PetHomeRules {
     /// 家里有没有这种宠物（有才摆出来）
     static func wanted(_ kind: PetHomeKind, cats: Int, snakes: Int, birds: Int = 0, hamsters: Int = 0,
-                       dogs: Int = 0, dogHouseFits: Int = 0, tigers: Int = 0, playhouseLevel: Int = 0) -> Bool {
+                       dogs: Int = 0, dogHouseFits: Int = 0, tigers: Int = 0, playhouseLevel: Int = 0, bought: Bool = false) -> Bool {
         switch kind {
         case .catHouse: return cats > 0
         case .terrarium: return snakes > 0
@@ -33,6 +39,8 @@ enum PetHomeRules {
         case .dogBed: return dogs > dogHouseFits        // 狗窝都住得下就不用狗垫了，省地方
         case .tigerDen: return tigers > 0
         case .playhouse: return playhouseLevel > 0
+        case .branch1: return birds > 0
+        case .branch2, .branch3: return bought
         }
     }
 
@@ -42,7 +50,16 @@ enum PetHomeRules {
     /// 下一级多少钱。level = 现在几级（0 = 还没有，只有游乐屋会这样）；满级 = nil
     static func nextPrice(_ kind: PetHomeKind, level: Int) -> Int? {
         let prices: [Int] = kind == .playhouse ? [300, 220, 320] : [0, 120, 200]
-        return level < 0 || level >= maxLevel ? nil : prices[level]
+        return level < 0 || level >= maxLevel || kind.isBranch ? nil : prices[level]
+    }
+
+    /// 下一根树枝多少钱。owned = 已经有几根（第一根免费）；3 根都有了 = nil
+    static func branchPrice(owned: Int) -> Int? {
+        switch owned {
+        case ..<2: return 100
+        case 2: return 150
+        default: return nil
+        }
     }
 
     /// 在升级过的小家里睡一觉，心情多好一点
@@ -66,6 +83,8 @@ enum PetHomeArt {
         switch kind {
         case .tigerDen: return (68, 44)
         case .playhouse: return (84, 76)
+        case .birdPerch: return (48, 62)
+        case .branch1, .branch2, .branch3: return (60, 50)
         default: return canvas
         }
     }
@@ -76,11 +95,12 @@ enum PetHomeArt {
         switch kind {
         case .catHouse: return 19       // 屋檐
         case .terrarium: return 20
-        case .birdPerch: return 16
+        case .birdPerch: return 19
         case .hamsterCage: return 19
         case .dogBed: return 21
         case .tigerDen: return 31
         case .playhouse: return 40
+        case .branch1, .branch2, .branch3: return 28
         }
     }
 
@@ -89,7 +109,8 @@ enum PetHomeArt {
         switch kind {
         case .catHouse: return foot + 35
         case .terrarium: return foot + 27
-        case .birdPerch: return perchRow + 1
+        case .birdPerch: return foot + 57
+        case .branch1, .branch2, .branch3: return foot + 46
         case .hamsterCage: return foot + 30
         case .dogBed: return foot + 14
         case .tigerDen: return foot + 38
@@ -109,11 +130,12 @@ enum PetHomeArt {
         switch kind {
         case .catHouse: return drawCatHouse()
         case .terrarium: return drawTerrarium()
-        case .birdPerch: return drawBirdPerch()
+        case .birdPerch: return drawBirdCage()
         case .hamsterCage: return drawHamsterCage(spin: spin)
         case .dogBed: return drawDogBed()
         case .tigerDen: return drawTigerDen()
         case .playhouse: return drawPlayhouse(level: level)
+        case .branch1, .branch2, .branch3: return drawBranch(kind)
         }
     }
 
@@ -239,42 +261,113 @@ enum PetHomeArt {
         return g
     }
 
-    // MARK: - 小鸟的站架
+    // MARK: - 小鸟的吊笼（从屏幕顶上挂下来）
 
-    /// 横杆最上面那一行：小鸟的脚踩在它上面一行
-    static let perchRow = foot + 30
+    /// 笼子里栖木最上面那一行：小鸟的脚踩在它上面一行
+    static let perchRow = foot + 9
+    /// 笼子圆顶的最上面
+    static let cageTop = foot + 38
 
-    private static func drawBirdPerch() -> PixelGrid {
-        var g = PixelGrid(width: canvas.w, height: canvas.h)
-        // 底座：一个浅盘子，里面撒着谷子
+    /// 笼子在第 y 行有多宽（从中心线往外几格）：下面直，上面是圆顶
+    static func cageHalf(_ y: Int) -> Int {
+        let straight = foot + 22
+        guard y > straight else { return 17 }
+        let t = Double(y - straight) / Double(cageTop - straight)
+        return max(1, Int((17 * (1 - t * t).squareRoot()).rounded()))
+    }
+
+    private static func drawBirdCage() -> PixelGrid {
+        let size = size(.birdPerch)
+        var g = PixelGrid(width: size.w, height: size.h)
+        // 吊绳和笼顶的环
+        var rope = Part()
+        for y in (cageTop + 4)...(foot + 57) { rope.add(cx - 1, y, y % 3 == 0 ? .sisalDark : .sisal) }
+        g.stamp(rope, outline: .silhouette)
+        var ring = Part()
+        for (x, y) in [(-2, 2), (-2, 3), (-1, 4), (0, 4), (1, 3), (1, 2), (-1, 1), (0, 1)] { ring.add(cx + x, cageTop + y, .goldDark) }
+        g.stamp(ring, outline: .full)
+        // 笼子：里面透着浅浅的天色，外面一圈金边
+        var cage = Part()
+        for y in (foot + 4)...cageTop {
+            let h = cageHalf(y)
+            for x in (cx - h)...(cx + h - 1) {
+                let edge = x == cx - h || x == cx + h - 1 || y == cageTop || abs(x - cx) > cageHalf(y + 1)
+                cage.add(x, y, edge ? .goldDark : .skyLight)
+            }
+        }
+        g.stamp(cage, outline: .full)
+        // 细栏杆，越往上越往中间收
+        for k in [-12, -6, 0, 6, 11] {
+            for y in (foot + 4)..<cageTop {
+                let x = cx + Int((Double(k) * Double(cageHalf(y)) / 17).rounded())
+                g[x, y] = .cloudShade
+            }
+        }
+        for x in (cx - 16)...(cx + 15) { g[x, foot + 22] = .goldDark }
+        // 底盘，撒着谷子
         var tray = Part()
-        tray.rect(cx - 12, foot, cx + 11, foot, .woodDark)
-        tray.rect(cx - 13, foot + 1, cx + 12, foot + 2, .wood)
-        tray.rect(cx - 13, foot + 3, cx + 12, foot + 3, .woodLight)
+        tray.rect(cx - 16, foot, cx + 15, foot, .woodDark)
+        tray.rect(cx - 18, foot + 1, cx + 17, foot + 2, .wood)
+        tray.rect(cx - 18, foot + 3, cx + 17, foot + 3, .woodLight)
         g.stamp(tray, outline: .full)
-        for x in stride(from: cx - 10, through: cx + 9, by: 3) { g[x, foot + 3] = .goldLight }
-        // 立柱
-        var pole = Part()
-        for y in (foot + 5)...(perchRow - 2) {
-            pole.add(cx - 1, y, .woodLight)
-            pole.add(cx, y, y % 6 == 0 ? .woodDark : .wood)
+        for x in stride(from: cx - 14, through: cx + 13, by: 4) { g[x, foot + 3] = .goldLight }
+        // 栖木
+        for x in (cx - 16)...(cx + 15) {
+            g[x, perchRow] = (x * 5) % 7 == 0 ? .trunkDark : .trunk
+            g[x, perchRow - 1] = .trunkDark
         }
-        g.stamp(pole, outline: .silhouette)
-        // 挂在横杆下面的小铃铛和一串叶子
-        var bell = Part()
-        bell.line(cx + 10, perchRow - 5, cx + 10, perchRow - 2, .sisalDark)
-        bell.ellipse(cx: Double(cx + 10), cy: Double(perchRow - 7), rx: 1.8, ry: 1.8) { x, _ in x <= cx + 9 ? .goldLight : .gold }
-        g.stamp(bell, outline: .full)
-        var leaves = Part()
-        for i in 0..<8 { leaves.add(cx - 10 + i % 2, perchRow - 2 - i, i % 3 == 0 ? .leafDark : .leaf) }
-        g.stamp(leaves, outline: .full)
-        // 横杆：一根树枝
-        var bar = Part()
-        for x in (cx - 15)...(cx + 14) {
-            bar.add(x, perchRow, (x * 5) % 7 == 0 ? .trunkDark : .trunk)
-            bar.add(x, perchRow - 1, .trunkDark)
+        return g
+    }
+
+    // MARK: - 从屏幕顶上垂下来的树枝
+
+    /// 横着的那一段最上面一行：小鸟站在它上面
+    static let branchRow = foot + 13
+    /// 小鸟能站的地方（从中心线往右几格）。同一种朝向的树枝左右翻过来
+    static func branchSpot(_ kind: PetHomeKind, _ i: Int) -> Int {
+        let x = i == 0 ? -4 : 12
+        return kind == .branch2 ? -x : x
+    }
+
+    private static func leafCluster(_ g: inout PixelGrid, _ x: Int, _ y: Int, _ rx: Double, _ ry: Double) {
+        var p = Part()
+        p.ellipse(cx: Double(x), cy: Double(y), rx: rx, ry: ry) { a, b in (a * 3 + b * 5) % 7 < 2 || b < y - 1 ? .leafDark : .leaf }
+        g.stamp(p, outline: .full)
+    }
+
+    private static func drawBranch(_ kind: PetHomeKind) -> PixelGrid {
+        let size = size(kind), c = center(kind), top = foot + 45
+        var g = PixelGrid(width: size.w, height: size.h)
+        // 主枝：从顶上往下长，在左边拐弯，往右伸出去
+        var wood = Part()
+        func limb(_ x0: Int, _ y0: Int, _ x1: Int, _ y1: Int, _ thick: Int) {
+            for d in 0..<thick { wood.line(x0 + d, y0, x1 + d, y1, d == thick - 1 ? .trunkDark : .trunk) }
         }
-        g.stamp(bar, outline: .full)
+        limb(c - 14, top, c - 18, foot + 28, 4)
+        limb(c - 18, foot + 28, c - 14, foot + 13, 3)
+        for x in (c - 13)...(c + 22) {
+            wood.add(x, branchRow, (x * 5) % 7 == 0 ? .trunkDark : .trunk)
+            wood.add(x, branchRow - 1, x < c + 12 ? .trunk : .trunkDark)
+            if x < c + 6 { wood.add(x, branchRow - 2, .trunkDark) }
+        }
+        // 往下垂的小枝
+        wood.line(c - 6, branchRow - 2, c - 8, foot + 4, .trunkDark)
+        wood.line(c + 8, branchRow - 2, c + 10, foot + 5, .trunkDark)
+        g.stamp(wood, outline: .full)
+        // 叶子：顶上一大丛，拐弯处、枝头和下垂的小枝上各一丛
+        leafCluster(&g, c - 21, top - 3, 5.2, 3.4)
+        leafCluster(&g, c - 6, top - 2, 6.2, 3.6)
+        leafCluster(&g, c - 21, foot + 25, 3.6, 2.8)
+        leafCluster(&g, c + 22, branchRow, 3.6, 3.0)
+        leafCluster(&g, c - 8, foot + 4, 3.8, 2.8)
+        leafCluster(&g, c + 10, foot + 5, 3.4, 2.6)
+        // 三根各有各的点缀：红果子、粉花、松果似的金果
+        let ink: Ink = kind == .branch1 ? .heart : (kind == .branch2 ? .flowerP : .gold)
+        for (x, y) in [(c - 9, foot + 4), (c - 6, foot + 3), (c + 10, foot + 6), (c + 22, branchRow - 1), (c - 22, foot + 25), (c - 5, top - 3), (c - 22, top - 4)] {
+            g[x, y] = ink
+            g[x + 1, y] = ink
+        }
+        if kind == .branch2 { g.flipHorizontally() }
         return g
     }
 
