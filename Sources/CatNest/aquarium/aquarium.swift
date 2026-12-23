@@ -309,7 +309,7 @@ final class Aquarium: PixelMouseHandler {
 
     /// 猫会好奇的地方（见 Attraction.swift）：有动物的鱼缸才有意思
     func attractions() -> [Attraction] {
-        guard placed, !room.hidden, !state.creatures.isEmpty, !isMoving else { return [] }
+        guard placed, !room.hidden, !room.isTucked(.aquarium), !state.creatures.isEmpty, !isMoving else { return [] }
         let w = 5 + Double(min(state.creatures.count, 6))
         return [Attraction(id: "aquarium", x: pos.x, kind: .watch, weight: w,
                            onVisit: { [weak self] cat in self?.catVisited(cat) })]
@@ -394,7 +394,7 @@ final class Aquarium: PixelMouseHandler {
         if let off = state.offsetX { return clamp(mid + CGFloat(off), r.lo, r.hi) }
         var blocks: [(Double, Double)] = []
         if room.tree.exists { blocks.append((Double(room.tree.leftEdge), Double(room.tree.rightEdge))) }
-        if let h = room.dogHouse {
+        if let h = room.openDogHouse {
             let f = h.frame
             blocks.append((Double(f.minX), Double(f.maxX)))
         }
@@ -592,7 +592,7 @@ final class Aquarium: PixelMouseHandler {
         }
         guard now >= nextDogCheckAt else { return }
         nextDogCheckAt = now + Double.random(in: 45...100)
-        guard placed, !room.hidden, !state.creatures.isEmpty, Double.random(in: 0..<1) < 0.4,
+        guard placed, !room.hidden, !room.isTucked(.aquarium), !state.creatures.isEmpty, Double.random(in: 0..<1) < 0.4,
               let dog = room.dogs.filter({ $0.isAvailableForSocial }).randomElement() else { return }
         let side: CGFloat = dog.pos.x < pos.x ? -1 : 1
         let x = pos.x + side * (halfWidth + 14)

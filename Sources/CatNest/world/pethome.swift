@@ -126,7 +126,7 @@ final class PetHome: PixelMouseHandler {
         let r = range(g)
         var blocks: [(Double, Double)] = []
         if room.tree.exists { blocks.append((Double(room.tree.leftEdge), Double(room.tree.rightEdge))) }
-        if let h = room.dogHouse { blocks.append((Double(h.frame.minX), Double(h.frame.maxX))) }
+        if let h = room.openDogHouse { blocks.append((Double(h.frame.minX), Double(h.frame.maxX))) }
         if let a = room.aquarium { blocks.append((Double(a.pos.x - a.halfWidth), Double(a.pos.x + a.halfWidth))) }
         for other in room.homes where other !== self && other.placed {
             blocks.append((Double(other.frame.minX), Double(other.frame.maxX)))
@@ -262,12 +262,15 @@ final class PetHome: PixelMouseHandler {
         room.requestFrame()
     }
 
-    func pixelRightMouseDown(_ v: PixelView, with event: NSEvent) { room.onHomeRightClick?(frame) }
+    func pixelRightMouseDown(_ v: PixelView, with event: NSEvent) { room.onThingRightClick?(.home(kind), frame) }
 }
 
 extension Playroom {
-    /// 某种小家（没有就是 nil）
-    func home(_ kind: PetHomeKind) -> PetHome? { homes.first { $0.kind == kind } }
+    /// 某种小家（没有、或者被单独藏起来了就是 nil）
+    func home(_ kind: PetHomeKind) -> PetHome? { isTucked(.home(kind)) ? nil : anyHome(kind) }
+
+    /// 藏起来的也算
+    func anyHome(_ kind: PetHomeKind) -> PetHome? { homes.first { $0.kind == kind } }
 
     /// 每帧看一眼：家里有这种宠物就摆出小家，没有了就收起来
     func syncHomes() {
@@ -278,7 +281,7 @@ extension Playroom {
                                            hamsters: critters.filter { $0.kind == .hamster }.count,
                                            dogs: dogs.filter { !$0.isVisitor }.count, dogHouseFits: dogHouse?.capacity ?? 0,
                                            tigers: tigers.count, playhouseLevel: homeStates[.playhouse]?.level ?? 0)
-            if want, home(kind) == nil {
+            if want, anyHome(kind) == nil {
                 let h = PetHome(room: self, kind: kind, state: homeStates[kind] ?? PetHomeState())
                 h.onMoved = { [weak self, weak h] in
                     guard let self, let h else { return }
@@ -286,7 +289,7 @@ extension Playroom {
                     self.onHomeMoved?()
                 }
                 homes.append(h)
-            } else if !want, let h = home(kind) {
+            } else if !want, let h = anyHome(kind) {
                 homeStates[kind] = h.state
                 h.close()
                 homes.removeAll { $0 === h }

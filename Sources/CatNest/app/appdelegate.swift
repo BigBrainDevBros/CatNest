@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let kind = PetHomeKind(rawValue: key) { room.homeStates[kind] = state }
         }
         room.onHomeMoved = { [unowned self] in self.persist() }
-        room.onHomeRightClick = { [unowned self] rect in self.openShop(near: rect) }
+        setupTuck()
         room.treats.onBuyRequest = { [unowned self] in self.buyTreats(1) }
         room.onUnlockRequest = { [unowned self] toy in self.unlock(toy) }          // 柜子和玩具
         room.onRefill = { [unowned self] _ in self.completeWish(.refillBowl) }
@@ -189,8 +189,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         infoPanel.onRedeem = { [unowned self] in self.redeemPromoCode() }
         infoPanel.onSwitchCat = { [unowned self] step in self.switchPanelCat(by: step) }
         setupGiveaway()                 // 送人、接回家的按钮
-        room.onRightClick = { [unowned self] rect in self.showPanel(for: self.cats.first, near: rect) }   // 没有猫：显示"全家"
-        room.onTreeRightClick = { [unowned self] in self.removeCatTree() }
         setupInteractions()             // 激光笔、拍照、全屏小屋……（见 AppInteractions.swift）
 
         loop.start()
@@ -637,7 +635,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - 面板和菜单
 
     /// cat = nil：一只猫都没有，面板显示"全家"
-    private func showPanel(for cat: CatController?, near rect: CGRect) {
+    func showPanel(for cat: CatController?, near rect: CGRect) {
         guard !awaitingStarter else { return }
         panelCatID = cat?.id
         infoPanel.show(near: rect)

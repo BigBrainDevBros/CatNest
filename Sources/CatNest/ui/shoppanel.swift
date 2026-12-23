@@ -21,6 +21,19 @@ struct ShopItem {
         /// 是哪种小家 / 哪种装饰（别的商品 = nil；名字和 PetHomeKind、RoomDecor 里的一样）
         var home: PetHomeKind? { PetHomeKind(rawValue: rawValue) }
         var decor: RoomDecor? { RoomDecor(rawValue: rawValue) }
+        /// 买了以后变样的是桌面上的哪件东西
+        var thing: DeskThing? {
+            if let home { return .home(home) }
+            switch self {
+            case .feeder: return .bowl
+            case .tank: return .fountain
+            case .tree: return .tree
+            case .treat: return .treats
+            case .dogHouse: return .dogHouse
+            case .aquarium, .aquaGoldfish, .aquaClownfish, .aquaJellyfish, .aquaAxolotl, .aquaTurtle, .aquaOrca: return .aquarium
+            default: return nil
+            }
+        }
     }
     var id: ID
     var icon: CGImage?        // 像素小图标（已裁好边，1 像素 = 1 格），画的时候用最近邻放大

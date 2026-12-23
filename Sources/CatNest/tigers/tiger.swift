@@ -173,7 +173,7 @@ final class Tiger: PixelMouseHandler {
 
     /// 猫会远远地来看老虎（有点怕它）
     var attractions: [Attraction] {
-        guard placed, !room.hidden, act != .dragged, act != .falling, act != .leap else { return [] }
+        guard placed, !room.hidden, !room.isTucked(id), act != .dragged, act != .falling, act != .leap else { return [] }
         return [Attraction(id: "tiger-\(id.uuidString)", x: pos.x, kind: .wary, weight: 4)]
     }
 

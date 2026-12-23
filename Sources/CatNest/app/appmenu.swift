@@ -7,7 +7,7 @@ import Foundation
 /// 菜单栏（Mac）和托盘（Windows）的整个菜单。常用的放在最外面，其他的按用途收进子菜单：
 ///
 ///   名字、小鱼干
-///   加满粮水 / 商店 / 整理模式
+///   加满粮水 / 商店 / 整理模式 / 全部显示（有单独藏起来的才出现）
 ///   照顾和玩耍 ▸  房间和游乐场 ▸  学习 ▸  显示 ▸  日记和图鉴 ▸
 ///   兑换码 / 设置 / 帮助 ▸
 ///   退出
@@ -35,6 +35,7 @@ extension AppDelegate {
             self.openShop(near: nil)
         })
         if !awaitingStarter { list.append(tidyModeMenuAction()) }
+        if let all = showAllMenuAction() { list.append(all) }
         list.append(.separator)
 
         let care = careMenu(info)

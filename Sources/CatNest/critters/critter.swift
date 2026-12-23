@@ -195,7 +195,7 @@ final class Critter: PixelMouseHandler {
 
     /// 猫会走过来看；在地上的时候偶尔追两步，它会先溜掉
     var attractions: [Attraction] {
-        guard placed, !room.hidden, act != .dragged, act != .falling, act != .fly else { return [] }
+        guard placed, !room.hidden, !room.isTucked(id), act != .dragged, act != .falling, act != .fly else { return [] }
         switch place {
         case .tree, .window: return []          // 太高了，看不清
         case .home:
@@ -304,7 +304,7 @@ final class Critter: PixelMouseHandler {
             }
             return CGPoint(x: h.pos.x + (slot == 0 ? -6 : 5) * h.ps, y: h.pos.y + CGFloat(PetHomeArt.beddingRows) * h.ps)
         case .tree(let id, let dx):
-            guard let s = room.tree.spot(id) else { return nil }
+            guard room.tree.exists, let s = room.tree.spot(id) else { return nil }
             return CGPoint(x: room.tree.pos.x + dx, y: room.tree.pos.y + CGFloat(s.y - ToyArtist.foot) * room.tree.ps)
         case .window(let wid, let dx):
             guard let w = WindowScanner.visibleWindows().first(where: { $0.id == wid }), w.canBePerch,
@@ -470,6 +470,12 @@ final class Critter: PixelMouseHandler {
         set(.idle, now, 2)
     }
 
+    func prepareToHide(_ now: CFTimeInterval) {
+        stopPlans()
+        if act == .fly || act == .falling { place = .ground(pos.x) }
+        set(.idle, now, 2)
+    }
+
     func playNow(_ now: CFTimeInterval) {
         guard canBeGuided, !touring else { return }
         stopPlans()
@@ -524,7 +530,7 @@ final class Critter: PixelMouseHandler {
     private func pickPerch(high: Bool = false) -> Place {
         var list: [(Double, Place)] = []
         if place != .home, spot(.home) != nil { list.append((3, .home)) }
-        for s in room.tree.spots where s.kind != .condo && s.kind != .hammock && room.tree.occupant(of: s.id) == nil {
+        for s in room.tree.spots where room.tree.exists && s.kind != .condo && s.kind != .hammock && room.tree.occupant(of: s.id) == nil {
             let col = Int.random(in: s.minX...s.maxX)
             // 爬架的中心线：左右站的范围是按画布格子算的
             list.append((1.2, .tree(s.id, CGFloat(col - CatTree.anchorX) * room.tree.ps)))
