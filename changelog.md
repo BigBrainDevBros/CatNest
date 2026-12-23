@@ -8,6 +8,19 @@ All notable changes, features, and fixes for this project are documented in this
 
 ---
 
+## [0.9.1] - 2026-12-23
+
+### Added
+
+- **Hanging Bird Cage (`Sources/CatNest/world/pethomeart.swift`, `Sources/CatNest/world/pethome.swift`)**: The bird perch is now a cage that hangs from the top of the screen and takes no floor space. Upgrades you already bought carry over.
+- **Hanging Branches (`Sources/CatNest/app/apphomes.swift`, `Sources/CatNest/critters/critter.swift`)**: Leafy branches grow down from the top of the screen and birds fly up to sit on them. The first is free with a bird, and the shop sells two more (100 and 150 fish).
+
+### Changed
+
+- **Simpler Right-Click (`Sources/CatNest/ui/infopanel.swift`, `Sources/CatNest/app/apptuck.swift`, `Sources/CatNest/app/appmenu.swift`)**: Right-click only shows what belongs to that pet or object. Shop, codes, food and water, toy cabinet, adopting a cat, size, hide all and quit are in the paw menu.
+
+---
+
 ## [0.9.0] - 2026-12-23
 
 ### Added

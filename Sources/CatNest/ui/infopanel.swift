@@ -16,16 +16,8 @@ import QuartzCore
 final class InfoPanelController: NSObject {
     var infoProvider: (@MainActor () -> MenuInfo)?
     var portraitProvider: (@MainActor () -> CGImage?)?
-    var onFeed: (@MainActor () -> Void)?
-    var onWater: (@MainActor () -> Void)?
-    var onToggleCabinet: (@MainActor () -> Void)?
     var onAdopt: (@MainActor () -> Void)?
     var onRename: (@MainActor () -> Void)?
-    var onScale: (@MainActor (Int) -> Void)?        // -1 = 小一档，+1 = 大一档
-    var onToggleHidden: (@MainActor () -> Void)?
-    var onQuit: (@MainActor () -> Void)?
-    var onShop: (@MainActor (CGRect) -> Void)?     // 打开小鱼干商店（传入猫的位置，商店弹在猫上方）
-    var onRedeem: (@MainActor () -> Void)?
     var onSwitchCat: (@MainActor (Int) -> Void)?
     var onGiveAway: (@MainActor () -> Void)?        // 送给新家（见 AppGiveaway.swift）
     var onErrand: (@MainActor (PetErrand) -> Void)?     // 去玩 / 回家 / 游乐屋（见 AppErrands.swift）
@@ -35,7 +27,6 @@ final class InfoPanelController: NSObject {
     private let view: InfoPanelView
     private var timer: Timer?
     private var monitors: [Any] = []
-    private var lastAnchor: CGRect = .zero          // 上次弹出时猫在哪
 
     override init() {
         view = InfoPanelView(frame: NSRect(origin: .zero, size: InfoPanelView.size))
@@ -51,7 +42,6 @@ final class InfoPanelController: NSObject {
 
     /// 在 anchor（屏幕坐标里猫 / 玩具的位置）上方弹出；上面放不下就放下面
     func show(near anchor: CGRect) {
-        lastAnchor = anchor
         refresh()
         let size = InfoPanelView.size
         let vf = (NSScreen.screens.first { $0.frame.contains(CGPoint(x: anchor.midX, y: anchor.midY)) }
@@ -132,15 +122,6 @@ final class InfoPanelController: NSObject {
 
     private func handle(_ button: InfoPanelView.Button) {
         switch button {
-        case .water:
-            onWater?()
-            refresh()
-        case .feed:
-            onFeed?()
-            refresh()
-        case .cabinet:
-            onToggleCabinet?()
-            refresh()
         case .rename:
             close()                                  // 先关面板，再弹输入框
             onRename?()
@@ -153,21 +134,6 @@ final class InfoPanelController: NSObject {
             guard view.info?.canGiveAway == true else { return }
             close()                                  // 先关面板，再弹确认框
             onGiveAway?()
-        case .scaleDown:
-            onScale?(-1)
-        case .scaleUp:
-            onScale?(1)
-        case .hide:
-            close()
-            onToggleHidden?()
-        case .quit:
-            onQuit?()
-        case .shop:
-            close()                                  // 先关面板，再开商店
-            onShop?(lastAnchor)
-        case .redeem:
-            close()
-            onRedeem?()
         case .prevCat:
             onSwitchCat?(-1)
             refresh()
@@ -194,9 +160,9 @@ final class InfoPanelView: NSView {
     override func accessibilityRole() -> NSAccessibility.Role? { .popover }
     override func accessibilityLabel() -> String? { info?.title ?? "CatNest Info Panel" }
     #endif
-    enum Button: CaseIterable { case feed, water, cabinet, adopt, shop, redeem, hide, quit, rename, scaleDown, scaleUp, prevCat, nextCat, giveAway, play, goHome, playhouse, hideOne, close }
+    enum Button: CaseIterable { case adopt, rename, prevCat, nextCat, giveAway, play, goHome, playhouse, hideOne, close }
 
-    static let size = NSSize(width: 288, height: 543 + ErrandRow.extra)
+    static let size = NSSize(width: 288, height: 343 + ErrandRow.extra)
     var info: MenuInfo? { didSet { needsDisplay = true } }
     var portrait: CGImage? { didSet { needsDisplay = true } }
     var onButton: ((Button) -> Void)?
@@ -222,8 +188,6 @@ final class InfoPanelView: NSView {
         static let buttonHover = NSColor(rgb: 0xFFEDC8)
         static let buttonDown = NSColor(rgb: 0xF2C97A)
         static let buttonShade = NSColor(rgb: 0xE5B565)
-        static let quit = NSColor(rgb: 0xF8CFC4)
-        static let quitShade = NSColor(rgb: 0xE5A898)
         static let muted = NSColor(rgb: 0xE4D3B6)
         static let mutedShade = NSColor(rgb: 0xD2BE9C)
         static let soft = NSColor(rgb: 0xFBE1D3)        // "送给新家"：淡淡的粉色，不抢眼
@@ -236,26 +200,17 @@ final class InfoPanelView: NSView {
 
     // MARK: 排版（每个按钮在哪）
 
-    private var buttonWidth: CGFloat { (bounds.width - pad * 2 - 8) / 2 }
+    private var bottomRow: NSRect { NSRect(x: pad, y: 299 + ErrandRow.extra, width: bounds.width - pad * 2, height: 26) }
+    private var offersAdoption: Bool { info?.isStray == true || info?.isVisitor == true || info?.isHousehold == true }
 
     private var errandRow: ErrandRow { ErrandRow(x: pad, y: 291, width: bounds.width - pad * 2) }
 
     private func rect(for button: Button) -> NSRect {
-        let w = buttonWidth, h: CGFloat = 34
-        let top: CGFloat = 291 + ErrandRow.extra
         switch button {
-        case .feed: return NSRect(x: pad, y: top, width: w, height: h)
-        case .water: return NSRect(x: pad + w + 8, y: top, width: w, height: h)
-        case .cabinet: return NSRect(x: pad, y: top + h + 8, width: w, height: h)
-        case .adopt: return NSRect(x: pad + w + 8, y: top + h + 8, width: w, height: h)
-        case .shop: return NSRect(x: pad, y: top + (h + 8) * 2, width: w, height: h)
-        case .redeem: return NSRect(x: pad + w + 8, y: top + (h + 8) * 2, width: w, height: h)
-        case .hide: return NSRect(x: pad, y: top + (h + 8) * 3, width: w, height: h)
-        case .quit: return NSRect(x: pad + w + 8, y: top + (h + 8) * 3, width: w, height: h)
+        // 最下面一行：自己的猫是"送给新家"，流浪猫 / 来做客的猫 / 家里没猫时是"收养"
+        case .adopt: return offersAdoption ? bottomRow : .zero
+        case .giveAway: return offersAdoption ? .zero : bottomRow
         case .rename: return renameRect
-        case .scaleDown: return NSRect(x: bounds.width - pad - 126, y: top + (h + 8) * 4, width: 30, height: 26)
-        case .scaleUp: return NSRect(x: bounds.width - pad - 30, y: top + (h + 8) * 4, width: 30, height: 26)
-        case .giveAway: return NSRect(x: pad, y: top + (h + 8) * 4 + 40, width: bounds.width - pad * 2, height: 26)   // 最下面单独一行
         case .play: return errandRow.rect(.play)
         case .goHome: return errandRow.rect(.home)
         case .playhouse: return errandRow.rect(.playhouse)
@@ -272,15 +227,6 @@ final class InfoPanelView: NSView {
 
     private func title(for button: Button) -> String {
         switch button {
-        case .feed:
-            let pct = Int(((info?.foodLevel ?? 0) * 100).rounded())
-            return L10n.tr("🍖 Food \(pct)%", "🍖 加猫粮 \(pct)%", "🍖 加貓糧 \(pct)%")
-        case .water:
-            let pct = Int(((info?.waterLevel ?? 0) * 100).rounded())
-            return L10n.tr("💧 Water \(pct)%", "💧 加水 \(pct)%", "💧 加水 \(pct)%")
-        case .cabinet: return (info?.cabinetOpen ?? false)
-            ? L10n.tr("🧸 Close Toy Box", "🧸 关上玩具柜", "🧸 關上玩具櫃")
-            : L10n.tr("🧸 Open Toy Box", "🧸 打开玩具柜", "🧸 打開玩具櫃")
         case .adopt where info?.isVisitor == true: return (info?.canAdopt ?? false)
             ? L10n.tr("🏠 Take It Back", "🏠 接回家", "🏠 接回家")
             : L10n.tr("🏠 Home Full", "🏠 家里满啦", "🏠 家裡滿啦")
@@ -291,14 +237,8 @@ final class InfoPanelView: NSView {
             ? L10n.tr("🐾 Adopt Cat", "🐾 领养新猫", "🐾 領養新貓")
             : L10n.tr("🐾 Max 2 Cats", "🐾 已有两只啦", "🐾 已有兩隻啦")
         case .rename: return L10n.tr("Rename", "改名", "改名")
-        case .scaleDown: return "−"
-        case .scaleUp: return "+"
         case .prevCat: return "‹"
         case .nextCat: return "›"
-        case .shop: return L10n.tr("🛒 Fish Shop", "🛒 小鱼干商店", "🛒 小魚乾商店")
-        case .redeem: return L10n.tr("🎁 Redeem", "🎁 兑换码", "🎁 兌換碼")
-        case .hide: return L10n.tr("🙈 Hide All", "🙈 全部隐藏", "🙈 全部隱藏")
-        case .quit: return L10n.tr("👋 Quit", "👋 退出", "👋 退出")
         case .giveAway: return info?.giveAwayTitle ?? ""
         case .play, .goHome, .playhouse, .hideOne, .close: return ""      // 那一排按钮自己画字（见 ErrandRow.swift）
         }
@@ -446,7 +386,7 @@ final class InfoPanelView: NSView {
                   options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 
-    /// 下面那些按钮、大小、"送给新家"
+    /// 下面那排按钮和最底下一行。通用的（商店、喂食、大小、退出……）都在猫爪菜单里
     private func drawButtons(_ info: MenuInfo) {
         let b = bounds
         let errandDown: PetErrand? = switch pressed {
@@ -457,34 +397,27 @@ final class InfoPanelView: NSView {
         default: nil
         }
         errandRow.draw(enabled: info.errands, pressed: errandDown)
-        for button in [Button.feed, .water, .cabinet, .adopt, .shop, .redeem, .hide, .quit, .scaleDown, .scaleUp] { drawButton(button) }
         if info.catCount > 1 {
             drawButton(.prevCat)
             drawButton(.nextCat)
         }
-        // 大小：− 100% +（换一档后 App 会自动重启一下）
-        let down = rect(for: .scaleDown), up = rect(for: .scaleUp)
-        draw(L10n.tr("Overall Size", "所有东西的大小", "所有東西的大小"), at: NSPoint(x: pad, y: down.minY + 5), font: Self.font(12, .medium), color: C.sub)
-        let pct = NSAttributedString(string: "\(info.sizePercent)%", attributes: [.font: Self.font(13, .bold), .foregroundColor: C.text])
-        pct.draw(at: NSPoint(x: (down.maxX + up.minX) / 2 - pct.size().width / 2, y: down.midY - pct.size().height / 2))
-        // 最下面：一条虚线隔开，再放"送给新家"（不常用，所以放在最底下、颜色也淡一点）
-        let sepY = rect(for: .giveAway).minY - 8
+        // 最下面：一条虚线隔开，再放"送给新家"（颜色淡一点）或者"收养"
+        let sepY = bottomRow.minY - 8
         var dx = pad
         while dx < b.width - pad {
             NSRect(x: dx, y: sepY, width: u, height: u).paint(C.paperDark)
             dx += u * 2
         }
-        drawButton(.giveAway)
+        drawButton(offersAdoption ? .adopt : .giveAway)
         drawCloseButton()
     }
 
     private func drawButton(_ button: Button) {
         let r = rect(for: button)
-        let isQuit = button == .quit
         let isSoft = button == .giveAway
         let disabled = (button == .adopt && info?.canAdopt == false) || (isSoft && info?.canGiveAway != true)
         let down = !disabled && pressed == button && hover == button
-        let idle = isQuit ? C.quit : (isSoft ? C.soft : C.button)
+        let idle = isSoft ? C.soft : C.button
         let fill = disabled ? C.muted : (down ? C.buttonDown : (hover == button ? C.buttonHover : idle))
         fillCut(r, C.outline)
         let inner = r.insetBy(dx: u, dy: u)
@@ -504,7 +437,6 @@ final class InfoPanelView: NSView {
     private func shade(for button: Button, disabled: Bool) -> NSColor {
         if disabled { return C.mutedShade }
         if hover == button { return C.buttonShade }
-        if button == .quit { return C.quitShade }
         if button == .giveAway { return C.softShade }
         return C.buttonShade
     }

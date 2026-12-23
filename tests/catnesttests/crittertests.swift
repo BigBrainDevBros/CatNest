@@ -93,6 +93,23 @@ final class CritterTests: XCTestCase {
         }
     }
 
+    /// 树枝：第一根养鸟就有，后两根买了才有；两个落脚点都踩在树枝上
+    func testBranches() {
+        XCTAssertTrue(PetHomeRules.wanted(.branch1, cats: 0, snakes: 0, birds: 1))
+        XCTAssertFalse(PetHomeRules.wanted(.branch1, cats: 1, snakes: 0))
+        XCTAssertFalse(PetHomeRules.wanted(.branch2, cats: 0, snakes: 0, birds: 2))
+        XCTAssertTrue(PetHomeRules.wanted(.branch3, cats: 0, snakes: 0, bought: true))
+        XCTAssertEqual((1...3).map { PetHomeRules.branchPrice(owned: $0) }, [100, 150, nil])
+        for k in PetHomeKind.branches {
+            let g = PetHomeArt.draw(k)
+            for i in 0..<2 {
+                let x = PetHomeArt.center(k) + PetHomeArt.branchSpot(k, i)
+                XCTAssertNotEqual(g[x, PetHomeArt.branchRow], .clear, "\(k) \(i)")
+                XCTAssertTrue(PetHomeKind.birdPerch.hangs && k.hangs)
+            }
+        }
+    }
+
     func testCrittersSurviveSaveRoundTrip() throws {
         var save = SaveData.newCat()
         save.critters = [CritterRecord(kind: .bird, name: "Pip", look: 2, bond: 7), CritterRecord(kind: .hamster, name: "Nut")]

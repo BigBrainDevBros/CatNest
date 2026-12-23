@@ -72,25 +72,21 @@ extension AppDelegate {
         }
     }
 
-    /// 右键物件：小菜单
+    /// 右键物件：小菜单，只放跟这件东西有关的（商店、全部显示都在猫爪菜单里）
     func openThingMenu(_ thing: DeskThing, near rect: CGRect) {
         infoPanel.close()
         shop.close()
         var list = [MenuAction(title: L10n.tr("Hide \(thing.displayName)", "隐藏\(thing.displayName)", "隱藏\(thing.displayName)"), symbol: "eye.slash") { [unowned self] in
             self.tuck(thing)
         }]
-        let shopItem = MenuAction(title: L10n.tr("Upgrade in the Shop…", "去商店升级…", "去商店升級…"), symbol: "cart") { [unowned self] in self.openShop(near: rect) }
         switch thing {
         case .tree:
             list.append(MenuAction(title: L10n.tr("Take Down the Cat Tree…", "拆掉猫爬架…", "拆掉貓爬架…"), symbol: "trash") { [unowned self] in self.removeCatTree() })
         case .aquarium:
             list.append(MenuAction(title: L10n.tr("Fish Tank Panel…", "鱼缸面板…", "魚缸面板…"), symbol: "info.circle") { [unowned self] in self.openAquariumPanel(near: rect) })
-        case .dogHouse, .home:
-            list.append(shopItem)
-        case .cabinet, .bowl, .fountain, .treats, .toy:
-            list.append(MenuAction(title: L10n.tr("Info Panel…", "信息面板…", "資訊面板…"), symbol: "info.circle") { [unowned self] in self.showPanel(for: self.cats.first, near: rect) })
+        default:
+            break
         }
-        if let all = showAllMenuAction() { list += [.separator, all] }
         statusBar.popUp(list)
     }
 }

@@ -27,7 +27,7 @@ extension AppDelegate {
         list.append(.separator)
         if let starter = starterMenuAction() { list += [starter, .separator] }
 
-        list.append(MenuAction(title: L10n.tr("Refill Food & Water", "加满猫粮和水", "加滿貓糧和水"), symbol: "fork.knife") { [unowned self] in
+        list.append(MenuAction(title: refillTitle(info), symbol: "fork.knife") { [unowned self] in
             self.room.refill(self.room.bowl)
             self.room.refill(self.room.fountain)
         })
@@ -70,9 +70,34 @@ extension AppDelegate {
         return MenuAction(title: info.title, symbol: "pawprint", bold: true, children: lines.map { .note($0) })
     }
 
-    /// 照顾和玩耍：猫条、遛狗、激光笔、集合……
+    /// "加满猫粮和水（粮 75%，水 50%）"
+    private func refillTitle(_ info: MenuInfo) -> String {
+        let f = Int((info.foodLevel * 100).rounded()), w = Int((info.waterLevel * 100).rounded())
+        return L10n.tr("Refill Food & Water (\(f)%, \(w)%)", "加满猫粮和水（粮 \(f)%，水 \(w)%）", "加滿貓糧和水（糧 \(f)%，水 \(w)%）")
+    }
+
+    /// 领养新猫、开关玩具柜
+    private func homeCareActions() -> [MenuAction] {
+        let open = room.isCabinetOpen, canAdopt = records.count < 2 && hasRoom(forCat: true)
+        return [
+            MenuAction(title: canAdopt ? L10n.tr("Adopt a Cat", "领养新猫", "領養新貓") : L10n.tr("No Room for Another Cat", "家里住不下新猫了", "家裡住不下新貓了"),
+                       enabled: canAdopt, symbol: "plus.circle") { [unowned self] in self.adopt() },
+            MenuAction(title: open ? L10n.tr("Close Toy Cabinet", "关上玩具柜", "關上玩具櫃") : L10n.tr("Open Toy Cabinet", "打开玩具柜", "打開玩具櫃"),
+                       symbol: "archivebox") { [unowned self] in self.room.toggleCabinet() },
+        ]
+    }
+
+    /// 所有东西的大小：选一档，确认后重启
+    private func sizeMenu() -> [MenuAction] {
+        let steps = CatCanvas.sizeSteps, now = steps.firstIndex(of: CatCanvas.pixelSize) ?? 3
+        return steps.indices.map { i in
+            MenuAction(title: "\(Int((steps[i] / 3 * 100).rounded()))%", checked: i == now) { [unowned self] in self.changeScale(by: i - now) }
+        }
+    }
+
+    /// 照顾和玩耍：领养、玩具柜、猫条、遛狗、激光笔、集合……
     private func careMenu(_ info: MenuInfo) -> [MenuAction] {
-        var list: [MenuAction] = []
+        var list: [MenuAction] = awaitingStarter ? [] : homeCareActions()
         if !info.isHousehold {
             if info.treatsMissing > 0 {
                 let n = info.treatsMissing, c = info.treatsCost
@@ -124,6 +149,7 @@ extension AppDelegate {
             },
             MenuAction(title: L10n.tr("Hide in Fullscreen", "全屏时隐藏", "全螢幕時隱藏"), checked: info.hideInFullscreen,
                        symbol: "arrow.up.left.and.arrow.down.right") { [unowned self] in self.toggleHideInFullscreen() },
+            .group(L10n.tr("Size (\(info.sizePercent)%)", "大小（\(info.sizePercent)%）", "大小（\(info.sizePercent)%）"), "textformat.size", sizeMenu()),
             .separator,
             MenuAction(title: info.workflowLabel.map { L10n.tr("Calm Mode (\($0))", "安静模式（\($0)）", "安靜模式（\($0)）") }
                            ?? L10n.tr("Calm Mode", "安静模式", "安靜模式"),

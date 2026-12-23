@@ -89,7 +89,8 @@ final class Critter: PixelMouseHandler {
     /// 站在哪里
     enum Place: Equatable {
         case ground(CGFloat)                    // 地面上的 x
-        case home                               // 小鸟的站架 / 仓鼠的笼子
+        case home                               // 小鸟的吊笼 / 仓鼠的笼子
+        case branch(PetHomeKind, Int)           // 垂下来的树枝：哪一根、第几个位置
         case tree(Int, CGFloat)                 // 猫爬架第几层、离爬架中心多远
         case window(CGWindowID, CGFloat)        // 别的窗口顶上、离窗口左边多远
     }
@@ -197,7 +198,7 @@ final class Critter: PixelMouseHandler {
     var attractions: [Attraction] {
         guard placed, !room.hidden, !room.isTucked(id), act != .dragged, act != .falling, act != .fly else { return [] }
         switch place {
-        case .tree, .window: return []          // 太高了，看不清
+        case .tree, .window, .branch: return []          // 太高了，看不清
         case .home:
             return [Attraction(id: "critter-\(id.uuidString)", x: pos.x, weight: 4)]
         case .ground:
@@ -283,7 +284,7 @@ final class Critter: PixelMouseHandler {
         actUntil = now + duration
     }
 
-    /// 同一种里排第几（两只鸟在站架上一左一右）
+    /// 同一种里排第几（两只鸟在笼子里一左一右）
     private var slot: Int { room.critters.filter { $0.kind == kind }.firstIndex { $0 === self } ?? 0 }
 
     /// 某个地方现在的屏幕坐标；不在了（窗口关了、爬架拆了）就是 nil
@@ -303,6 +304,9 @@ final class Critter: PixelMouseHandler {
                                y: h.pos.y + CGFloat(w.y - w.r + 1 - PetHomeArt.foot) * h.ps)
             }
             return CGPoint(x: h.pos.x + (slot == 0 ? -6 : 5) * h.ps, y: h.pos.y + CGFloat(PetHomeArt.beddingRows) * h.ps)
+        case .branch(let k, let i):
+            guard let h = room.home(k), h.placed else { return nil }
+            return h.point(Double(PetHomeArt.branchSpot(k, i)), Double(PetHomeArt.branchRow + 1 - PetHomeArt.foot))
         case .tree(let id, let dx):
             guard room.tree.exists, let s = room.tree.spot(id) else { return nil }
             return CGPoint(x: room.tree.pos.x + dx, y: room.tree.pos.y + CGFloat(s.y - ToyArtist.foot) * room.tree.ps)
@@ -526,10 +530,16 @@ final class Critter: PixelMouseHandler {
 
     // MARK: - 飞
 
-    /// 挑一个落脚的地方：站架、猫爬架没人的那几层、窗口顶上，有时候落到地上
+    /// 挑一个落脚的地方：鸟笼、垂下来的树枝、猫爬架没人的那几层、窗口顶上，有时候落到地上
     private func pickPerch(high: Bool = false) -> Place {
         var list: [(Double, Place)] = []
         if place != .home, spot(.home) != nil { list.append((3, .home)) }
+        for k in PetHomeKind.branches {
+            for i in 0..<2 {
+                let p = Place.branch(k, i)
+                if p != place, spot(p) != nil, !room.critters.contains(where: { $0 !== self && $0.place == p }) { list.append((1.5, p)) }
+            }
+        }
         for s in room.tree.spots where room.tree.exists && s.kind != .condo && s.kind != .hammock && room.tree.occupant(of: s.id) == nil {
             let col = Int.random(in: s.minX...s.maxX)
             // 爬架的中心线：左右站的范围是按画布格子算的

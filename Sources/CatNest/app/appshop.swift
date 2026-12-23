@@ -132,6 +132,8 @@ extension AppDelegate {
         case .playhouse, .catHouse, .terrarium, .birdPerch, .hamsterCage, .dogBed, .tigerDen,
              .fireplace, .bookshelf, .gallery, .christmasTree, .stringLights:
             return ShopItem(id: id, name: "", detail: "", buttonTitle: "", available: false, hidden: true)     // 上面已经处理过了，走不到这里
+        case .branch:
+            return branchShopItem(icon: cachedIcon("branch") { PetHomeArt.draw(.branch1) })      // 见 AppHomes.swift
         case .toy:
             let next = room.toys.filter(\.locked).min { ($0.slot ?? 99) < ($1.slot ?? 99) }
             let iconKind = next?.kind ?? .yarn
@@ -254,6 +256,9 @@ extension AppDelegate {
             guard let kind = id.home else { return }
             addFish(-price)
             upgradeHome(kind)                                // 见 AppHomes.swift
+        case .branch:
+            addFish(-price)
+            buyBranch()                                      // 见 AppHomes.swift
         case .fireplace, .bookshelf, .gallery, .christmasTree, .stringLights:
             guard let d = id.decor else { return }
             addFish(-price)
