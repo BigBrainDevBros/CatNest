@@ -23,8 +23,16 @@ struct TigerRecord: Codable {
 
 /// 养老虎的规则（纯函数，测试直接用）
 enum TigerRules {
-    /// 最多养几只（老虎个子大，一只就够热闹了）
-    static let maxTigers = 1
+    /// 最多养几只（老虎个子大，两只就够热闹了）
+    static let maxTigers = 2
+    /// 商店里领养第 1、2 只要多少小鱼干（开局选老虎的那只免费，算第 1 只）
+    static let prices = [300, 400]
+
+    /// 再领养一只要多少钱；满了就是 nil
+    static func price(owned: Int) -> Int? {
+        owned >= 0 && owned < min(maxTigers, prices.count) ? prices[owned] : nil
+    }
+
     /// 大约 6 小时从饱到饿
     static let hungerPerSecond = 1.0 / (6 * 3600)
 

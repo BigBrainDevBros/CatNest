@@ -22,6 +22,13 @@ final class TigerTests: XCTestCase {
         XCTAssertGreaterThan(night, day)
     }
 
+    func testAdoptingStopsAtTwo() {
+        XCTAssertEqual(TigerRules.price(owned: 0), 300)
+        XCTAssertEqual(TigerRules.price(owned: 1), 400)
+        XCTAssertNil(TigerRules.price(owned: 2))
+        XCTAssertEqual(TigerRules.prices.count, TigerRules.maxTigers)
+    }
+
     func testTreats() {
         XCTAssertNil(TigerRules.afterTreat(0.95), "吃饱了不吃")
         XCTAssertEqual(TigerRules.afterTreat(0.2)!, 0.55, accuracy: 1e-9)

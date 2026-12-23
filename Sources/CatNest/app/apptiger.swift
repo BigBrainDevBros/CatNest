@@ -15,7 +15,7 @@ final class TigerKeeper {
     var registered = false
 }
 
-/// 养小老虎：放到桌面上、喂零食、改名、存档。老虎本身在 Tiger.swift，样子在 TigerArt.swift
+/// 养小老虎：商店里领养、放到桌面上、喂零食、改名、存档。老虎本身在 Tiger.swift，样子在 TigerArt.swift
 extension AppDelegate {
 
     func setupTigers() {
@@ -67,6 +67,37 @@ extension AppDelegate {
         }
         let list = room.tigers.map(\.record)
         if !(list.isEmpty && save.tigers == nil) { save.tigers = list }
+    }
+
+    // MARK: - 商店里的"领养小老虎"
+
+    func adoptTiger() {
+        guard let price = TigerRules.price(owned: room.tigers.count), (save.fish ?? 0) >= price else { return }
+        addFish(-price)
+        let r = TigerRecord(name: freshSnakeName())
+        room.tigers.append(makeTiger(r))
+        writeDiary(L10n.tr("You adopted a tiger cub: \(r.name)", "你领养了一只小老虎：\(r.name)", "你領養了一隻小老虎：\(r.name)"))
+        Log.debug("领养了小老虎 \(r.name)，现在 \(room.tigers.count) 只")
+        statusBar.refresh()
+        persist()
+        room.requestFrame()
+    }
+
+    func tigerShopItem() -> ShopItem {
+        let owned = room.tigers.count
+        let price = TigerRules.price(owned: owned)
+        // 商店开着时每秒刷新一次：图标画一次就记住
+        let icon = shopIconCache["tiger"] ?? TigerArtBook(base: room.art.palette).portrait()
+        if let icon { shopIconCache["tiger"] = icon }
+        return ShopItem(id: .tiger, icon: icon,
+                        name: L10n.tr("Adopt a Tiger Cub", "领养小老虎", "領養小老虎"),
+                        detail: price == nil
+                            ? L10n.tr("You already have \(owned) tigers", "已经有 \(owned) 只老虎了", "已經有 \(owned) 隻老虎了")
+                            : L10n.tr("A big sleepy cat at heart\nNaps & pounces on toys", "其实是只大猫咪\n爱睡觉，爱扑玩具", "其實是隻大貓咪\n愛睡覺，愛撲玩具"),
+                        levelText: "\(owned)/\(TigerRules.maxTigers)",
+                        price: price,
+                        buttonTitle: price == nil ? L10n.tr("Home is full", "家里满了", "家裡滿了") : L10n.tr("Adopt", "领养", "領養"),
+                        available: price != nil)
     }
 
     // MARK: - 照顾

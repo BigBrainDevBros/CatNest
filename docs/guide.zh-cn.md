@@ -265,7 +265,7 @@ Dock 最左端有一个小橱柜：**单击**打开，上方会弹出置物架�
 | `world/playground.swift` | 游乐场窗口：能拖能拉大小的像素小院子，开着时大家都住进去（地面改成院子的草地，见 `Desk.playgroundFloor`） |
 | `tigers/tiger.swift` | 小老虎：存档记录、规则、动作（走、坐、趴、睡、舔爪子、扑玩具）、鼠标 |
 | `tigers/tigerart.swift` | 小老虎的像素画（每个姿势） |
-| `app/apptiger.swift` | 小老虎的面板、喂零食、改名、存档 |
+| `app/apptiger.swift` | 小老虎的领养、面板、喂零食、改名、存档 |
 | `critters/critter.swift` | 小鸟和仓鼠：规则、行为（飞、停在高处、跑轮）、窗口、鼠标 |
 | `critters/critterart.swift` | 小鸟和仓鼠的像素画、毛色 |
 | `app/appcritter.swift` | 领养小鸟 / 仓鼠、面板、喂零食、改名、存档 |
