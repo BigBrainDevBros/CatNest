@@ -308,7 +308,6 @@ extension AppDelegate {
         guard let typed else { return }
 
         let local = PromoStore.redeem(typed, alreadyRedeemed: Set(save.redeemedPromos ?? []))
-        #if canImport(AppKit) && !WINSHIM
         if local == .invalid {
             // App 里没有这个码：联网看看是不是新加的在线兑换码（见 promoonline.swift）
             PromoStore.fetchOnline { [unowned self] online in
@@ -326,7 +325,6 @@ extension AppDelegate {
             }
             return
         }
-        #endif
         finishRedeem(local)
     }
 

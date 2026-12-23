@@ -33,6 +33,7 @@ All notable changes, features, and fixes for this project are documented in this
 
 ### Fixed
 
+- **Online Promo Codes On Windows (`Sources/CatNest/save/promoonline.swift`, `Sources/CatNest/app/appshop.swift`)**: The Windows build now checks newer promo codes online instead of always calling them invalid.
 - **Missing Menu Icons (`Sources/CatNest/app/menuinfo.swift`, `tests/catnesttests/menutests.swift`)**: Icons that some macOS versions don't have now fall back to one that exists.
 
 ---
