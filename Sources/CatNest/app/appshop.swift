@@ -117,6 +117,8 @@ extension AppDelegate {
             return critterShopItem(.bird)                   // 小鸟和仓鼠（见 AppCritter.swift）
         case .hamster:
             return critterShopItem(.hamster)
+        case .tiger:
+            return tigerShopItem()                          // 领养小老虎（见 AppTiger.swift）
         case .renameCard:
             return renameCardShopItem(icon: cachedIcon("renameCard") { RenameCard.draw() })
         case .aquarium, .aquaGoldfish, .aquaClownfish, .aquaJellyfish, .aquaAxolotl, .aquaTurtle, .aquaOrca:
@@ -231,6 +233,8 @@ extension AppDelegate {
             adoptCritter(.bird)                              // 扣小鱼干、记日记都在 adoptCritter(_:) 里
         case .hamster:
             adoptCritter(.hamster)
+        case .tiger:
+            adoptTiger()                                     // 扣小鱼干、记日记都在 adoptTiger() 里
         case .renameCard:
             addFish(-price)
             buyRenameCard()                                  // 见 AppRenameCard.swift

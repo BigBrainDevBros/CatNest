@@ -10,7 +10,7 @@ import CoreGraphics
 /// 商店里的一件商品
 struct ShopItem {
     enum ID: String, CaseIterable {
-        case feeder, tank, tree, treat, catnip, toy, dog, dogHouse, snake, bird, hamster, renameCard
+        case feeder, tank, tree, treat, catnip, toy, dog, dogHouse, snake, bird, hamster, tiger, renameCard
         // 鱼缸和水生动物（见 AppAquarium.swift）
         case aquarium, aquaGoldfish, aquaClownfish, aquaJellyfish, aquaAxolotl, aquaTurtle, aquaOrca
     }
