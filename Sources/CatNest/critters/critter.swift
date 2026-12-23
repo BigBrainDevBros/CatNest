@@ -530,7 +530,7 @@ final class Critter: PixelMouseHandler {
     private func pickPerch(high: Bool = false) -> Place {
         var list: [(Double, Place)] = []
         if place != .home, spot(.home) != nil { list.append((3, .home)) }
-        for s in room.tree.spots where s.kind != .condo && s.kind != .hammock && room.tree.occupant(of: s.id) == nil {
+        for s in room.tree.spots where room.tree.exists && s.kind != .condo && s.kind != .hammock && room.tree.occupant(of: s.id) == nil {
             let col = Int.random(in: s.minX...s.maxX)
             // 爬架的中心线：左右站的范围是按画布格子算的
             list.append((1.2, .tree(s.id, CGFloat(col - CatTree.anchorX) * room.tree.ps)))
