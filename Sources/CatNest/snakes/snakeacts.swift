@@ -354,7 +354,7 @@ extension Snake {
             && !cat.inCondo && cat.inBox == nil && abs(cat.pos.x - pos.x) < 700 {
             return (cat.pos.x, cat, nil)
         }
-        for dog in room.dogs where !dog.isOut && Self.dogSleeping(dog.act) && abs(dog.pos.x - pos.x) < 700 {
+        for dog in room.dogs where !dog.isOut && !room.isTucked(dog.id) && Self.dogSleeping(dog.act) && abs(dog.pos.x - pos.x) < 700 {
             return (dog.pos.x, nil, dog)
         }
         return nil

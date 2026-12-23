@@ -304,7 +304,7 @@ final class Critter: PixelMouseHandler {
             }
             return CGPoint(x: h.pos.x + (slot == 0 ? -6 : 5) * h.ps, y: h.pos.y + CGFloat(PetHomeArt.beddingRows) * h.ps)
         case .tree(let id, let dx):
-            guard let s = room.tree.spot(id) else { return nil }
+            guard room.tree.exists, let s = room.tree.spot(id) else { return nil }
             return CGPoint(x: room.tree.pos.x + dx, y: room.tree.pos.y + CGFloat(s.y - ToyArtist.foot) * room.tree.ps)
         case .window(let wid, let dx):
             guard let w = WindowScanner.visibleWindows().first(where: { $0.id == wid }), w.canBePerch,
