@@ -36,7 +36,8 @@ struct TreeSpot {
 @MainActor
 final class CatTree: PixelMouseHandler {
     unowned let room: Playroom
-    let ps = CatCanvas.pixelSize
+    /// 一格像素多大（全屏小屋里会放大，见 RoomLayout.swift）
+    var ps: CGFloat { room.buildingPixel }
 
     static let maxPieces = 7
     static let canvas = (w: 44, h: 110)
@@ -124,6 +125,7 @@ final class CatTree: PixelMouseHandler {
     var isFull: Bool { pieces >= Self.maxPieces }
     var nextPrice: Int? { isFull ? nil : Self.prices[pieces] }
     var hasBall: Bool { pieces > 3 }
+    var isDragged: Bool { dragging }
     var isMoving: Bool { dragging || abs(ballSpin) > 0.05 || abs(ballAngle) > 0.03 || CACurrentMediaTime() < growUntil }
     var wantsFrames: Bool { !particles.isEmpty }
 
@@ -290,6 +292,7 @@ final class CatTree: PixelMouseHandler {
         let wiggle: CGFloat = now < growUntil ? (Int(now * 16) % 2 == 0 ? 1 : -1) : 0
         let o = origin
         let frameOrigin = NSPoint(x: (o.x + wiggle).rounded(), y: o.y.rounded())
+        panel.fit(view, cells: Self.canvas, pixel: ps)
         if panel.frame.origin != frameOrigin { panel.setFrameOrigin(frameOrigin) }
         if !panel.isVisible { panel.orderFrontRegardless() }
 
@@ -324,7 +327,7 @@ final class CatTree: PixelMouseHandler {
         }
         view.items = items
         view.needsDisplay = true
-        panel.updatePassThrough(force: isPressing) { [weak self] x, y in self?.isSolid(x, y) ?? false }
+        panel.updatePassThrough(force: isPressing, pixel: ps) { [weak self] x, y in self?.isSolid(x, y) ?? false }
     }
 
     /// 这一格上有没有东西（爬架本身或者毛球）

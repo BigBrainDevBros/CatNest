@@ -68,6 +68,29 @@ final class SaveCompatTests: XCTestCase {
         XCTAssertEqual(try decode(#"{"renameCards": 3}"#).renameCards, 3)
     }
 
+    func testHomeLevelsGiftAndDecorLoadAndOldSavesHaveNone() throws {
+        let old = try decode("{}")
+        XCTAssertNil(old.holidayGift)
+        XCTAssertNil(old.ownedDecor)
+        XCTAssertNil(old.hiddenDecor)
+        let save = try decode("""
+        {"petHomes": {"playhouse": {"level": 2}, "catHouse": {"offsetX": 5}}, "holidayGift": "xmas2026",
+         "ownedDecor": ["fireplace"], "hiddenDecor": ["fireplace"]}
+        """)
+        XCTAssertEqual(save.petHomes?["playhouse"]?.level, 2)
+        XCTAssertNil(save.petHomes?["catHouse"]?.level, "以前的小家没有级数，当 1 级")
+        XCTAssertEqual(save.holidayGift, "xmas2026")
+        XCTAssertEqual(save.ownedDecor, ["fireplace"])
+        XCTAssertEqual(save.hiddenDecor, ["fireplace"])
+    }
+
+    /// 换回旧版本时可能遇到不认识的主题：用默认的，不能把整个存档当成坏的
+    func testUnknownThemeDoesNotBreakTheSave() throws {
+        let save = try decode(#"{"name": "Tofu", "activeTheme": "fromTheFuture"}"#)
+        XCTAssertNil(save.activeTheme)
+        XCTAssertEqual(save.name, "Tofu")
+    }
+
     func testNeatFocusLoadsAndOldSavesHaveNone() throws {
         XCTAssertNil(try decode("{}").neatFocus)
         XCTAssertEqual(try decode(#"{"neatFocus": true}"#).neatFocus, true)

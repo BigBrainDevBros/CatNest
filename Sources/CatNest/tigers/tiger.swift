@@ -87,6 +87,7 @@ final class Tiger: PixelMouseHandler {
     unowned let room: Playroom
     let book: TigerArtBook
     let ps = CatCanvas.pixelSize
+    var touring = false                 // 正在游乐屋里玩
 
     var fullness: Double
     var mood: Double
@@ -204,6 +205,7 @@ final class Tiger: PixelMouseHandler {
         default:
             break
         }
+        if touring { return }                       // 在游乐屋里玩：位置由游乐屋管（见 Playhouse.swift）
         if pos.y > floor.y + 2 {                    // 脚下的地面变低了（关了游乐场、进了全屏）：掉下去
             vel = .zero
             set(.falling, now, 10)
@@ -244,6 +246,10 @@ final class Tiger: PixelMouseHandler {
     // MARK: - 想做什么
 
     func decide(_ now: CFTimeInterval) {
+        if room.neatMode {
+            begin(.sleep, now)
+            return
+        }
         let calm = room.loop?.calmMode == true
         // 鼠标就在旁边：转过去坐着看你，偶尔压低身子想扑
         let m = NSEvent.mouseLocation
@@ -285,13 +291,40 @@ final class Tiger: PixelMouseHandler {
             pounceToy = toy
             let side: CGFloat = pos.x < toy.pos.x ? -1 : 1
             walk(to: min(max(toy.pos.x + side * 70, lo), hi), then: .crouch, now)
-        case .sleep: set(.sleep, now, .random(in: 50...140))
+        case .sleep:
+            // 有老虎窝：走回去睡
+            if let x = denSpot(), abs(x - pos.x) > 4 {
+                walk(to: x, then: .sleep, now)
+            } else {
+                mood = min(1, mood + PetHomeRules.comfort(level: room.home(.tigerDen)?.level ?? 1))
+                set(.sleep, now, .random(in: 50...140))
+            }
         case .loaf: set(.loaf, now, .random(in: 10...25))
         case .sit: set(.sit, now, .random(in: 4...9))
         case .stand: set(.stand, now, .random(in: 3...6))
         case .groom: set(.groom, now, .random(in: 4...7))
         case .yawn: set(.yawn, now, 1.8)
         default: set(a, now, 3)
+        }
+    }
+
+    /// 老虎窝里属于自己的位置（两只就挤一挤）
+    private func denSpot() -> CGFloat? {
+        let i = room.tigers.firstIndex { $0 === self } ?? 0
+        guard let x = room.nestX(.tigerDen, index: i, step: 12 * ps) else { return nil }
+        let (lo, hi) = walkRange(lastFloor)
+        return min(max(x, lo), hi)
+    }
+
+    /// 开关整理模式时：马上重新想想要干嘛
+    func settle(_ now: CFTimeInterval) {
+        guard !touring else { return }
+        switch act {
+        case .dragged, .falling, .leap: return
+        default:
+            targetX = nil
+            pounceToy = nil
+            set(.stand, now, .random(in: 0.2...1.2))
         }
     }
 

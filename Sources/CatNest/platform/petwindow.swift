@@ -47,6 +47,7 @@ final class PetPanel: NSPanel {
 final class PixelView: NSView {
     weak var handler: PixelMouseHandler?     // weak：避免互相强引用、谁都释放不掉
     var items: [DrawItem] = []
+    var pixelScale = CatCanvas.pixelSize     // 一格像素画多大（全屏小屋里建筑会放大）
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -65,7 +66,7 @@ final class PixelView: NSView {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.clear(bounds)
         ctx.interpolationQuality = .none        // 放大时不要模糊，保持像素颗粒感
-        let ps = CatCanvas.pixelSize
+        let ps = pixelScale
         for item in items {
             ctx.setAlpha(item.alpha)
             ctx.draw(item.image, in: CGRect(x: item.x * ps, y: item.y * ps,

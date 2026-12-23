@@ -10,13 +10,14 @@ import CoreGraphics
 import QuartzCore
 #endif
 
-/// 送的小家：猫的小房子、蛇的玻璃饲养箱、小鸟的站架、仓鼠的笼子。
+/// 小家：猫的小房子、蛇的玻璃饲养箱、小鸟的站架、仓鼠的笼子、狗垫、老虎窝，还有大家一起玩的游乐屋。
 ///
-/// - 家里有猫就有小房子，有蛇就有饲养箱，不用买，也拆不掉
+/// - 家里有猫就有小房子，有蛇就有饲养箱……不用买，也拆不掉；只有游乐屋要在商店里买
+/// - 商店里可以升到 3 级：更漂亮，睡得更舒服，占的地方不变
 /// - 第一次出现时找一块空地方放；按住可以左右拖着换位置（会存档）
 /// - 猫困了会走进小房子，睡在门里的软垫上；蛇困了会爬进饲养箱，盘在沙子上睡
 ///   （宠物自己的窗口在小家前面，看起来就是睡在里面）
-/// - 点一下晃一晃
+/// - 点一下晃一晃，右键打开商店
 ///
 /// 样子在 PetHomeArt.swift。
 @MainActor
@@ -24,13 +25,15 @@ final class PetHome: PixelMouseHandler {
     unowned let room: Playroom
     let kind: PetHomeKind
     var state: PetHomeState
-    let ps = CatCanvas.pixelSize
+    /// 一格像素多大（全屏小屋里会放大，见 RoomLayout.swift）
+    var ps: CGFloat { room.buildingPixel }
 
     init(room: Playroom, kind: PetHomeKind, state: PetHomeState) {
         self.room = room
         self.kind = kind
         self.state = state
-        let size = NSSize(width: CGFloat(PetHomeArt.canvas.w) * ps, height: CGFloat(PetHomeArt.canvas.h) * ps)
+        let cells = PetHomeArt.size(kind), p = CatCanvas.pixelSize
+        let size = NSSize(width: CGFloat(cells.w) * p, height: CGFloat(cells.h) * p)
         panel = PetPanel(size: size, level: PetPanel.Layer.toys)
         view = PixelView(frame: NSRect(origin: .zero, size: size))
         panel.contentView = view
@@ -54,6 +57,7 @@ final class PetHome: PixelMouseHandler {
         didSet { if spin != oldValue { image = nil; shownWobble = .min } }
     }
     private var image: CGImage?
+    private var shownStyle = ""
     private var mask: PixelGrid?
     private var shownWobble = Int.min
     private var isPressing = false
@@ -68,6 +72,25 @@ final class PetHome: PixelMouseHandler {
     /// 滑到位以后软垫在哪（刚整理完时小家还在路上）
     var settledBedX: CGFloat { placed ? wantX(ground) : pos.x }
     var isMoving: Bool { dragging || sliding }
+    var isDragged: Bool { dragging }
+    /// 几级（1 到 3）
+    var level: Int { PetHomeRules.clampLevel(state.level ?? 1) }
+
+    /// 升一级：换个更漂亮的样子，晃一晃
+    func upgrade() {
+        state.level = PetHomeRules.clampLevel(level + 1)
+        celebrate()
+    }
+
+    func celebrate() {
+        wobbleUntil = CACurrentMediaTime() + 0.6
+        room.requestFrame()
+    }
+
+    /// 小家里的一个位置（从正中间往右几格、离地几格）在屏幕上的哪里
+    func point(_ x: Double, _ y: Double) -> CGPoint {
+        CGPoint(x: pos.x + CGFloat(x) * ps, y: pos.y + CGFloat(y) * ps)
+    }
 
     var wantsFPS: Double {
         if isMoving { return 60 }
@@ -81,7 +104,7 @@ final class PetHome: PixelMouseHandler {
     }
 
     private var origin: CGPoint {
-        CGPoint(x: pos.x - CGFloat(PetHomeArt.cx) * ps, y: pos.y - CGFloat(PetHomeArt.foot) * ps)
+        CGPoint(x: pos.x - CGFloat(PetHomeArt.center(kind)) * ps, y: pos.y - CGFloat(PetHomeArt.foot) * ps)
     }
 
     // MARK: - 位置（和鱼缸一样：相对地面正中间）
@@ -115,6 +138,9 @@ final class PetHome: PixelMouseHandler {
         case .terrarium: share = 0.7
         case .birdPerch: share = 0.12
         case .hamsterCage: share = 0.88
+        case .dogBed: share = 0.8
+        case .tigerDen: share = 0.6
+        case .playhouse: share = 0.45
         }
         let preferred = g.minX + (g.maxX - g.minX) * share
         let x = AquariumRules.freeSpot(preferred: Double(preferred), half: Double(halfWidth + 3 * ps),
@@ -170,10 +196,15 @@ final class PetHome: PixelMouseHandler {
         }
         let o = origin
         let frameOrigin = NSPoint(x: o.x.rounded(), y: o.y.rounded())
+        panel.fit(view, cells: PetHomeArt.size(kind), pixel: ps)
         if panel.frame.origin != frameOrigin { panel.setFrameOrigin(frameOrigin) }
         if !panel.isVisible { panel.orderFrontRegardless() }
-        if image == nil {
-            let g = PetHomeArt.draw(kind, spin: spin)
+        let furnished = room.isEnlarged             // 全屏小屋里放大了：里面也布置起来
+        let style = "\(level)|\(furnished)"
+        if image == nil || style != shownStyle {
+            shownStyle = style
+            shownWobble = .min
+            let g = PetHomeArt.draw(kind, spin: spin, level: level, furnished: furnished)
             mask = g
             image = g.makeImage(palette: room.art.palette)
         }
@@ -183,7 +214,7 @@ final class PetHome: PixelMouseHandler {
             view.items = [DrawItem(image: img, x: CGFloat(wob), y: 0)]
             view.needsDisplay = true
         }
-        panel.updatePassThrough(force: isPressing) { [weak self] x, y in self?.isSolid(x, y) ?? false }
+        panel.updatePassThrough(force: isPressing, pixel: ps) { [weak self] x, y in self?.isSolid(x, y) ?? false }
     }
 
     private func isSolid(_ x: Int, _ y: Int) -> Bool {
@@ -231,7 +262,7 @@ final class PetHome: PixelMouseHandler {
         room.requestFrame()
     }
 
-    func pixelRightMouseDown(_ v: PixelView, with event: NSEvent) {}
+    func pixelRightMouseDown(_ v: PixelView, with event: NSEvent) { room.onHomeRightClick?(frame) }
 }
 
 extension Playroom {
@@ -244,7 +275,9 @@ extension Playroom {
         for kind in PetHomeKind.allCases {
             let want = PetHomeRules.wanted(kind, cats: catCount, snakes: snakes.count,
                                            birds: critters.filter { $0.kind == .bird }.count,
-                                           hamsters: critters.filter { $0.kind == .hamster }.count)
+                                           hamsters: critters.filter { $0.kind == .hamster }.count,
+                                           dogs: dogs.filter { !$0.isVisitor }.count, dogHouseFits: dogHouse?.capacity ?? 0,
+                                           tigers: tigers.count, playhouseLevel: homeStates[.playhouse]?.level ?? 0)
             if want, home(kind) == nil {
                 let h = PetHome(room: self, kind: kind, state: homeStates[kind] ?? PetHomeState())
                 h.onMoved = { [weak self, weak h] in

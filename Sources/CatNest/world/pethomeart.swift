@@ -3,30 +3,50 @@ import CoreGraphics
 #endif
 import Foundation
 
-/// 送的小家：猫的小房子、蛇的玻璃饲养箱、小鸟的站架、仓鼠的笼子。不用买，家里有这种宠物就有
+/// 小家：每种宠物都有一个自己待的地方，家里有这种宠物就送。游乐屋大家都能进，要在商店里买
 enum PetHomeKind: String, Codable, CaseIterable {
     case catHouse
     case terrarium
     case birdPerch
     case hamsterCage
+    case dogBed         // 狗垫：狗窝住不下的狗睡这里
+    case tigerDen       // 老虎窝：一个铺着草的小山洞
+    case playhouse      // 游乐屋（见 Playhouse.swift）
 }
 
 /// 小家的存档：你把它拖到了哪里（nil = 默认位置）
 struct PetHomeState: Codable, Equatable {
     var offsetX: Double? = nil
+    var level: Int? = nil       // 升到几级（nil = 1 级；游乐屋 nil = 还没买）
 }
 
 /// 小家的规则：纯计算，方便写测试
 enum PetHomeRules {
     /// 家里有没有这种宠物（有才摆出来）
-    static func wanted(_ kind: PetHomeKind, cats: Int, snakes: Int, birds: Int = 0, hamsters: Int = 0) -> Bool {
+    static func wanted(_ kind: PetHomeKind, cats: Int, snakes: Int, birds: Int = 0, hamsters: Int = 0,
+                       dogs: Int = 0, dogHouseFits: Int = 0, tigers: Int = 0, playhouseLevel: Int = 0) -> Bool {
         switch kind {
         case .catHouse: return cats > 0
         case .terrarium: return snakes > 0
         case .birdPerch: return birds > 0
         case .hamsterCage: return hamsters > 0
+        case .dogBed: return dogs > dogHouseFits        // 狗窝都住得下就不用狗垫了，省地方
+        case .tigerDen: return tigers > 0
+        case .playhouse: return playhouseLevel > 0
         }
     }
+
+    static let maxLevel = 3
+    static func clampLevel(_ n: Int) -> Int { min(max(n, 1), maxLevel) }
+
+    /// 下一级多少钱。level = 现在几级（0 = 还没有，只有游乐屋会这样）；满级 = nil
+    static func nextPrice(_ kind: PetHomeKind, level: Int) -> Int? {
+        let prices: [Int] = kind == .playhouse ? [300, 220, 320] : [0, 120, 200]
+        return level < 0 || level >= maxLevel ? nil : prices[level]
+    }
+
+    /// 在升级过的小家里睡一觉，心情多好一点
+    static func comfort(level: Int) -> Double { Double(clampLevel(level) - 1) * 0.04 }
 
     /// 睡觉的位置被占了没有：别的宠物已经睡在床上（离床中心不到 tolerance）
     static func bedTaken(bedX: Double, sleepersX: [Double], tolerance: Double) -> Bool {
@@ -41,6 +61,16 @@ enum PetHomeArt {
     static let cx = 24
     static let foot = ToyArtist.foot
 
+    /// 每种小家的画布多大、中心线在第几格（老虎窝和游乐屋大一些）
+    static func size(_ kind: PetHomeKind) -> (w: Int, h: Int) {
+        switch kind {
+        case .tigerDen: return (68, 44)
+        case .playhouse: return (84, 76)
+        default: return canvas
+        }
+    }
+    static func center(_ kind: PetHomeKind) -> Int { size(kind).w / 2 }
+
     /// 从中心线往左右各占几格（不含描边）
     static func half(_ kind: PetHomeKind) -> Int {
         switch kind {
@@ -48,6 +78,9 @@ enum PetHomeArt {
         case .terrarium: return 20
         case .birdPerch: return 16
         case .hamsterCage: return 19
+        case .dogBed: return 21
+        case .tigerDen: return 31
+        case .playhouse: return 40
         }
     }
 
@@ -58,16 +91,29 @@ enum PetHomeArt {
         case .terrarium: return foot + 27
         case .birdPerch: return perchRow + 1
         case .hamsterCage: return foot + 30
+        case .dogBed: return foot + 14
+        case .tigerDen: return foot + 38
+        case .playhouse: return foot + 71
         }
     }
 
-    /// spin：仓鼠跑轮转到第几帧（别的小家不看它）
-    static func draw(_ kind: PetHomeKind, spin: Int = 0) -> PixelGrid {
+    /// spin：仓鼠跑轮转到第几帧（别的小家不看它）。level：几级。furnished：在全屏小屋里，里面布置起来
+    static func draw(_ kind: PetHomeKind, spin: Int = 0, level: Int = 1, furnished: Bool = false) -> PixelGrid {
+        var g = base(kind, spin: spin, level: level)
+        if furnished { furnish(kind, &g) }
+        if level >= 2 { decorate(kind, level: level, &g) }
+        return g
+    }
+
+    private static func base(_ kind: PetHomeKind, spin: Int, level: Int) -> PixelGrid {
         switch kind {
         case .catHouse: return drawCatHouse()
         case .terrarium: return drawTerrarium()
         case .birdPerch: return drawBirdPerch()
         case .hamsterCage: return drawHamsterCage(spin: spin)
+        case .dogBed: return drawDogBed()
+        case .tigerDen: return drawTigerDen()
+        case .playhouse: return drawPlayhouse(level: level)
         }
     }
 

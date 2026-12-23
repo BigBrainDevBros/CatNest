@@ -124,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let kind = PetHomeKind(rawValue: key) { room.homeStates[kind] = state }
         }
         room.onHomeMoved = { [unowned self] in self.persist() }
+        room.onHomeRightClick = { [unowned self] rect in self.openShop(near: rect) }
         room.treats.onBuyRequest = { [unowned self] in self.buyTreats(1) }
         room.onUnlockRequest = { [unowned self] toy in self.unlock(toy) }          // 柜子和玩具
         room.onRefill = { [unowned self] _ in self.completeWish(.refillBowl) }
@@ -160,32 +161,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         save.userHidden = false
 
         statusBar = StatusBarController()
-        statusBar.infoProvider = { [unowned self] in self.menuInfo(for: self.panelCat) }
-        statusBar.onFeed = { [unowned self] in                // 菜单栏：猫粮和水一起加满
-            self.room.refill(self.room.bowl)
-            self.room.refill(self.room.fountain)
-        }
+        statusBar.treeProvider = { [unowned self] in self.menuTree() }        // 见 AppMenu.swift
         GhostMode.enabled = save.ghostMode == true
-        statusBar.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
-        statusBar.onToggleCalm = { [unowned self] in self.toggleManualCalm() }
-        statusBar.onToggleGhost = { [unowned self] in self.toggleGhostMode() }
-        statusBar.onToggleFullscreen = { [unowned self] in self.toggleHideInFullscreen() }
-        statusBar.onTutorial = { [unowned self] in self.startTutorial() }
-        statusBar.onCollection = { [unowned self] in self.openCollection() }
-        statusBar.onSettings = { [unowned self] in self.openSettings() }
-        statusBar.onRefillTreats = { [unowned self] in self.refillTreats() }
-        statusBar.onShop = { [unowned self] in self.openShop(near: nil) }
-        statusBar.onRedeemPromo = { [unowned self] in self.redeemPromoCode() }
-        statusBar.onWalkDog = { [unowned self] in
-            if let dog = self.dogMostWantingWalk { self.startWalk(dog) }
-        }
-        statusBar.onUpdate = { [unowned self] in self.installUpdate() }
         setupUpdater()
         shop = ShopPanelController()
         shop.infoProvider = { [unowned self] in self.shopInfo() }
         shop.onBuy = { [unowned self] id in self.buy(id) }
         shop.onRedeem = { [unowned self] in self.redeemPromoCode() }
-        statusBar.onChangeLanguage = { [unowned self] lang in self.setLanguage(lang) }
         statusBar.refresh()
 
         // 右键猫 / 玩具 / 柜子：弹出信息面板
@@ -257,7 +239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        room.leaveNeatMode()                // 专注整洁中退出：先把东西放回原样再存档
+        room.restoreLayoutForSaving()       // 整理模式 / 全屏小屋里退出：先把东西放回原样再存档
         walk?.close()                       // 正在散步：算它散完了这一段，再存档
         refreshMissYou(force: true)         // 关掉了：从现在起 24 小时没回来，就提醒你
         persist()
@@ -487,6 +469,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         giveawayTick()
         studyTick()
         missYouTick()
+        giftTick()
+        syncNeatMode()
         for cat in cats {
             guard let r = record(of: cat) else { continue }
             let s = stage(for: r)
@@ -665,7 +649,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         persist()
     }
 
-    private func toggleHideInFullscreen() {
+    func toggleHideInFullscreen() {
         save.hideInFullscreen = !(save.hideInFullscreen ?? false)
         checkFullscreen()
         statusBar.refresh()
@@ -688,7 +672,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// 菜单和信息面板要显示的东西。cat = nil：一只猫都没有，显示"全家"（见 AppStarter.swift）
-    private func menuInfo(for cat: CatController?) -> MenuInfo {
+    func menuInfo(for cat: CatController?) -> MenuInfo {
         guard let cat, let r = record(of: cat) ?? records.first else {
             var info = householdMenuInfo()
             fillShared(&info)
@@ -772,8 +756,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         info.updateTitle = updateMenuTitle.title
         info.updateBusy = updateMenuTitle.busy
-        info.playActions = playMenuActions()
-        info.topActions = topMenuActions()
     }
 
     // MARK: - 系统事件

@@ -154,6 +154,7 @@ final class Dog: PixelMouseHandler {
 
     var pos = CGPoint.zero              // 脚底中心，全局屏幕坐标（pt）
     var vel = CGVector.zero             // 掉下来时的速度（pt/秒）
+    var touring = false                 // 正在游乐屋里玩
     var facingLeft = false
     var placed = false
     private(set) var act: Act = .stand
@@ -307,6 +308,8 @@ final class Dog: PixelMouseHandler {
             set(.sit, now, 2)
         }
 
+        if touring { return }                   // 在游乐屋里玩：位置由游乐屋管（见 Playhouse.swift）
+
         // 在空中 / 在窝里：不贴地面
         switch act {
         case .dragged:
@@ -444,6 +447,7 @@ final class Dog: PixelMouseHandler {
         case .sniff: set(.sniff, now, customDur ?? .random(in: 2...3.5))
         case .hop: set(.hop, now, customDur ?? 0.9)
         case .playBow: set(.playBow, now, customDur ?? 2.2)
+        case .sleep: set(.sleep, now, customDur ?? .random(in: 20...40))
         case .cuddle: set(.cuddle, now, customDur ?? .random(in: 10...18))
         case .bellyUp: set(.bellyUp, now, customDur ?? 3.2)
         case .headTilt: set(.headTilt, now, customDur ?? 2.2)

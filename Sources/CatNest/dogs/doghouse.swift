@@ -31,7 +31,8 @@ final class DogHouse: PixelMouseHandler {
     var state: DogHouseState {
         didSet { roster.capacity = capacity }
     }
-    let ps = CatCanvas.pixelSize
+    /// 一格像素多大（全屏小屋里会放大，见 RoomLayout.swift）
+    var ps: CGFloat { room.buildingPixel }
 
     init(room: Playroom, state: DogHouseState) {
         self.room = room
@@ -122,6 +123,7 @@ final class DogHouse: PixelMouseHandler {
     /// 狗窝一半宽（含屋檐），pt
     var halfWidth: CGFloat { CGFloat(DogHouseArt.spec(level: level).half + DogHouseArt.overhang) * ps }
 
+    var isDragged: Bool { dragging }
     var isMoving: Bool { dragging || sliding }
 
     /// 需要的帧率：拖动 / 滑动 60；晃动、冒爱心 30；只有 Zzz 在飘 6；否则不需要
@@ -279,6 +281,7 @@ final class DogHouse: PixelMouseHandler {
         }
         let o = origin
         let frameOrigin = NSPoint(x: o.x.rounded(), y: o.y.rounded())
+        panel.fit(view, cells: DogHouseArt.canvas, pixel: ps)
         if panel.frame.origin != frameOrigin { panel.setFrameOrigin(frameOrigin) }
         if !panel.isVisible { panel.orderFrontRegardless() }
 
@@ -306,7 +309,7 @@ final class DogHouse: PixelMouseHandler {
             view.items = items
             view.needsDisplay = true
         }
-        panel.updatePassThrough(force: isPressing) { [weak self] x, y in self?.isSolid(x, y) ?? false }
+        panel.updatePassThrough(force: isPressing, pixel: ps) { [weak self] x, y in self?.isSolid(x, y) ?? false }
     }
 
     /// 门口每只狗的样子（睡着闭眼、一起一伏；刚被叫醒睁着眼）

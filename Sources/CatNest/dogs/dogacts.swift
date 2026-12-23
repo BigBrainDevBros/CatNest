@@ -50,6 +50,11 @@ extension Dog {
         let m = NSEvent.mouseLocation
         let mouseNear = abs(m.x - pos.x) < 100 && m.y > pos.y - 20 && m.y < pos.y + 130
 
+        if room.neatMode, !isVisitor {
+            goRest(now)
+            return
+        }
+
         // 安静模式：只趴着、睡觉、依偎，困了就回狗窝
         if isCalm {
             if needs.isTired, usableHouse() != nil, Double.random(in: 0..<1) < 0.5 {
@@ -73,6 +78,13 @@ extension Dog {
             } else {
                 set(.leash, now, .random(in: 5...9))
             }
+            return
+        }
+
+        // 困了，狗窝住不下：去狗垫上睡
+        if needs.isTired, usableHouse() == nil, let x = bedSpot(), Double.random(in: 0..<1) < 0.6 {
+            remember(.sleep)
+            restAt(x, now)
             return
         }
 
@@ -495,6 +507,47 @@ extension Dog {
         facingLeft = x < pos.x
     }
 
+    // MARK: - 回家待着
+
+    /// 狗垫上属于自己的位置（没有狗垫 = nil）
+    private func bedSpot() -> CGFloat? {
+        let mates = room.dogs.filter { !$0.isVisitor && !$0.isOut && $0.homeHouse == nil }
+        return room.nestX(.dogBed, index: mates.firstIndex { $0 === self } ?? 0, step: 9 * ps, limit: 14 * room.buildingPixel)
+    }
+
+    /// 走过去趴下睡
+    private func restAt(_ x: CGFloat, _ now: CFTimeInterval) {
+        let (lo, hi) = walkRange(lastFloor)
+        let tx = min(max(x, lo), hi)
+        if abs(tx - pos.x) < 4 {
+            mood = min(1, mood + PetHomeRules.comfort(level: room.home(.dogBed)?.level ?? 1))
+            set(.sleep, now, .random(in: 60...150))
+        } else {
+            walkToSocial(x: tx, then: .sleep, faceLeft: Bool.random(), duration: .random(in: 60...150), now: now)
+            actUntil = now + 90
+        }
+    }
+
+    /// 整理模式：狗窝住得下就走回狗窝，住不下就去狗垫；都没有就原地趴着
+    func goRest(_ now: CFTimeInterval) {
+        if let h = usableHouse() { goToHouse(h, now) } else if let x = bedSpot() { restAt(x, now) } else {
+            set(.sleep, now, .random(in: 40...80))
+        }
+    }
+
+    /// 开关整理模式时：手上没有要紧事的话，马上重新想想要干嘛
+    func settle(_ now: CFTimeInterval) {
+        guard !isPressing, !isOut, !touring else { return }
+        switch act {
+        case .dragged, .falling: return
+        case .inHouse:
+            if !room.neatMode { actUntil = min(actUntil, now + .random(in: 1...6)) }
+        default:
+            interrupt()
+            set(.stand, now, .random(in: 0.2...1.2))
+        }
+    }
+
     // MARK: - 狗窝
 
     /// 能去的狗窝：买了、住得下、摆在地面上（位置不对就先不去）
@@ -537,6 +590,7 @@ extension Dog {
         }
         pos.x = h.doorX
         pos.y = lastFloor.y
+        if room.neatMode { return }                     // 整理模式：一直待在窝里
         let rested = needs.energy > 0.97 && now - actStart > 30
         if now >= actUntil || rested { leaveHouse(now) }
     }
@@ -691,7 +745,7 @@ extension Dog {
         let m = NSEvent.mouseLocation
         let moved = hypot(m.x - lastMouse.x, m.y - lastMouse.y) > 20
         lastMouse = m
-        guard !debugCycleActs, !isPressing, !wantsWalk, room.loop?.calmMode != true else { return }
+        guard !debugCycleActs, !isPressing, !wantsWalk, room.loop?.calmMode != true, !room.neatMode else { return }
 
         // 1. 有人拿着零食在附近：坐起来讨
         if now >= nextBegAt, canBeInterrupted(lazy: true),

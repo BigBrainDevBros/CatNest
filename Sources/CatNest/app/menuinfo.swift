@@ -49,17 +49,54 @@ struct MenuInfo {
     // 一只猫都没有的时候（开局选了狗、蛇、鱼缸）：面板和菜单显示"全家"，不显示猫的数值
     var isHousehold = false
     var householdNote = ""          // 面板中间那段话（比如"流浪猫偶尔会来串门……"）
-    var playActions: [MenuAction] = []     // "一起玩"子菜单（激光笔、集合、拍照……见 AppInteractions.swift）
-    var topActions: [MenuAction] = []      // 放在菜单里的开关（全屏小屋、选第一只动物）
 }
 
-/// 菜单里一个能点的小功能。Mac 菜单栏和 Windows 托盘都用它，所以不用两边各写一遍
+/// 菜单里的一项。Mac 菜单栏和 Windows 托盘都用它，所以不用两边各写一遍（整个菜单在 AppMenu.swift 里排）
 struct MenuAction {
     var title: String
     var checked = false
     var enabled = true
-    var symbol: String? = nil       // Mac 菜单上的小图标（SF Symbols 的名字）；Windows 不用
-    var run: @MainActor () -> Void
+    var symbol: String? = nil       // Mac 菜单上的小图标（SF Symbols 的名字，见 MenuIcon）；Windows 不用
+    var bold = false
+    var key = ""                    // Mac 快捷键（⌘ + 它）
+    var children: [MenuAction] = [] // 不空 = 这是一个子菜单
+    var isSeparator = false
+    var run: @MainActor () -> Void = {}
+
+    static var separator: MenuAction { MenuAction(title: "", isSeparator: true) }
+
+    /// 一行灰色的字，只给看
+    static func note(_ title: String, bold: Bool = false) -> MenuAction {
+        MenuAction(title: title, enabled: false, bold: bold)
+    }
+
+    /// 一个子菜单
+    static func group(_ title: String, _ symbol: String, _ children: [MenuAction]) -> MenuAction {
+        MenuAction(title: title, symbol: symbol, children: children)
+    }
+}
+
+/// 菜单小图标的备用名字：有些 SF Symbols 旧系统上没有，找不到就换后面的，保证每一项都有图标
+enum MenuIcon {
+    static let fallbacks: [String: [String]] = [
+        "fish": ["fork.knife", "leaf"],
+        "fork.knife": ["cart"],
+        "hand.raised.slash": ["hand.raised", "cursorarrow"],
+        "smallcircle.filled.circle": ["largecircle.fill.circle", "scope"],
+        "rectangle.inset.filled.and.person.filled": ["rectangle.on.rectangle", "macwindow"],
+        "sparkles.rectangle.stack": ["square.stack", "books.vertical"],
+        "square.grid.3x1.below.line.grid.1x2": ["square.grid.2x2"],
+        "wand.and.stars": ["sparkles"],
+        "gearshape": ["gear"],
+        "house.lodge": ["house"],
+        "figure.play": ["house"],
+        "power": ["xmark.circle"],
+    ]
+    /// 最后的备用：每个系统都有
+    static let last = "circle"
+
+    /// 按顺序试的名字
+    static func candidates(_ name: String) -> [String] { [name] + (fallbacks[name] ?? []) + [last] }
 }
 
 /// 把秒数变成"3 小时 12 分钟"或"3h 12m"这样的文字
