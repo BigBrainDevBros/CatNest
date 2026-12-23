@@ -1,4 +1,8 @@
+#if canImport(AppKit) && !WINSHIM
+import AppKit
+#else
 import Foundation
+#endif
 
 /// 菜单栏（Mac）和托盘（Windows）的整个菜单。常用的放在最外面，其他的按用途收进子菜单：
 ///
