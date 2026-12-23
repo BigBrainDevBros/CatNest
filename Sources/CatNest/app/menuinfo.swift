@@ -28,6 +28,7 @@ struct MenuInfo {
     var canGiveAway = false         // 能不能送给新家
     var giveAwayTitle = ""          // 面板最下面那个"送给新家"按钮上的字
     var canRename = false
+    var errands: Set<PetErrand> = []    // 去玩 / 回家 / 游乐屋：现在能点哪几个
     var hydration = 0.0
     var foodLevel = 0.0             // 碗里还剩多少
     var waterLevel = 0.0            // 饮水机里还剩多少

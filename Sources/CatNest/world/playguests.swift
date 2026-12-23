@@ -14,8 +14,8 @@ import QuartzCore
 
 extension CatController: PlayGuest {
     var guestID: UUID { id }
-    var guestName: String { name }
     var tourStyle: TourStyle { .climber }
+    var canGoHome: Bool { !isStray && room?.home(.catHouse)?.placed == true }
     var isFreeToPlay: Bool { isIdle && surface == .ground && !isLeaving && inBox == nil && !needs.isHungry && !needs.isSleepy }
     var canBeGuided: Bool {
         guard surface == .ground, !inCondo, isShowing, inBox == nil else { return false }
@@ -78,8 +78,8 @@ extension CatController: PlayGuest {
 
 extension Dog: PlayGuest {
     var guestID: UUID { id }
-    var guestName: String { name }
     var tourStyle: TourStyle { .climber }
+    var canGoHome: Bool { !isVisitor }
     var isFreeToPlay: Bool { isAvailableForSocial && !wantsWalk && !needs.isTired && !isVisitor }
     var canBeGuided: Bool {
         guard placed, !isOut else { return false }
@@ -133,8 +133,8 @@ extension Dog: PlayGuest {
 
 extension Snake: PlayGuest {
     var guestID: UUID { id }
-    var guestName: String { name }
     var tourStyle: TourStyle { .ground }
+    var canGoHome: Bool { room.home(.terrarium)?.placed == true }
     var isFreeToPlay: Bool {
         guard placed, errandToy == nil, !goingToBuddy else { return false }
         switch act {
@@ -190,8 +190,8 @@ extension Snake: PlayGuest {
 
 extension Tiger: PlayGuest {
     var guestID: UUID { id }
-    var guestName: String { name }
     var tourStyle: TourStyle { .ground }
+    var canGoHome: Bool { room.home(.tigerDen)?.placed == true }
     var isFreeToPlay: Bool {
         guard placed else { return false }
         switch act {
@@ -244,6 +244,5 @@ extension Tiger: PlayGuest {
 
 extension Critter: PlayGuest {
     var guestID: UUID { id }
-    var guestName: String { name }
     var tourStyle: TourStyle { kind == .bird ? .flyer : .climber }
 }

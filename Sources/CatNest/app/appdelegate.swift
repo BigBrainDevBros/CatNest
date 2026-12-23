@@ -181,6 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         infoPanel.onRename = { [unowned self] in
             if let cat = self.panelCat { self.rename(cat) }
         }
+        infoPanel.onErrand = { [unowned self] e in self.run(e, for: self.panelCat) }
         infoPanel.onScale = { [unowned self] step in self.changeScale(by: step) }
         infoPanel.onToggleHidden = { [unowned self] in self.setUserHidden(!self.save.userHidden) }
         infoPanel.onQuit = { NSApp.terminate(nil) }
@@ -726,6 +727,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         info.sexSymbol = r.sex.symbol
         info.canAdopt = cat.isStray ? hasRoom(forCat: true) : (records.count < 2 && hasRoom(forCat: true))
         info.isStray = cat.isStray
+        info.errands = errands(for: cat)
         info.canRename = !cat.isStray && canRename(r)
         info.traitLine = traitLine(for: r)
         fillShared(&info)

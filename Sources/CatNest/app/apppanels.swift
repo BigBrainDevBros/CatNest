@@ -148,23 +148,7 @@ extension AppDelegate {
                 self.infoPanel.refreshIfVisible()
                 self.persist()
             }
-            panel.onBuyOrSelectTheme = { [unowned self] theme in
-                var unlocked = Set(self.save.unlockedThemes ?? [])
-                if theme.price > 0 && !unlocked.contains(theme.rawValue) {
-                    let have = self.save.fish ?? 0
-                    guard have >= theme.price else { return }
-                    self.addFish(-theme.price)
-                    unlocked.insert(theme.rawValue)
-                    self.save.unlockedThemes = Array(unlocked)
-                    self.awardBadge(.themeDesigner)
-                }
-                self.save.activeTheme = theme
-                self.room.applyTheme(theme)
-                self.fullscreenRoom?.apply(theme: theme)
-                self.shopIconCache.removeAll()
-                self.shop.refreshIfVisible()
-                self.persist()
-            }
+            panel.onBuyOrSelectTheme = { [unowned self] theme in self.buyOrSelectTheme(theme) }
             panel.onSavePostcard = { [unowned self] in
                 guard let cat = self.panelCat, let img = cat.portrait() else { return }
                 let savePanel = NSSavePanel()

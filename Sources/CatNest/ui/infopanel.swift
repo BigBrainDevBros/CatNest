@@ -28,6 +28,7 @@ final class InfoPanelController: NSObject {
     var onRedeem: (@MainActor () -> Void)?
     var onSwitchCat: (@MainActor (Int) -> Void)?
     var onGiveAway: (@MainActor () -> Void)?        // 送给新家（见 AppGiveaway.swift）
+    var onErrand: (@MainActor (PetErrand) -> Void)?     // 去玩 / 回家 / 游乐屋（见 AppErrands.swift）
     var onTakeBack: (@MainActor () -> Void)?        // 把回来做客的猫接回家
 
     private let panel: PetPanel
@@ -122,6 +123,13 @@ final class InfoPanelController: NSObject {
         }) { monitors.append(m) }
     }
 
+    /// 关掉面板，看着它走过去
+    private func errand(_ e: PetErrand) {
+        guard view.info?.errands.contains(e) == true else { return }
+        close()
+        onErrand?(e)
+    }
+
     private func handle(_ button: InfoPanelView.Button) {
         switch button {
         case .water:
@@ -166,6 +174,9 @@ final class InfoPanelController: NSObject {
         case .nextCat:
             onSwitchCat?(1)
             refresh()
+        case .play: errand(.play)
+        case .goHome: errand(.home)
+        case .playhouse: errand(.playhouse)
         case .close:
             close()
         }
@@ -182,9 +193,9 @@ final class InfoPanelView: NSView {
     override func accessibilityRole() -> NSAccessibility.Role? { .popover }
     override func accessibilityLabel() -> String? { info?.title ?? "CatNest Info Panel" }
     #endif
-    enum Button: CaseIterable { case feed, water, cabinet, adopt, shop, redeem, hide, quit, rename, scaleDown, scaleUp, prevCat, nextCat, giveAway, close }
+    enum Button: CaseIterable { case feed, water, cabinet, adopt, shop, redeem, hide, quit, rename, scaleDown, scaleUp, prevCat, nextCat, giveAway, play, goHome, playhouse, close }
 
-    static let size = NSSize(width: 288, height: 543)
+    static let size = NSSize(width: 288, height: 543 + ErrandRow.extra)
     var info: MenuInfo? { didSet { needsDisplay = true } }
     var portrait: CGImage? { didSet { needsDisplay = true } }
     var onButton: ((Button) -> Void)?
@@ -226,9 +237,11 @@ final class InfoPanelView: NSView {
 
     private var buttonWidth: CGFloat { (bounds.width - pad * 2 - 8) / 2 }
 
+    private var errandRow: ErrandRow { ErrandRow(x: pad, y: 291, width: bounds.width - pad * 2) }
+
     private func rect(for button: Button) -> NSRect {
         let w = buttonWidth, h: CGFloat = 34
-        let top: CGFloat = 291
+        let top: CGFloat = 291 + ErrandRow.extra
         switch button {
         case .feed: return NSRect(x: pad, y: top, width: w, height: h)
         case .water: return NSRect(x: pad + w + 8, y: top, width: w, height: h)
@@ -242,6 +255,9 @@ final class InfoPanelView: NSView {
         case .scaleDown: return NSRect(x: bounds.width - pad - 126, y: top + (h + 8) * 4, width: 30, height: 26)
         case .scaleUp: return NSRect(x: bounds.width - pad - 30, y: top + (h + 8) * 4, width: 30, height: 26)
         case .giveAway: return NSRect(x: pad, y: top + (h + 8) * 4 + 40, width: bounds.width - pad * 2, height: 26)   // 最下面单独一行
+        case .play: return errandRow.rect(.play)
+        case .goHome: return errandRow.rect(.home)
+        case .playhouse: return errandRow.rect(.playhouse)
         case .prevCat: return (info?.catCount ?? 1) > 1 ? NSRect(x: pad + 3, y: pad + 72 - 21, width: 18, height: 18) : .zero
         case .nextCat: return (info?.catCount ?? 1) > 1 ? NSRect(x: pad + 72 - 21, y: pad + 72 - 21, width: 18, height: 18) : .zero
         case .close: return NSRect(x: bounds.width - 33, y: 12, width: 21, height: 21)
@@ -284,7 +300,7 @@ final class InfoPanelView: NSView {
             : L10n.tr("🙈 Hide Cat", "🙈 隐藏猫咪", "🙈 隱藏貓咪")
         case .quit: return L10n.tr("👋 Quit", "👋 退出", "👋 退出")
         case .giveAway: return info?.giveAwayTitle ?? ""
-        case .close: return ""
+        case .play, .goHome, .playhouse, .close: return ""      // 那一排按钮自己画字（见 ErrandRow.swift）
         }
     }
 
@@ -433,6 +449,13 @@ final class InfoPanelView: NSView {
     /// 下面那些按钮、大小、"送给新家"
     private func drawButtons(_ info: MenuInfo) {
         let b = bounds
+        let errandDown: PetErrand? = switch pressed {
+        case .play: .play
+        case .goHome: .home
+        case .playhouse: .playhouse
+        default: nil
+        }
+        errandRow.draw(enabled: info.errands, pressed: errandDown)
         for button in [Button.feed, .water, .cabinet, .adopt, .shop, .redeem, .hide, .quit, .scaleDown, .scaleUp] { drawButton(button) }
         if info.catCount > 1 {
             drawButton(.prevCat)

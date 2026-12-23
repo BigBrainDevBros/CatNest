@@ -103,7 +103,6 @@ enum PlayTour {
 @MainActor
 protocol PlayGuest: AnyObject {
     var guestID: UUID { get }
-    var guestName: String { get }
     var tourStyle: TourStyle { get }
     var pos: CGPoint { get set }
     var touring: Bool { get set }
@@ -111,6 +110,8 @@ protocol PlayGuest: AnyObject {
     var isFreeToPlay: Bool { get }
     /// 能不能马上开始玩（没被拎着、没在半空）
     var canBeGuided: Bool { get }
+    /// 有没有家可以回（右键面板上的"回家"能不能点）
+    var canGoHome: Bool { get }
     /// 自己走到 x
     func stroll(to x: CGFloat, _ now: CFTimeInterval)
     /// 换成这一段的姿势（每帧都会调用）
@@ -141,8 +142,6 @@ final class PlayhouseHost {
     private var visits: [Visit] = []
     private var nextInviteAt: CFTimeInterval = 0
     private var lastGuest: UUID?
-    /// 有宠物玩完了一圈（AppDelegate 记日记）
-    var onTour: (@MainActor (String) -> Void)?
 
     /// 有宠物在里面玩：要 30 帧才顺
     var isBusy: Bool { visits.contains { $0.startedAt != nil } }
@@ -187,11 +186,11 @@ final class PlayhouseHost {
     private func advance(_ v: Visit, house: PetHome, quiet: Bool, _ now: CFTimeInterval) {
         guard let g = v.guest else { return }
         guard let start = v.startedAt else {
-            // 还在路上：到门口了就开始玩；走岔了、等太久就算了
+            // 还在路上：到门口附近就开始玩（房子靠墙时身子长的走不到门边，从站着的地方接着走）；等太久就算了
             let door = house.point(PlayTour.doorX, 0)
             if quiet || now > v.giveUpAt {
                 v.giveUpAt = -1
-            } else if g.canBeGuided, abs(g.pos.x - door.x) < reach(g, house), abs(g.pos.y - door.y) < 4 {
+            } else if g.canBeGuided, abs(g.pos.x - door.x) < 24 * house.ps, abs(g.pos.y - door.y) < 4 {
                 v.startedAt = now
                 v.legs = PlayTour.legs(g.tourStyle, slot: v.slot, rest: .random(in: 4...8),
                                        start: Double((g.pos.x - house.pos.x) / house.ps))
@@ -206,16 +205,10 @@ final class PlayhouseHost {
         guard let s = PlayTour.spot(v.legs, at: now - start) else {
             g.pos = CGPoint(x: house.point(PlayTour.exitX, 0).x, y: house.pos.y)
             finish(v, g, held: false, now)
-            onTour?(g.guestName)
             return
         }
         g.pos = house.point(s.at.x, s.at.y)
         g.tourPose(s, now)
-    }
-
-    /// 离门口多近算到了。老虎和蛇身子长，房子靠墙时走不到门边，差不多就行
-    private func reach(_ g: any PlayGuest, _ house: PetHome) -> CGFloat {
-        g.tourStyle == .ground ? 24 * house.ps : 16
     }
 
     private func finish(_ v: Visit, _ g: any PlayGuest, held: Bool, _ now: CFTimeInterval) {

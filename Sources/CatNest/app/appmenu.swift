@@ -91,7 +91,11 @@ extension AppDelegate {
     }
 
     private func roomMenu() -> [MenuAction] {
-        [roomMenuAction(), playgroundMenuAction()].compactMap { $0 }
+        [roomMenuAction(), playgroundMenuAction()].compactMap { $0 } + [
+            .separator,
+            .group(L10n.tr("Theme", "主题", "主題"), "paintpalette", themeMenu()),
+            .group(L10n.tr("Room Decorations", "小屋装饰", "小屋裝飾"), "sparkles", decorMenu()),
+        ]
     }
 
     /// 学习那一组的标题：正在学的时候直接写剩多久

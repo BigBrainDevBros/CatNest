@@ -434,6 +434,8 @@ final class Critter: PixelMouseHandler {
         return act == .idle || act == .groom
     }
 
+    var canGoHome: Bool { place != .home && spot(.home) != nil }
+
     var canBeGuided: Bool { placed && act != .dragged && act != .falling && (act != .fly || touring) }
 
     func stroll(to x: CGFloat, _ now: CFTimeInterval) {

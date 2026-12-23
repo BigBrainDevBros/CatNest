@@ -45,6 +45,7 @@ extension AppDelegate {
         panel.onFeed = { [unowned self] in
             if let snake = self.panelSnake { self.feedSnake(snake) }
         }
+        panel.onErrand = { [unowned self] e in self.run(e, for: self.panelSnake) }
         panel.onPet = { [unowned self] in self.panelSnake?.pet() }
         panel.onRename = { [unowned self] in
             if let snake = self.panelSnake { self.renameSnake(snake) }
@@ -143,7 +144,8 @@ extension AppDelegate {
                                 "家裡的蛇：\(count)/\(SnakeRules.maxSnakes)")
         return SnakePanelInfo(name: snake.name, summary: "\(snake.species.displayName) · \(snake.moodText)",
                               line: line, countLine: countLine, portrait: snake.book.portrait(),
-                              mood: snake.mood, fullness: snake.fullness, bond: snake.bond)
+                              mood: snake.mood, fullness: snake.fullness, bond: snake.bond,
+                              errands: errands(for: snake))
     }
 
     // MARK: - 领养

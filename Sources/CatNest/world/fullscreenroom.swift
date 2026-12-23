@@ -53,6 +53,17 @@ struct RoomColors {
     var hillDark: UInt32
     var sun: UInt32
 
+    /// 墙纸上的小花样：一个花样由哪几格组成。每种主题不一样
+    static func motif(_ theme: RoomTheme) -> [(x: Int, y: Int)] {
+        switch theme {
+        case .christmas: return [(0, 0), (-1, 0), (1, 0), (0, 1), (0, -1)]              // 雪花
+        case .sakura: return [(-1, 0), (1, 0), (0, 1), (0, -1)]                           // 花瓣
+        case .ocean: return [(-2, 0), (-1, 1), (0, 0), (1, 1), (2, 0)]                    // 波浪
+        case .inkBamboo: return [(0, 0), (0, 1), (0, 2), (1, 2)]                          // 竹叶
+        default: return [(0, 0)]                                                            // 小圆点
+        }
+    }
+
     static func make(theme: RoomTheme, phase: SkyPhase) -> RoomColors {
         var c = RoomColors(wall: 0xF2E3C6, wallStripe: 0xEAD6B2, wallDot: 0xE0C79C,
                            wood: 0xB07A4F, woodDark: 0x7E5131, woodLight: 0xD29A68,
@@ -83,6 +94,18 @@ struct RoomColors {
         case .nightLantern:
             c.wall = 0x5A4655; c.wallStripe = 0x524050; c.wallDot = 0x6E5868
             c.rug = 0x8C3B3B; c.rugDark = 0x6B2B2B
+        case .christmas:
+            c.wall = 0x3F6B52; c.wallStripe = 0x396249; c.wallDot = 0xE9DFC8
+            c.rug = 0xB93A3A; c.rugDark = 0x8F2A2A
+        case .sakura:
+            c.wall = 0xFFF1F3; c.wallStripe = 0xFDE6EA; c.wallDot = 0xF4A9BC
+            c.rug = 0xE58CA3; c.rugDark = 0xC46C85
+        case .ocean:
+            c.wall = 0xCFE9F2; c.wallStripe = 0xC2E1EC; c.wallDot = 0x86BFD6
+            c.rug = 0x2F7FA3; c.rugDark = 0x22627F
+        case .starryNight:
+            c.wall = 0x2E2D55; c.wallStripe = 0x29284D; c.wallDot = 0xF2DF8E
+            c.rug = 0x6A4FA0; c.rugDark = 0x4F3A7C
         }
         switch phase {
         case .dawn:
@@ -209,6 +232,8 @@ final class FullscreenRoomController {
         window.orderOut(nil)
     }
 
+    func apply(decor: Set<RoomDecor>) { view.decor = decor }
+
     func apply(theme: RoomTheme) {
         view.theme = theme
     }
@@ -220,6 +245,8 @@ final class FullscreenRoomController {
 /// 小屋的画面。原点在左下角（y 向上），这样地板就在最下面。所有东西都按 u 对齐，看起来是一格一格的像素
 final class RoomView: NSView {
     var theme: RoomTheme = .classicWood { didSet { needsDisplay = true } }
+    /// 摆出来的装饰（见 RoomDecor.swift）
+    var decor: Set<RoomDecor> = [] { didSet { if decor != oldValue { needsDisplay = true } } }
     var floorLine: CGFloat = 0          // 宠物脚踩的那条线（离窗口底边多高）
     var topInset: CGFloat = 0           // 最上面被菜单栏占掉的高度
     var windowCenterX: CGFloat = 400    // 大窗户的中心（窗口坐标）
@@ -287,6 +314,7 @@ final class RoomView: NSView {
         drawCurtains(c)
         drawShelf(c)
         drawPlant(c)
+        drawDecor(glowing: false)
         if phase == .night {
             // 夜里屋里暗一点（窗户除外，星星要亮）
             shade(except: windowRect.insetBy(dx: -u, dy: -u), color: NSColor(rgb: 0x141833).withAlphaComponent(0.32))
@@ -294,6 +322,7 @@ final class RoomView: NSView {
         } else if phase != .day {
             shade(except: .zero, color: NSColor(rgb: 0xFF9A5C).withAlphaComponent(0.07))
         }
+        drawDecor(glowing: true)                // 会发光的（彩灯、壁炉、圣诞树）夜里也亮着
         drawExit()
     }
 
@@ -314,15 +343,17 @@ final class RoomView: NSView {
             x += stripeW
             i += 1
         }
+        let motif = RoomColors.motif(theme)
+        let wide: CGFloat = motif.count > 1 ? 16 * u : 8 * u        // 花样大一点就摆疏一点
         var row = 0
         var y = floorTop + 18 * u
         while y < b.height {
-            var dx: CGFloat = row % 2 == 0 ? 2 * u : 6 * u
+            var dx: CGFloat = 2 * u + (row % 2 == 0 ? 0 : wide / 2)
             while dx < b.width {
-                fill(NSRect(x: dx, y: y, width: u, height: u), c.wallDot)
-                dx += 8 * u
+                for m in motif { fill(NSRect(x: dx + CGFloat(m.x) * u, y: y + CGFloat(m.y) * u, width: u, height: u), c.wallDot) }
+                dx += wide
             }
-            y += 6 * u
+            y += motif.count > 1 ? 9 * u : 6 * u
             row += 1
         }
         // 护墙板：地板上面一截木板
@@ -585,6 +616,48 @@ final class RoomView: NSView {
         t.draw(at: NSPoint(x: r.midX - s.width / 2, y: r.midY - s.height / 2 + (pressed ? -1 : 1)))
     }
 
+    /// 买来的装饰。每样东西的位置跟着大窗户走，屏幕太窄放不下就不画
+    private func drawDecor(glowing: Bool) {
+        guard !decor.isEmpty else { return }
+        let palette = Palette(coat: Coat(base: .orange, tabby: false, whiteSpotting: 0)).with(theme.paletteOverrides)
+        for d in RoomDecor.allCases where decor.contains(d) && d.glows == glowing {
+            let g = d.draw()
+            if d == .stringLights {             // 彩灯：沿着天花板一段一段接过去
+                var x: CGFloat = 0
+                while x < bounds.width {
+                    paint(g, x: x, y: snap(bounds.height - topInset) - CGFloat(g.height) * u, palette)
+                    x += CGFloat(g.width) * u
+                }
+                continue
+            }
+            let r = windowRect, w = CGFloat(g.width) * u
+            let x: CGFloat, y: CGFloat
+            switch d {
+            case .fireplace: (x, y) = (r.minX - 25 * u, floorTop - u)
+            case .bookshelf: (x, y) = (r.minX - 60 * u, floorTop - u)
+            case .christmasTree: (x, y) = (r.maxX + 18 * u, floorTop - 2 * u)
+            case .gallery: (x, y) = (r.minX - 36 * u, r.midY - 4 * u)
+            case .stringLights: continue
+            }
+            guard x >= 0, x + w <= bounds.width else { continue }
+            paint(g, x: snap(x), y: snap(y), palette)
+        }
+    }
+
+    /// 把一张像素图按墙上的格子画出来（左下角在 x, y）
+    private func paint(_ g: PixelGrid, x: CGFloat, y: CGFloat, _ palette: Palette) {
+        for gy in 0..<g.height {
+            var gx = 0
+            while gx < g.width {
+                let ink = g[gx, gy], start = gx
+                repeat { gx += 1 } while gx < g.width && g[gx, gy] == ink      // 同一行同颜色的连着画
+                if ink != .clear {
+                    fill(NSRect(x: x + CGFloat(start) * u, y: y + CGFloat(gy) * u, width: CGFloat(gx - start) * u, height: u), palette.color(ink).hex)
+                }
+            }
+        }
+    }
+
     // MARK: 鼠标
 
     private var pressed = false
@@ -638,6 +711,7 @@ extension AppDelegate {
         shop.close()
         let r = FullscreenRoomController(screen: screen, theme: save.activeTheme ?? .classicWood)
         r.onExit = { [unowned self] in self.closeFullscreenRoom() }
+        r.apply(decor: shownDecor)
         fullscreenRoom = r
         Desk.roomFrame = screen.frame           // 地面变成小屋的地板（见 Terrain.swift）
         r.show()

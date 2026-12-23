@@ -8,6 +8,35 @@ All notable changes, features, and fixes for this project are documented in this
 
 ---
 
+## [0.9.0] - 2026-12-23
+
+### Added
+
+- **Playhouse (`Sources/CatNest/world/playhouse.swift`, `Sources/CatNest/world/playguests.swift`, `Sources/CatNest/world/playhouseart.swift`, `tests/catnesttests/playhousetests.swift`)**: A small two-floor house in the shop (300 fish) that every pet can use. Cats, dogs and hamsters climb the ladder and come down the slide, birds fly up, and snakes and tigers play in the ball pit. It has 3 levels, for 2, 3 or 4 pets at once.
+- **Tidy Mode (`Sources/CatNest/world/neatmode.swift`, `Sources/CatNest/world/roomlayout.swift`, `Sources/CatNest/world/tidyup.swift`, `tests/catnesttests/tidyuptests.swift`)**: A menu switch that stays on until you turn it off. Buildings move to both sides with even spacing, toys go into the cabinet, and every pet walks home. Turning it off puts everything back.
+- **Homes For Dogs And Tigers (`Sources/CatNest/world/pethomeart.swift`, `Sources/CatNest/world/pethome.swift`)**: Tigers get a free den, and dogs that don't fit in the dog house get a free dog bed.
+- **Home Upgrades (`Sources/CatNest/app/apphomes.swift`, `Sources/CatNest/world/pethomedecor.swift`)**: Every pet home can be upgraded to level 3 in the shop. It looks nicer and naps there lift the pet's mood a little more, and it takes no extra space.
+- **Room Decorations (`Sources/CatNest/world/roomdecor.swift`, `Sources/CatNest/app/appdecor.swift`)**: A fireplace, bookshelf, picture wall, Christmas tree and string lights for the Fullscreen Room. Buy them in the shop and show or hide them from the menu.
+- **Four Themes (`Sources/CatNest/app/themes.swift`, `Sources/CatNest/world/fullscreenroom.swift`)**: Christmas Cabin, Sakura, Ocean and Starry Night, with their own wallpaper patterns. Themes can now be changed from the menu, on Windows too.
+- **More In The Right-Click Panels (`Sources/CatNest/ui/errandrow.swift`, `Sources/CatNest/app/apperrands.swift`)**: Play, Go Home and Playhouse buttons for every pet. Right-clicking a pet home opens the shop.
+- **Creators (`Sources/CatNest/app/appmenu.swift`)**: Help & Language > Creators shows who made CatNest.
+
+### Changed
+
+- **Grouped Menu (`Sources/CatNest/app/appmenu.swift`, `Sources/CatNest/app/statusbarcontroller.swift`)**: The menu bar and tray menu keep the everyday items on top and sort the rest into submenus.
+- **Bigger Buildings In The Fullscreen Room (`Sources/CatNest/world/roomlayout.swift`)**: Buildings grow up to 1.5 times when there is room, spread out evenly, and pet homes show furnished interiors. Leaving the room restores your layout.
+- **Neat While Studying (`Sources/CatNest/app/appstudy.swift`)**: Now uses the same layout as Tidy Mode, and all pets go home, not only cats.
+
+### Removed
+
+- **Tidy Up (`Sources/CatNest/world/tidyup.swift`)**: The one-time menu item is replaced by Tidy Mode.
+
+### Fixed
+
+- **Missing Menu Icons (`Sources/CatNest/app/menuinfo.swift`, `tests/catnesttests/menutests.swift`)**: Icons that some macOS versions don't have now fall back to one that exists.
+
+---
+
 ## [0.8.4] - 2026-12-22
 
 ### Added

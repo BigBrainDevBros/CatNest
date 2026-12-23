@@ -53,6 +53,7 @@ extension AppDelegate {
         dogPanel.onTrick = { [unowned self] in
             if let dog = self.panelDog { self.trainDogTrick(dog) }
         }
+        dogPanel.onErrand = { [unowned self] e in self.run(e, for: self.panelDog) }
         dogPanel.onRename = { [unowned self] in
             if let dog = self.panelDog { self.renameDog(dog) }
         }
@@ -270,6 +271,7 @@ extension AppDelegate {
                             walksLine: walksLine,
                             friendLine: friendLine,
                             canWalk: walk == nil && !dog.isOut && !dog.isVisitor,
+                            errands: errands(for: dog),
                             canCare: walk == nil && !dog.isOut,
                             isVisitor: dog.isVisitor,
                             canGiveAway: GiveAwayRules.dogBlock(isVisitor: dog.isVisitor, isOut: dog.isOut,

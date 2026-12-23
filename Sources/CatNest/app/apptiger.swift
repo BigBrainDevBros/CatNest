@@ -36,6 +36,7 @@ extension AppDelegate {
         panel.onFeed = { [unowned self] in
             if let tiger = self.panelTiger { self.feedTiger(tiger) }
         }
+        panel.onErrand = { [unowned self] e in self.run(e, for: self.panelTiger) }
         panel.onPet = { [unowned self] in self.panelTiger?.pet() }
         panel.onRename = { [unowned self] in
             if let tiger = self.panelTiger { self.renameTiger(tiger) }
@@ -144,6 +145,7 @@ extension AppDelegate {
                               line: line,
                               countLine: L10n.tr("Scroll on it to scratch its chin", "在它身上滚动滚轮：挠下巴", "在牠身上捲動滾輪：撓下巴"),
                               portrait: tiger.book.portrait(),
-                              mood: tiger.mood, fullness: tiger.fullness, bond: tiger.bond)
+                              mood: tiger.mood, fullness: tiger.fullness, bond: tiger.bond,
+                              errands: errands(for: tiger))
     }
 }
