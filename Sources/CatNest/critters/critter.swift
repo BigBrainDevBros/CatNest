@@ -102,6 +102,7 @@ final class Critter: PixelMouseHandler {
     unowned let room: Playroom
     let book: CritterArtBook
     let ps = CatCanvas.pixelSize
+    var touring = false                 // 正在游乐屋里玩
 
     var fullness: Double
     var mood: Double
@@ -172,7 +173,7 @@ final class Critter: PixelMouseHandler {
     }
 
     var isHungry: Bool { fullness < 0.3 }
-    private var isCalm: Bool { room.loop?.calmMode == true }
+    private var isCalm: Bool { room.loop?.calmMode == true || room.neatMode }      // 整理模式也待在家里
     private var onGround: Bool { if case .ground = place { return true } else { return false } }
 
     /// 在屏幕上实际占的范围
@@ -224,9 +225,10 @@ final class Critter: PixelMouseHandler {
         switch act {
         case .dragged: return
         case .falling: stepFall(now, dt: dt, floor: floor, lo: lo, hi: hi); return
-        case .fly: stepFlight(now); return
+        case .fly where !touring: stepFlight(now); return
         default: break
         }
+        if touring { return }                   // 在游乐屋里玩：位置由游乐屋管（见 Playhouse.swift）
         // 站的地方还在不在：跟着它走；没了就飞走 / 掉下去
         guard let p = spot(place) else {
             leavePerch(now)
@@ -293,17 +295,17 @@ final class Critter: PixelMouseHandler {
             guard let h = room.home(kind == .bird ? .birdPerch : .hamsterCage), h.placed else { return nil }
             if kind == .bird {
                 let rows = CGFloat(PetHomeArt.perchRow + 1 - PetHomeArt.foot)
-                return CGPoint(x: h.pos.x + (slot == 0 ? -8 : 8) * ps, y: h.pos.y + rows * ps)
+                return CGPoint(x: h.pos.x + (slot == 0 ? -8 : 8) * h.ps, y: h.pos.y + rows * h.ps)
             }
             if act == .wheel {
                 let w = PetHomeArt.wheel
-                return CGPoint(x: h.pos.x + CGFloat(w.x - PetHomeArt.cx) * ps,
-                               y: h.pos.y + CGFloat(w.y - w.r + 1 - PetHomeArt.foot) * ps)
+                return CGPoint(x: h.pos.x + CGFloat(w.x - PetHomeArt.cx) * h.ps,
+                               y: h.pos.y + CGFloat(w.y - w.r + 1 - PetHomeArt.foot) * h.ps)
             }
-            return CGPoint(x: h.pos.x + (slot == 0 ? -6 : 5) * ps, y: h.pos.y + CGFloat(PetHomeArt.beddingRows) * ps)
+            return CGPoint(x: h.pos.x + (slot == 0 ? -6 : 5) * h.ps, y: h.pos.y + CGFloat(PetHomeArt.beddingRows) * h.ps)
         case .tree(let id, let dx):
             guard let s = room.tree.spot(id) else { return nil }
-            return CGPoint(x: room.tree.pos.x + dx, y: room.tree.pos.y + CGFloat(s.y - ToyArtist.foot) * ps)
+            return CGPoint(x: room.tree.pos.x + dx, y: room.tree.pos.y + CGFloat(s.y - ToyArtist.foot) * room.tree.ps)
         case .window(let wid, let dx):
             guard let w = WindowScanner.visibleWindows().first(where: { $0.id == wid }), w.canBePerch,
                   dx < w.frame.width else { return nil }
@@ -327,6 +329,17 @@ final class Critter: PixelMouseHandler {
         recentActs.append(chosen)
         if recentActs.count > 3 { recentActs.removeFirst() }
         begin(chosen, now)
+    }
+
+    /// 开关整理模式时：马上重新想想要干嘛
+    func settle(_ now: CFTimeInterval) {
+        guard !touring else { return }
+        switch act {
+        case .dragged, .falling, .fly: return
+        default:
+            stopPlans()
+            set(.idle, now, .random(in: 0.2...1.2))
+        }
     }
 
     private func pick(_ options: [(Double, Act)]) -> Act {
@@ -414,6 +427,63 @@ final class Critter: PixelMouseHandler {
         room.requestFrame()
     }
 
+    // MARK: - 去游乐屋、右键面板上的按钮（见 Playhouse.swift）
+
+    var isFreeToPlay: Bool {
+        guard placed, onGround || place == .home else { return false }
+        return act == .idle || act == .groom
+    }
+
+    var canGoHome: Bool { place != .home && spot(.home) != nil }
+
+    var canBeGuided: Bool { placed && act != .dragged && act != .falling && (act != .fly || touring) }
+
+    func stroll(to x: CGFloat, _ now: CFTimeInterval) {
+        stopPlans()
+        if kind == .bird {
+            fly(to: .ground(x), then: .idle, now)
+        } else {
+            stepOut()
+            walk(to: x, then: .idle, now)
+        }
+    }
+
+    func tourPose(_ s: TourSpot, _ now: CFTimeInterval) {
+        facingLeft = s.facingLeft
+        place = .ground(pos.x)
+        let want: Act
+        switch s.motion {
+        case .walk, .climb: want = .move
+        case .fly: want = .fly
+        case .rest: want = kind == .bird ? .sing : .groom
+        case .slide: want = .happy
+        }
+        if act != want { set(want, now, 60) }
+    }
+
+    func endTour(held: Bool, _ now: CFTimeInterval) {
+        guard !held else { return }
+        stopPlans()
+        place = .ground(pos.x)
+        mood = min(1, mood + 0.08)
+        spawnHearts(1)
+        set(.idle, now, 2)
+    }
+
+    func playNow(_ now: CFTimeInterval) {
+        guard canBeGuided, !touring else { return }
+        stopPlans()
+        begin(kind == .bird ? .fly : .wheel, now)
+        room.requestFrame()
+    }
+
+    func goHomeNow(_ now: CFTimeInterval) {
+        guard canBeGuided, !touring, place != .home, spot(.home) != nil else { return }
+        stopPlans()
+        goHome(then: .sleep, now)
+        room.requestFrame()
+    }
+
     // MARK: - 走路 / 蹦
 
     private var speed: CGFloat {
@@ -457,7 +527,7 @@ final class Critter: PixelMouseHandler {
         for s in room.tree.spots where s.kind != .condo && s.kind != .hammock && room.tree.occupant(of: s.id) == nil {
             let col = Int.random(in: s.minX...s.maxX)
             // 爬架的中心线：左右站的范围是按画布格子算的
-            list.append((1.2, .tree(s.id, CGFloat(col - CatTree.anchorX) * ps)))
+            list.append((1.2, .tree(s.id, CGFloat(col - CatTree.anchorX) * room.tree.ps)))
         }
         if let w = windowPerch() { list.append((3, w)) }
         if !high || list.isEmpty {

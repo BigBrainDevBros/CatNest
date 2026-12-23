@@ -96,6 +96,7 @@ final class Snake: PixelMouseHandler {
     unowned let room: Playroom
     let book: SnakeArtBook
     let ps = CatCanvas.pixelSize
+    var touring = false                 // 正在游乐屋里玩
 
     var fullness: Double
     var mood: Double
@@ -268,9 +269,10 @@ final class Snake: PixelMouseHandler {
         default:
             break
         }
+        if touring { return }                   // 在游乐屋里玩：位置由游乐屋管（见 Playhouse.swift）
         pos.y = floor.y
         keepInRange(now, lo: lo, hi: hi)
-        watchFriends(now)
+        if !room.neatMode { watchFriends(now) }
         switch act {
         case .slither:
             stepSlither(now, dt: dt, lo: lo, hi: hi)

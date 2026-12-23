@@ -20,6 +20,7 @@ import QuartzCore
 /// - 新玩具：解锁柜子里下一个还没解锁的玩具
 /// - 领养小狗：每只的品种和毛色是随机的（规则在 AppDog.swift）
 /// - 改名卡：改过名的猫还能再改一次（规则在 AppRenameCard.swift）
+/// - 游乐屋、小家升级（规则在 AppHomes.swift），全屏小屋的装饰（规则在 AppDecor.swift）
 /// - 狗窝：困了的狗钻进去睡觉，可以升到 3 级（规则在 AppDogHouse.swift）
 extension AppDelegate {
 
@@ -47,6 +48,11 @@ extension AppDelegate {
             if let img { shopIconCache[key] = img }
             return img
         }
+        if let kind = id.home {
+            let lv = max(1, homeLevel(kind))
+            return homeShopItem(kind, id: id, icon: cachedIcon("home-\(kind.rawValue)-\(lv)") { PetHomeArt.draw(kind, level: lv) })
+        }
+        if let d = id.decor { return decorShopItem(d, id: id, icon: cachedIcon("decor-\(d.rawValue)") { d.draw() }) }
         switch id {
         case .feeder:
             let lv = room.bowl.upgrade, maxLv = Station.maxUpgrade(.food)
@@ -123,6 +129,9 @@ extension AppDelegate {
             return renameCardShopItem(icon: cachedIcon("renameCard") { RenameCard.draw() })
         case .aquarium, .aquaGoldfish, .aquaClownfish, .aquaJellyfish, .aquaAxolotl, .aquaTurtle, .aquaOrca:
             return aquariumShopItem(id)                     // 鱼缸和水生动物（见 AppAquarium.swift）
+        case .playhouse, .catHouse, .terrarium, .birdPerch, .hamsterCage, .dogBed, .tigerDen,
+             .fireplace, .bookshelf, .gallery, .christmasTree, .stringLights:
+            return ShopItem(id: id, name: "", detail: "", buttonTitle: "", available: false, hidden: true)     // 上面已经处理过了，走不到这里
         case .toy:
             let next = room.toys.filter(\.locked).min { ($0.slot ?? 99) < ($1.slot ?? 99) }
             let iconKind = next?.kind ?? .yarn
@@ -241,6 +250,14 @@ extension AppDelegate {
         case .aquarium, .aquaGoldfish, .aquaClownfish, .aquaJellyfish, .aquaAxolotl, .aquaTurtle, .aquaOrca:
             addFish(-price)
             buyAquarium(id)                                  // 买 / 升级鱼缸、领养水生动物（见 AppAquarium.swift）
+        case .playhouse, .catHouse, .terrarium, .birdPerch, .hamsterCage, .dogBed, .tigerDen:
+            guard let kind = id.home else { return }
+            addFish(-price)
+            upgradeHome(kind)                                // 见 AppHomes.swift
+        case .fireplace, .bookshelf, .gallery, .christmasTree, .stringLights:
+            guard let d = id.decor else { return }
+            addFish(-price)
+            buyDecor(d)                                      // 见 AppDecor.swift
         }
         Log.debug("商店：买了 \(id.rawValue)，还剩 \(save.fish ?? 0) 条小鱼干")
         persist()
@@ -291,7 +308,6 @@ extension AppDelegate {
         guard let typed else { return }
 
         let local = PromoStore.redeem(typed, alreadyRedeemed: Set(save.redeemedPromos ?? []))
-        #if canImport(AppKit) && !WINSHIM
         if local == .invalid {
             // App 里没有这个码：联网看看是不是新加的在线兑换码（见 promoonline.swift）
             PromoStore.fetchOnline { [unowned self] online in
@@ -309,7 +325,6 @@ extension AppDelegate {
             }
             return
         }
-        #endif
         finishRedeem(local)
     }
 

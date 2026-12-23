@@ -93,6 +93,7 @@ final class CatController: NSObject, PixelMouseHandler {
     var wantsCondo = false              // 正往猫窝里跳
     var isStray = false                 // 来串门的流浪猫（不是你家的，见 AppStray.swift）
     var isLeaving = false               // 流浪猫正要走：走到头就坐着等，不再找别的事做
+    var touring = false                 // 正在游乐屋里玩
     var inCondo = false                 // 躲在猫窝里（看不见，门口露出眼睛）
     var ignoreTreeSpot: Int?            // 刚从爬架的这一层跳起来：这次别又落回它上面
     weak var pendingStation: Station?   // 正走向的碗 / 饮水机
@@ -245,6 +246,10 @@ final class CatController: NSObject, PixelMouseHandler {
     func step(now: CFTimeInterval, dt: CGFloat) {
         updateBlink(now)
         tickNeeds(dt: dt)
+        if touring {                                // 在游乐屋里玩：位置由游乐屋管（见 Playhouse.swift）
+            updateParticles(dt: dt)
+            return
+        }
         updateInteractions(now, dt)
         updateTreatChase(now)
         if let kind = debugPlayKind, activity != .airborne, case .ground = surface {

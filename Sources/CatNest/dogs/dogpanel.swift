@@ -22,6 +22,7 @@ struct DogPanelInfo {
     var walksLine: String       // "散过 3 次步 · 上次：2 小时前"
     var friendLine: String?     // "好朋友：团子"
     var canWalk: Bool           // 不在散步中
+    var errands: Set<PetErrand> = []    // 去玩 / 回家 / 游乐屋：现在能点哪几个
     var canCare = true          // 能喂食、梳毛、揉肚、训练
     var isVisitor = false       // 送走后回来做客的狗："带它去散步"变成"接回家"
     var canGiveAway = false     // 能不能送给新家
@@ -40,6 +41,7 @@ final class DogPanelController: NSObject {
     var onRename: (@MainActor () -> Void)?
     var onGiveAway: (@MainActor () -> Void)?
     var onTakeBack: (@MainActor () -> Void)?
+    var onErrand: (@MainActor (PetErrand) -> Void)?
 
     private let panel: PetPanel
     private let view: DogPanelView
@@ -78,6 +80,9 @@ final class DogPanelController: NSObject {
             case .takeBack:
                 self.onTakeBack?()
                 self.refresh()
+            case .errand(let e):
+                self.close()                    // 关掉面板，看着它走过去
+                self.onErrand?(e)
             case .close:
                 self.close()
             }
@@ -126,9 +131,9 @@ final class DogPanelController: NSObject {
 
 /// 面板的样子。isFlipped = true：原点在左上角、y 向下
 final class DogPanelView: NSView {
-    enum Button { case walk, feed, brush, bellyRub, trick, rename, giveAway, takeBack, close }
+    enum Button: Equatable { case walk, feed, brush, bellyRub, trick, rename, giveAway, takeBack, errand(PetErrand), close }
 
-    static let size = NSSize(width: 332, height: 374)
+    static let size = NSSize(width: 332, height: 374 + ErrandRow.extra)
     var info: DogPanelInfo? { didSet { needsDisplay = true } }
     var onButton: ((Button) -> Void)?
 
@@ -164,6 +169,7 @@ final class DogPanelView: NSView {
     private var closeRect: NSRect { NSRect(x: bounds.width - 33, y: 12, width: 21, height: 21) }
 
     private var careRowY: CGFloat { bounds.height - pad - 76 }
+    private var errandRow: ErrandRow { ErrandRow(x: pad, y: careRowY - ErrandRow.extra, width: bounds.width - pad * 2) }
     private var careButtonW: CGFloat { (bounds.width - pad * 2 - 18) / 4 }
     private var feedRect: NSRect { NSRect(x: pad, y: careRowY, width: careButtonW, height: 32) }
     private var brushRect: NSRect { NSRect(x: pad + (careButtonW + 6), y: careRowY, width: careButtonW, height: 32) }
@@ -227,6 +233,10 @@ final class DogPanelView: NSView {
             text(friendLine, x: pad, y: y + 20, size: 11.5, weight: .medium, color: C.accentDark)
         }
 
+        var down: PetErrand?
+        if case .errand(let e)? = pressed { down = e }
+        errandRow.draw(enabled: info.errands, pressed: down)
+
         // 照顾互动按钮
         drawButton(feedRect, L10n.tr("Treat", "喂食", "餵食"), enabled: info.canCare, down: pressed == .feed, fontSize: 11.5)
         drawButton(brushRect, L10n.tr("Brush", "梳毛", "梳毛"), enabled: info.canCare, down: pressed == .brush, fontSize: 11.5)
@@ -284,6 +294,7 @@ final class DogPanelView: NSView {
     private func button(at p: NSPoint) -> Button? {
         if closeRect.insetBy(dx: -4, dy: -4).contains(p) { return .close }
         guard let info else { return nil }
+        if let e = errandRow.errand(at: p, enabled: info.errands) { return .errand(e) }
         if info.canCare {
             if feedRect.contains(p) { return .feed }
             if brushRect.contains(p) { return .brush }

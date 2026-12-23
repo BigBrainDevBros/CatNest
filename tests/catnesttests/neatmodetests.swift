@@ -24,6 +24,12 @@ final class NeatModeTests: XCTestCase {
         XCTAssertEqual(NeatRules.x(at: f, on: b), 1050, accuracy: 0.001)
     }
 
+    /// 老存档没有整理模式这一项：默认关
+    func testTidyModeDefaultsOff() throws {
+        XCTAssertNil(try JSONDecoder().decode(SaveData.self, from: Data("{}".utf8)).tidyMode)
+        XCTAssertEqual(try JSONDecoder().decode(SaveData.self, from: Data(#"{"tidyMode": true}"#.utf8)).tidyMode, true)
+    }
+
     /// 老存档没有这个开关：默认关
     func testNeatFocusDefaultsOff() throws {
         let save = try JSONDecoder().decode(SaveData.self, from: Data("{}".utf8))

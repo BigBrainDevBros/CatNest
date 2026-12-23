@@ -74,6 +74,10 @@ extension Snake {
     }
 
     func decide(_ now: CFTimeInterval) {
+        if room.neatMode {
+            goRest(now)
+            return
+        }
         let calm = room.loop?.calmMode == true
         // 鼠标就在旁边：抬头看看，或者跟着它爬几步
         let m = NSEvent.mouseLocation
@@ -162,6 +166,30 @@ extension Snake {
         default:
             set(a, now, Self.defaultDuration(a))
         }
+    }
+
+    /// 整理模式：爬回饲养箱，盘着睡
+    func goRest(_ now: CFTimeInterval) {
+        let i = room.snakes.firstIndex { $0 === self } ?? 0
+        let (lo, hi) = walkRange(lastFloor)
+        guard let nest = room.nestX(.terrarium, index: i, step: 9 * ps) else {
+            set(.coil, now, .random(in: 20...40))
+            return
+        }
+        let x = min(max(nest, lo), hi)
+        if abs(x - pos.x) < 4 {
+            set(.sleep, now, .random(in: 60...150))
+        } else {
+            interrupt()
+            walk(to: x, then: .sleep, now)
+        }
+    }
+
+    /// 开关整理模式时：马上重新想想要干嘛
+    func settle(_ now: CFTimeInterval) {
+        guard !touring, act != .dragged, act != .falling, act != .shed else { return }
+        interrupt()
+        set(.rest, now, .random(in: 0.2...1.2))
     }
 
     /// 饲养箱里睡觉的地方（没有饲养箱、或者别的蛇已经睡在里面 / 正爬过去，就是 nil）

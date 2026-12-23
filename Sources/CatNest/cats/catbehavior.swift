@@ -206,8 +206,14 @@ extension CatController {
             if room?.treats.freeStick != nil { options.append((300, .jumpDown)) }
         }
 
-        // 专注整洁：大家都回小房子安静睡，别的事先不做（见 NeatMode.swift）
-        if let spot = neatNestX() {
+        // 整理模式：大家都回小房子安静待着，只有饿了 / 渴了才出来一趟（见 NeatMode.swift）
+        let urgent = options.filter { w, c in
+            if case .use = c { return w >= 70 }
+            return false
+        }
+        if neatNestX() != nil, case .ground = surface, !urgent.isEmpty {
+            options = urgent
+        } else if let spot = neatNestX() {
             switch surface {
             case .ground: options = [(1, .attraction(Attraction(id: Self.homeNapID, x: spot, kind: .nap, weight: 0)))]
             case .tree: options = [(1, .tree(inCondo ? .leaveCondo : .down))]

@@ -10,11 +10,9 @@ import CoreGraphics
 import QuartzCore
 #endif
 
-/// 专注整洁：学习的时候把地上的东西摆整齐，猫都回小房子里挤着睡；休息了再放回原样
+/// 整理模式：建筑往两边归位、玩具收进柜子，宠物都走回自己的家待着；关掉以后放回原样。
+/// 两种开法：菜单里的"整理模式"（一直开着，直到你关掉），和"学习时整洁模式"（只在学习的 25 分钟里）
 enum NeatRules {
-    /// 在小房子里睡多久（比一轮 25 分钟长，休息时会被叫醒）
-    static let napSeconds: Double = 1800
-
     /// 第 i 只猫在小房子里的位置：第一只在软垫正中，后面的左右交替往外挤，但不出房子
     static func nestX(bed: Double, index i: Int, step: Double, limit: Double) -> Double {
         guard i > 0 else { return bed }
@@ -34,32 +32,58 @@ enum NeatRules {
 }
 
 extension Playroom {
-    /// 开始专注：记下现在的摆法，然后整理，猫都回小房子
+    /// 开始整理：记下现在的摆法，建筑归位（见 RoomLayout.swift 的 syncLayout），玩具收好，宠物回家
     func enterNeatMode() {
-        guard !neatMode else { return }
-        neatRestore = layoutSnapshot()
-        let out = toys.filter { !$0.inCabinet }
-        tidyUp()
-        neatStored = out.filter(\.inCabinet)
+        guard !neatMode, ground.maxX > ground.minX else { return }
+        neatRestore = roomRestore ?? snapshotLayout(on: ground)
+        neatToys = toys.filter { !$0.inCabinet && !$0.needsPlacement }
+            .map { ($0, NeatRules.fraction(of: $0.pos.x, on: ground)) }
         neatMode = true
-        settleCats()
-        Log.debug("专注整洁：东西摆好了，猫回小房子睡")
+        layoutDone = ""
+        neatStoreToys()
+        settlePets()
+        requestFrame()
+        Log.debug("整理模式：建筑归位，宠物回家")
     }
 
-    /// 休息 / 停下：东西放回原来的地方，猫醒过来
+    /// 关掉：东西放回原来的地方，宠物继续玩
     func leaveNeatMode() {
         guard neatMode else { return }
         neatMode = false
-        neatRestore?()
+        if isEnlarged {
+            roomRestore = roomRestore ?? neatRestore        // 还在全屏小屋里：重新均匀排开，出去时再回到桌面上的摆法
+        } else {
+            neatRestore?.restore(on: ground)
+        }
         neatRestore = nil
+        layoutDone = ""
+        // 只拿出整理时收进去的；你自己收的、已经拿出来的不动
+        for (toy, f) in neatToys where neatStored.contains(where: { $0 === toy }) && toy.inCabinet {
+            toy.inCabinet = false
+            toy.needsPlacement = false
+            toy.pos = CGPoint(x: NeatRules.x(at: f, on: ground), y: ground.y)
+            toy.vel = .zero
+            toy.onGround = true
+        }
+        neatToys = []
         neatStored = []
-        settleCats()
+        cabinet.refresh()
+        settlePets()
         requestFrame()
-        Log.debug("专注整洁：东西放回原样")
+        Log.debug("整理模式：东西放回原样")
     }
 
-    /// 让闲着的猫马上重新想想要干嘛（去小房子 / 醒过来）
-    private func settleCats() {
+    /// 把地上的玩具收进柜子。有宠物正在玩的先等一等，玩完了再收（每帧看一眼）
+    func neatStoreToys() {
+        for (toy, _) in neatToys where !neatStored.contains(where: { $0 === toy }) {
+            guard toy.isOnFloor, !toy.occupied, toy.claimedBy == nil else { continue }
+            store(toy, slot: nil)
+            neatStored.append(toy)
+        }
+    }
+
+    /// 让闲着的宠物马上重新想想要干嘛（回家 / 醒过来）
+    private func settlePets() {
         let now = CACurrentMediaTime()
         for c in cats where !c.isStray {
             switch c.activity {
@@ -67,62 +91,25 @@ extension Playroom {
             default: break
             }
         }
+        for d in dogs { d.settle(now) }
+        for s in snakes { s.settle(now) }
+        for t in tigers { t.settle(now) }
+        for c in critters { c.settle(now) }
     }
 
-    /// 现在每样东西在哪：返回一个把它们放回去的函数。
-    /// 记的是在地面上的比例，中途开关游乐场、地面换了地方也能放回去
-    private func layoutSnapshot() -> @MainActor () -> Void {
-        let from = ground
-        func spot(_ x: CGFloat) -> CGFloat { NeatRules.fraction(of: x, on: from) }
-        var undo: [@MainActor (Floor) -> Void] = []
-        if tree.exists {
-            let t: CatTree = tree, f = spot(t.pos.x)
-            undo.append { g in t.place(centerX: NeatRules.x(at: f, on: g), ground: g) }
-        }
-        if let h = dogHouse {
-            let f = spot(h.pos.x)
-            undo.append { g in h.place(centerX: NeatRules.x(at: f, on: g), ground: g) }
-        }
-        if let a = aquarium {
-            let f = spot(a.pos.x)
-            undo.append { g in a.place(centerX: NeatRules.x(at: f, on: g), ground: g) }
-        }
-        for h in homes where h.placed {
-            let f = spot(h.pos.x)
-            undo.append { g in h.place(centerX: NeatRules.x(at: f, on: g), ground: g) }
-        }
-        let spots = toys.filter(\.isOnFloor).map { ($0, spot($0.pos.x)) }
-        return { [weak self] in
-            guard let self else { return }
-            let g = self.ground
-            guard g.maxX > g.minX else { return }
-            for u in undo { u(g) }
-            for (toy, f) in spots {
-                let p = CGPoint(x: NeatRules.x(at: f, on: g), y: g.y)
-                if toy.inCabinet {
-                    // 只拿出整理时收进去的；你自己收的不动
-                    guard self.neatStored.contains(where: { $0 === toy }) else { continue }
-                    toy.inCabinet = false
-                    toy.needsPlacement = false
-                } else if !toy.isOnFloor || toy.occupied || toy.claimedBy != nil {
-                    continue
-                }
-                toy.pos = p
-                toy.vel = .zero
-                toy.onGround = true
-            }
-        }
+    /// 第 i 只宠物在自己家里待着的位置（建筑还在滑动也没关系：按它最后停下的地方算）
+    func nestX(_ kind: PetHomeKind, index i: Int, step: CGFloat, limit: CGFloat? = nil) -> CGFloat? {
+        guard let h = home(kind), h.placed else { return nil }
+        return CGFloat(NeatRules.nestX(bed: Double(h.settledBedX), index: i, step: Double(step),
+                                       limit: Double(limit ?? h.halfWidth)))
     }
 }
 
 extension CatController {
-    /// 专注整洁时这只猫该待在小房子的哪里；nil = 不用管（没开、流浪猫、没有小房子）
+    /// 整理模式里这只猫该待在小房子的哪里；nil = 不用管（没开、流浪猫、没有小房子）
     func neatNestX() -> CGFloat? {
-        guard let room, room.neatMode, !isStray, let h = room.home(.catHouse), h.placed else { return nil }
+        guard let room, room.neatMode, !isStray else { return nil }
         let mates = room.cats.filter { !$0.isStray }
-        let i = mates.firstIndex { $0 === self } ?? 0
-        let x = NeatRules.nestX(bed: Double(h.settledBedX), index: i,
-                                step: Double(halfWidth) * 0.6, limit: Double(h.halfWidth))
-        return CGFloat(x)
+        return room.nestX(.catHouse, index: mates.firstIndex { $0 === self } ?? 0, step: halfWidth * 0.6)
     }
 }

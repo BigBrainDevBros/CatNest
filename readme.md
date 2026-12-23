@@ -8,7 +8,7 @@
 
 ![Platform](https://img.shields.io/badge/Platform-macOS%2013%2B-blue?style=flat-square)
 ![Swift](https://img.shields.io/badge/Swift-5.9%2B-orange?style=flat-square)
-![Release](https://img.shields.io/badge/Release-v0.8.4-blue?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v0.9.0-blue?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
 [简体中文](readme.zh-cn.md) · [Changelog](changelog.md) · [Security Policy](security.md) · [MIT License](license)
@@ -65,6 +65,8 @@ Adopt puppies from the **Fish Shop** across six breeds (**Pomeranian**, **Shiba 
 | **Dock And Window Physics** | Walks, naps, grooms, bats at the cursor, and leaps onto active window edges above the Dock |
 | **Zero Permissions** | No Screen Recording or Accessibility permissions required; local saves stored in `~/Library/Application Support/CatNest/` |
 | **Toys And Care** | 10 unlockable physics-driven toys, a toy cabinet, daily cat treats, catnip, Auto Feeder (up to 25 bowls), and Big Water Tank |
+| **Homes And Playhouse** | Every pet has a place to sleep, homes can be upgraded without taking extra space, and all pets can climb and slide in a shared Playhouse |
+| **Tidy Mode** | One menu toggle lines the buildings up along both sides, puts toys away, and sends every pet walking home |
 | **Stray Visits And Updates** | Periodic stray cat visits you can feed or adopt, kinship breeding protection, low-CPU sticky windows, and one-click GitHub update reminders |
 | **Localization** | English, Simplified Chinese, and Traditional Chinese built in, plus a 9-step first-run tutorial and cat diary |
 
@@ -96,7 +98,7 @@ curl -fsSL https://raw.githubusercontent.com/BigBrainDevBros/CatNest/main/instal
 Download verified release builds from [GitHub Releases](https://github.com/BigBrainDevBros/CatNest/releases) and verify the SHA-256 checksum before extracting:
 
 ```bash
-shasum -a 256 CatNest-0.8.4.zip
+shasum -a 256 CatNest-0.9.0.zip
 ```
 
 Because this is an unnotarized open-source build signed ad-hoc, macOS Gatekeeper quarantines downloaded bundles by default:

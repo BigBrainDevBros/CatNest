@@ -13,6 +13,14 @@ struct ShopItem {
         case feeder, tank, tree, treat, catnip, toy, dog, dogHouse, snake, bird, hamster, tiger, renameCard
         // 鱼缸和水生动物（见 AppAquarium.swift）
         case aquarium, aquaGoldfish, aquaClownfish, aquaJellyfish, aquaAxolotl, aquaTurtle, aquaOrca
+        // 游乐屋和小家升级（见 AppHomes.swift）
+        case playhouse, catHouse, terrarium, birdPerch, hamsterCage, dogBed, tigerDen
+        // 全屏小屋的装饰（见 AppDecor.swift）
+        case fireplace, bookshelf, gallery, christmasTree, stringLights
+
+        /// 是哪种小家 / 哪种装饰（别的商品 = nil；名字和 PetHomeKind、RoomDecor 里的一样）
+        var home: PetHomeKind? { PetHomeKind(rawValue: rawValue) }
+        var decor: RoomDecor? { RoomDecor(rawValue: rawValue) }
     }
     var id: ID
     var icon: CGImage?        // 像素小图标（已裁好边，1 像素 = 1 格），画的时候用最近邻放大

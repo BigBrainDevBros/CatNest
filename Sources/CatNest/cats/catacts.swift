@@ -267,7 +267,7 @@ extension CatController {
 
     /// 现在是不是闲着（可以被叫去做点别的）
     var isIdle: Bool {
-        guard isShowing, pendingTreat == nil, pendingStation == nil, actQueue.isEmpty else { return false }
+        guard isShowing, !touring, pendingTreat == nil, pendingStation == nil, actQueue.isEmpty else { return false }
         switch activity {
         case .sitting, .licking, .loafing: return !inCondo
         default: return false

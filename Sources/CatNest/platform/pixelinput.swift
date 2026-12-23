@@ -65,6 +65,14 @@ enum GhostMode {
 /// 透明小窗口要不要接收点击（Mac 和 Windows 的 PetPanel 共用这段逻辑）
 @MainActor
 extension PetPanel {
+    /// 一格像素画多大变了（进出全屏小屋时建筑会放大）：窗口跟着变大变小，重画一次
+    func fit(_ view: PixelView, cells: (w: Int, h: Int), pixel: CGFloat) {
+        guard view.pixelScale != pixel else { return }
+        view.pixelScale = pixel
+        setFrame(NSRect(origin: frame.origin, size: NSSize(width: CGFloat(cells.w) * pixel, height: CGFloat(cells.h) * pixel)), display: false)
+        view.needsDisplay = true
+    }
+
     /// 根据"鼠标是不是在东西上"决定要不要接收点击（其他地方的点击穿透到下面的窗口）
     /// origin：画布左下角在屏幕上的位置（窗口比画布大时要传，比如猫的窗口）；不传就是窗口左下角
     func updatePassThrough(hitBox: GridBox?, offsetY: CGFloat = 0, origin: CGPoint? = nil, force: Bool = false) {
@@ -89,7 +97,7 @@ extension PetPanel {
 
     /// 同上，但一格一格地判断（猫爬架又高又空，用外框的话会挡住后面一大片窗口）。
     /// hit(x, y) 返回 true = 这一格上有东西
-    func updatePassThrough(force: Bool = false, hit: (Int, Int) -> Bool) {
+    func updatePassThrough(force: Bool = false, pixel: CGFloat? = nil, hit: (Int, Int) -> Bool) {
         if GhostMode.enabled {
             if !ignoresMouseEvents { ignoresMouseEvents = true }
             #if canImport(AppKit) && !WINSHIM
@@ -100,7 +108,7 @@ extension PetPanel {
         #if canImport(AppKit) && !WINSHIM
         if alphaValue != 1 { alphaValue = 1 }
         #endif
-        let ps = CatCanvas.pixelSize
+        let ps = pixel ?? CatCanvas.pixelSize
         let m = NSEvent.mouseLocation
         let gx = Int(floor((m.x - frame.minX) / ps))
         let gy = Int(floor((m.y - frame.minY) / ps))

@@ -32,6 +32,7 @@ extension AppDelegate {
         panel.onFeed = { [unowned self] in
             if let c = self.panelCritter { self.feedCritter(c) }
         }
+        panel.onErrand = { [unowned self] e in self.run(e, for: self.panelCritter) }
         panel.onPet = { [unowned self] in self.panelCritter?.pet() }
         panel.onRename = { [unowned self] in
             if let c = self.panelCritter { self.renameCritter(c) }
@@ -162,6 +163,7 @@ extension AppDelegate {
                                                  "家里有 \(ownedCritters(c.kind).count)/\(CritterRules.maxEach) 只",
                                                  "家裡有 \(ownedCritters(c.kind).count)/\(CritterRules.maxEach) 隻"),
                               portrait: c.book.portrait(),
-                              mood: c.mood, fullness: c.fullness, bond: c.bond)
+                              mood: c.mood, fullness: c.fullness, bond: c.bond,
+                              errands: errands(for: c))
     }
 }

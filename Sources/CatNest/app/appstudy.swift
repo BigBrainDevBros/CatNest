@@ -103,12 +103,24 @@ extension AppDelegate {
 
     // MARK: - 专注整洁
 
-    /// 学习中（没暂停）而且开了专注整洁：东西摆整齐、猫回小房子；否则放回原样
+    /// 开着整理模式，或者正在学习（没暂停）而且开了学习时整洁：东西归位、宠物回家；否则放回原样
     func syncNeatMode() {
-        let want = save.neatFocus == true && isStudying
-        guard want != room.neatMode else { return }
+        let want = save.tidyMode == true || (save.neatFocus == true && isStudying)
+        guard !awaitingStarter, want != room.neatMode else { return }
         if want { room.enterNeatMode() } else { room.leaveNeatMode() }
         persist()
+    }
+
+    /// 菜单里的"整理模式"：打勾 = 开着，下次打开 App 也还开着
+    func tidyModeMenuAction() -> MenuAction {
+        MenuAction(title: L10n.tr("Tidy Mode", "整理模式", "整理模式"), checked: save.tidyMode == true,
+                   symbol: "square.grid.3x1.below.line.grid.1x2") { [unowned self] in
+            self.save.tidyMode = self.save.tidyMode == true ? nil : true
+            if self.save.tidyMode == true, self.save.userHidden { self.setUserHidden(false) }
+            self.syncNeatMode()
+            self.statusBar.refresh()
+            self.persist()
+        }
     }
 
     func toggleNeatFocus() {

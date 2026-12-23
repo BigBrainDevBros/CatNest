@@ -211,7 +211,8 @@ final class Aquarium: PixelMouseHandler {
     var state: AquariumState {
         didSet { stateChanged(old: oldValue) }
     }
-    let ps = CatCanvas.pixelSize
+    /// 一格像素多大（全屏小屋里会放大，见 RoomLayout.swift）
+    var ps: CGFloat { room.buildingPixel }
 
     /// 鱼缸被拖到了新位置（AppDelegate 用来存档）
     var onMoved: (@MainActor () -> Void)?
@@ -303,6 +304,7 @@ final class Aquarium: PixelMouseHandler {
     /// 鱼缸一半宽（含柜子），pt
     var halfWidth: CGFloat { CGFloat(spec.half + 1) * ps }
 
+    var isDragged: Bool { dragging }
     var isMoving: Bool { dragging || sliding }
 
     /// 猫会好奇的地方（见 Attraction.swift）：有动物的鱼缸才有意思
@@ -658,6 +660,7 @@ final class Aquarium: PixelMouseHandler {
         }
         let o = origin
         let frameOrigin = NSPoint(x: o.x.rounded(), y: o.y.rounded())
+        panel.fit(view, cells: AquariumArt.canvas, pixel: ps)
         if panel.frame.origin != frameOrigin { panel.setFrameOrigin(frameOrigin) }
         if !panel.isVisible {
             panel.orderFrontRegardless()
@@ -670,7 +673,7 @@ final class Aquarium: PixelMouseHandler {
             lastDraw = now
             draw(now)
         }
-        panel.updatePassThrough(force: isPressing) { [weak self] x, y in self?.isSolid(x, y) ?? false }
+        panel.updatePassThrough(force: isPressing, pixel: ps) { [weak self] x, y in self?.isSolid(x, y) ?? false }
     }
 
     private func draw(_ now: CFTimeInterval) {

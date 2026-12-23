@@ -35,9 +35,16 @@ final class Playroom {
     var homes: [PetHome] = []                   // 送的小家：猫的小房子、蛇的饲养箱（见 PetHome.swift）
     var homeStates: [PetHomeKind: PetHomeState] = [:]   // 小家的存档（还没摆出来的也留着）
     var onHomeMoved: (@MainActor () -> Void)?   // 小家挪了位置：AppDelegate 存档
-    var neatMode = false                        // 专注整洁：东西摆整齐、猫回小房子睡（见 NeatMode.swift）
-    var neatRestore: (@MainActor () -> Void)?   // 整理之前的摆法，休息时放回去
-    var neatStored: [Toy] = []                  // 整理时放不下、收进柜子的玩具，休息时拿出来
+    var neatMode = false                        // 整理模式：建筑归位、宠物回家（见 NeatMode.swift）
+    var neatRestore: LayoutSnapshot?            // 整理之前的摆法，关掉时放回去
+    var neatToys: [(Toy, CGFloat)] = []         // 整理时在外面的玩具，和它在地面上的位置（0...1）
+    var neatStored: [Toy] = []                  // 其中已经收进柜子的
+    var isEnlarged = false                      // 全屏小屋开着，建筑放大了（见 RoomLayout.swift）
+    var buildingScale: CGFloat = 1
+    var roomRestore: LayoutSnapshot?            // 进全屏小屋之前的摆法
+    var layoutDone = ""                         // 上次是按什么情况摆的，没变就不用再摆
+    let playhouse = PlayhouseHost()             // 游乐屋：请宠物进去玩（见 Playhouse.swift）
+    var onHomeRightClick: (@MainActor (CGRect) -> Void)?    // 右键小家：打开商店
     /// 谁有"猫会好奇的地方"就往这里登记一个函数（见 Attraction.swift）
     var attractionSources: [@MainActor () -> [Attraction]] = []
     var attractions: [Attraction] { attractionSources.flatMap { $0() } }
@@ -142,7 +149,7 @@ final class Playroom {
         let homeFPS: Double = homes.map(\.wantsFPS).max() ?? 0
         let tigerFPS: Double = tigers.map(\.desiredFPS).max() ?? 0
         let critterFPS: Double = critters.map(\.desiredFPS).max() ?? 0
-        return max(dogFPS, thingsFPS, houseFPS, snakeFPS, tankFPS, clockFPS, homeFPS, tigerFPS, critterFPS)
+        return max(playhouse.isBusy ? 30 : 0, dogFPS, thingsFPS, houseFPS, snakeFPS, tankFPS, clockFPS, homeFPS, tigerFPS, critterFPS)
     }
 
     private var thingsFPS: Double {
@@ -190,11 +197,14 @@ final class Playroom {
         fountain.step(now: now, dt: dt, x: rightX - fountain.halfWidth, groundY: t.groundY)
         bowl.step(now: now, dt: dt, x: rightX - fountain.halfWidth * 2 - 3 * ps - bowl.halfWidth, groundY: t.groundY)
         // 玩具的活动范围：柜子右边到碗左边
+        let oldGround = ground
         ground = Floor(y: t.groundY, minX: cabinet.rightEdge + 3, maxX: min(bowl.pos.x - bowl.halfWidth, bowl.leftEdge) - 6)
+        syncHomes()
+        syncLayout(previousGround: oldGround)
+        if neatMode { neatStoreToys() }
         tree.step(now: now, dt: dt, ground: ground)
         dogHouse?.step(now: now, dt: dt, ground: ground)
         aquarium?.step(now: now, dt: dt, ground: ground)
-        syncHomes()
         for h in homes { h.step(now: now, dt: dt, ground: ground) }
         studyClock?.step(now: now, dt: dt, area: screen.visibleFrame)
         // 猫条架子挂在碗和饮水机的正上方；喂食器 / 水箱升级变高了，架子也跟着往上挪
@@ -224,7 +234,8 @@ final class Playroom {
         for snake in snakes { snake.step(now: now, dt: dt, floor: ground) }
         for tiger in tigers { tiger.step(now: now, dt: dt, floor: ground) }
         for c in critters { c.step(now: now, dt: dt, floor: ground) }
-        if !hidden, !neatMode {                     // 专注整洁：不互相找着玩
+        playhouse.step(now: now, room: self)
+        if !hidden, !neatMode {                     // 整理模式：不互相找着玩
             social.step(now: now, cats: cats, dogs: dogs, calmMode: loop?.calmMode == true)
         }
         ready = true

@@ -17,6 +17,7 @@ struct SnakePanelInfo {
     var mood: Double            // 0...1
     var fullness: Double        // 0...1
     var bond: Double            // 0...100
+    var errands: Set<PetErrand> = []    // 去玩 / 回家 / 游乐屋：现在能点哪几个
 }
 
 /// 右键蛇弹出的面板：头像、名字、品种、心情 / 饱腹 / 亲密，喂零食、摸摸、改名
@@ -26,6 +27,7 @@ final class SnakePanelController: NSObject {
     var onFeed: (@MainActor () -> Void)?
     var onPet: (@MainActor () -> Void)?
     var onRename: (@MainActor () -> Void)?
+    var onErrand: (@MainActor (PetErrand) -> Void)?
 
     private let panel: PetPanel
     private let view: SnakePanelView
@@ -49,6 +51,9 @@ final class SnakePanelController: NSObject {
             case .rename:
                 self.close()
                 self.onRename?()
+            case .errand(let e):
+                self.close()                    // 关掉面板，看着它走过去
+                self.onErrand?(e)
             case .close:
                 self.close()
             }
@@ -97,9 +102,9 @@ final class SnakePanelController: NSObject {
 
 /// 面板的样子（和小狗面板一样的木框 + 纸张）。isFlipped = true：原点在左上角、y 向下
 final class SnakePanelView: NSView {
-    enum Button { case feed, pet, rename, close }
+    enum Button: Equatable { case feed, pet, rename, errand(PetErrand), close }
 
-    static let size = NSSize(width: 300, height: 262)
+    static let size = NSSize(width: 300, height: 262 + ErrandRow.extra)
     var info: SnakePanelInfo? { didSet { needsDisplay = true } }
     var onButton: ((Button) -> Void)?
 
@@ -132,6 +137,7 @@ final class SnakePanelView: NSView {
     private var closeRect: NSRect { NSRect(x: bounds.width - 33, y: 12, width: 21, height: 21) }
     private var buttonY: CGFloat { bounds.height - pad - 36 }
     private var buttonW: CGFloat { (bounds.width - pad * 2 - 12) / 3 }
+    private var errandRow: ErrandRow { ErrandRow(x: pad, y: buttonY - ErrandRow.extra, width: bounds.width - pad * 2) }
     private var feedRect: NSRect { NSRect(x: pad, y: buttonY, width: buttonW, height: 34) }
     private var petRect: NSRect { NSRect(x: pad + buttonW + 6, y: buttonY, width: buttonW, height: 34) }
     private var renameRect: NSRect { NSRect(x: pad + (buttonW + 6) * 2, y: buttonY, width: buttonW, height: 34) }
@@ -180,6 +186,9 @@ final class SnakePanelView: NSView {
         }
         text(info.line, x: pad, y: y + 2, size: 11.5, weight: .medium, color: C.sub)
 
+        var down: PetErrand?
+        if case .errand(let e)? = pressed { down = e }
+        errandRow.draw(enabled: info.errands, pressed: down)
         drawButton(feedRect, L10n.tr("Treat", "喂零食", "餵零食"), down: pressed == .feed)
         drawButton(petRect, L10n.tr("Pet", "摸摸", "摸摸"), down: pressed == .pet)
         drawButton(renameRect, L10n.tr("Rename", "改名", "改名"), down: pressed == .rename)
@@ -220,7 +229,8 @@ final class SnakePanelView: NSView {
 
     private func button(at p: NSPoint) -> Button? {
         if closeRect.insetBy(dx: -4, dy: -4).contains(p) { return .close }
-        guard info != nil else { return nil }
+        guard let info else { return nil }
+        if let e = errandRow.errand(at: p, enabled: info.errands) { return .errand(e) }
         if feedRect.contains(p) { return .feed }
         if petRect.contains(p) { return .pet }
         if renameRect.contains(p) { return .rename }
