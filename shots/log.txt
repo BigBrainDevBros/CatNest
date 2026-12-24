@@ -1,0 +1,52 @@
+[CatNest] 读取存档：Probe♂，陪伴 不到 1 分钟，大小 100%
+[CatNest] 帧率 → 60 fps
+[CatNest] 通知：没有允许
+[CatNest] 📔 冬日暖窗边，猫咪们送上了 10 条季节小鱼干
+[CatNest] 通知没约上：Notifications are not allowed for this application
+[CatNest] 落在窗口 24 的顶边上 (y=681)
+[CatNest] airborne → loafing
+[CatNest] 帧率 → 20 fps
+[CatNest] 帧率 → 60 fps
+[CatNest] 帧率 → 20 fps
+[CatNest] 帧率 → 30 fps
+[CatNest] 帧率 → 20 fps
+[CatNest] 帧率 → 0 fps
+[CatNest] 打开全屏小屋
+[CatNest] 帧率 → 20 fps
+[CatNest] 窗口不见了（关闭 / 最小化 / 切换了桌面）→ 掉下去
+[CatNest] loafing → airborne
+[CatNest] 帧率 → 60 fps
+[CatNest] 进到小屋里了 (0.0, 0.0, 1024.0, 768.0)
+[CatNest] airborne → sitting
+[CatNest] 帧率 → 20 fps
+[CatNest] sitting → walking(targetX: 510.0)
+[CatNest] 帧率 → 60 fps
+[CatNest] walking(targetX: 510.0) → sitting
+[CatNest] Probe 歪头好奇
+[CatNest] sitting → acting(CatNestLib.Act.headTilt)
+[CatNest] 帧率 → 30 fps
+PROBE 1-mouse-middle: open=true front=true away=false paused=false running=true roomFrame=Optional((0.0, 0.0, 1024.0, 768.0)) screen=(0.0, 0.0, 1024.0, 768.0) visible=(0.0, 0.0, 1024.0, 768.0) cat=(510.0, 72.0) layers=[26,4,3,3,3,3,3,3,3,0,0] frontApp=CatNest
+[CatNest] acting(CatNestLib.Act.headTilt) → sitting
+[CatNest] 帧率 → 20 fps
+[CatNest] 检查更新：已经是最新版 0.9.5
+[CatNest] sitting → walking(targetX: 286.57446844101037)
+[CatNest] 帧率 → 60 fps
+PROBE 2-mouse-top: open=true front=true away=false paused=false running=true roomFrame=Optional((0.0, 0.0, 1024.0, 768.0)) screen=(0.0, 0.0, 1024.0, 768.0) visible=(0.0, 0.0, 1024.0, 768.0) cat=(482.10158116666526, 72.0) layers=[26,4,3,3,3,3,3,3,3,0,0] frontApp=CatNest
+[CatNest] walking(targetX: 286.57446844101037) → walking(targetX: 599.7288962812395)
+PROBE 3-mouse-back: open=true front=true away=false paused=false running=true roomFrame=Optional((0.0, 0.0, 1024.0, 768.0)) screen=(0.0, 0.0, 1024.0, 768.0) visible=(0.0, 0.0, 1024.0, 768.0) cat=(395.68779669101036, 72.0) layers=[26,4,3,3,3,3,3,3,3,0,0] frontApp=CatNest
+[CatNest] 帧率 → 0 fps
+[CatNest] 帧率 → 60 fps
+[CatNest] 关上全屏小屋
+[CatNest] 脚下没有 Dock 了 → 掉到屏幕底部
+[CatNest] walking(targetX: 599.7288962812395) → airborne
+[CatNest] 打开游乐场
+[CatNest] 起跳！目标 (396, 113)
+[CatNest] airborne → sitting
+[CatNest] 帧率 → 20 fps
+[CatNest] sitting → walking(targetX: 342.79999999999995)
+[CatNest] 帧率 → 60 fps
+[CatNest] Probe 回小房子睡觉
+[CatNest] walking(targetX: 342.79999999999995) → sleeping
+[CatNest] 帧率 → 4 fps
+[CatNest] 帧率 → 30 fps
+PROBE 4-playground: open=false front=false away=false paused=false running=true roomFrame=nil screen=(0.0, 0.0, 1024.0, 768.0) visible=(0.0, 62.0, 1024.0, 681.0) cat=(342.79999999999995, 113.0) layers=[25,8,4,3,3,3,3,3,3,3,0] frontApp=CatNest
