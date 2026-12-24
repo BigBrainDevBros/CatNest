@@ -61,6 +61,14 @@ enum CritterRules {
         }
     }
 
+    /// 整理模式：少飞、少走、少睡，别的照常
+    static func neat(_ o: (Double, Critter.Act)) -> (Double, Critter.Act) {
+        switch o.1 {
+        case .fly, .move, .sleep: return (o.0 * 0.2, o.1)
+        default: return o
+        }
+    }
+
     /// 飞一段要多久（秒），p 是飞到哪了（0...1）时在直线上面多高
     static func flightTime(distance: Double) -> Double { min(4, max(0.5, distance / 230)) }
     static func flightArc(_ p: Double, distance: Double) -> Double {
@@ -174,7 +182,7 @@ final class Critter: PixelMouseHandler {
     }
 
     var isHungry: Bool { fullness < 0.3 }
-    private var isCalm: Bool { room.loop?.calmMode == true || room.neatMode }      // 整理模式也待在家里
+    private var isCalm: Bool { room.loop?.calmMode == true && !room.neatMode }      // 整理模式里醒着
     private var onGround: Bool { if case .ground = place { return true } else { return false } }
 
     /// 在屏幕上实际占的范围
@@ -326,9 +334,14 @@ final class Critter: PixelMouseHandler {
             goHome(then: .sleep, now)
             return
         }
+        // 整理模式：大多待在笼子里，醒着，偶尔出来转一转
+        if room.neatMode, place != .home, spot(.home) != nil, Double.random(in: 0..<1) < 0.6 {
+            goHome(then: .idle, now)
+            return
+        }
         let hour = Calendar.current.component(.hour, from: Date())
         let ctx = CritterRules.Context(calm: isCalm, daytime: hour >= 7 && hour < 20, onGround: onGround)
-        let options = CritterRules.weights(kind, ctx).map { (recentActs.contains($0.1) ? $0.0 * 0.4 : $0.0, $0.1) }
+        let options = CritterRules.weights(kind, ctx).map { room.neatMode ? CritterRules.neat($0) : $0 }.map { (recentActs.contains($0.1) ? $0.0 * 0.4 : $0.0, $0.1) }
         let chosen = pick(options)
         recentActs.append(chosen)
         if recentActs.count > 3 { recentActs.removeFirst() }
@@ -433,6 +446,7 @@ final class Critter: PixelMouseHandler {
 
     // MARK: - 去游乐屋、右键面板上的按钮（见 Playhouse.swift）
 
+    var isNapping: Bool { act == .sleep }
     var isFreeToPlay: Bool {
         guard placed, onGround || place == .home else { return false }
         return act == .idle || act == .groom
@@ -461,7 +475,7 @@ final class Critter: PixelMouseHandler {
         case .fly: want = .fly
         case .rest: want = kind == .bird ? .sing : .groom
         case .slide: want = .happy
-        case .sleep: want = .sleep
+        case .stay: want = .idle
         }
         if act != want { set(want, now, 60) }
     }

@@ -124,7 +124,7 @@ extension CatController {
             setActivity(.sitting, now, duration: 30)
             return
         }
-        if neatActivity(now) { return }     // 整理模式：去自己的位置睡觉（见 NeatBeds.swift）
+        if neatActivity(now) { return }     // 整理模式：待在自己的位置，少走动（见 NeatBeds.swift）
         var options: [(Double, Choice)]
         let diurnal = diurnalFactors()
         let isCalm = loop?.calmMode == true

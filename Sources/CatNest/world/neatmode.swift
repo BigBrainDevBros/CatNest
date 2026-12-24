@@ -10,9 +10,25 @@ import CoreGraphics
 import QuartzCore
 #endif
 
-/// 整理模式：建筑往两边归位、玩具收进柜子，宠物都走回自己的家待着；关掉以后放回原样。
+/// 整理模式：建筑往两边归位、玩具收进柜子，宠物都待在自己的位置附近，醒着、少走动，困了才睡；关掉以后放回原样。
 /// 两种开法：菜单里的"整理模式"（一直开着，直到你关掉），和"学习时整洁模式"（只在学习的 25 分钟里）
 enum NeatRules {
+    /// 整理模式里接下来干嘛
+    enum Next: Equatable { case idle, stroll, goHome, sleep }
+
+    /// 醒着的时候大多待在自己的位置上，偶尔出来走一小段再回去；真的困了才睡。roll：0...1 的随机数
+    static func next(atPlace: Bool, sleepy: Bool, roll: Double) -> Next {
+        if atPlace { return sleepy ? .sleep : (roll < 0.1 ? .stroll : .idle) }
+        return sleepy || roll < 0.6 ? .goHome : .idle
+    }
+
+    /// 没有精力值的宠物（老虎、蛇）困不困：白天不睡，夜里偶尔打个盹
+    static func dozy(hour: Int, roll: Double) -> Bool { roll < (hour >= 8 && hour < 21 ? 0 : 0.012) }
+
+    @MainActor static func dozy() -> Bool {
+        dozy(hour: Calendar.current.component(.hour, from: Date()), roll: .random(in: 0..<1))
+    }
+
     /// x 在地面上的比例（最左 0，最右 1），和反过来
     static func fraction(of x: CGFloat, on g: Floor) -> CGFloat {
         g.maxX > g.minX ? (x - g.minX) / (g.maxX - g.minX) : 0.5
