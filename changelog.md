@@ -13,11 +13,11 @@ All notable changes, features, and fixes for this project are documented in this
 ### Changed
 
 - **Tidy Mode (`Sources/CatNest/world/neatbeds.swift`, `Sources/CatNest/world/playhouse.swift`)**: Every sleeping place now holds one pet. Extra cats sleep on the cat tree, then in the Playhouse; only when everything is full do pets sleep on the open floor, spaced apart. Outside Tidy Mode, dog beds and tiger dens also hold one pet each.
-- **Fullscreen Room (`Sources/CatNest/world/fullscreenroom.swift`, `Sources/CatNest/platform/winorder.swift`)**: Other windows can now sit on top of the room, and switching apps no longer closes it. Click any visible part to bring it back to the front, or use the ✕ button to leave. It still closes when another app goes fullscreen on Mac.
+- **Fullscreen Room (`Sources/CatNest/world/fullscreenroom.swift`, `Sources/CatNest/platform/winorder.swift`)**: Other windows can now sit on top of the room, and switching apps no longer closes it. Click any visible part to bring it back to the front, or use the exit button to leave. It still closes when another app goes fullscreen on Mac.
 
 ### Fixed
 
-- The study clock no longer covers the room's ✕ button.
+- The study clock no longer covers the exit button of the room.
 
 ---
 
