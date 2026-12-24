@@ -12,7 +12,8 @@ extension AppDelegate {
             let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "\(dir)/\(n).png"]; try? p.run()
         }
         after(8) { snap("1-desktop"); self.toggleFullscreenRoom() }
-        after(17) { snap("2-room") }
+        after(17) { snap("2-room"); self.openSettings() }
+        after(19) { snap("2b-settings") }
         after(20) { NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.finder" }?.activate(options: [.activateIgnoringOtherApps, .activateAllWindows]) }
         after(27) { snap("3-away"); print("PROBE menu: \(self.roomMenuAction().title)"); self.toggleFullscreenRoom() }
         after(35) { snap("4-back"); self.toggleFullscreenRoom() }
