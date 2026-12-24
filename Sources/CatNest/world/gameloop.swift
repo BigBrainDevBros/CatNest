@@ -21,8 +21,12 @@ final class GameLoop: NSObject {
     var pausedForDisplaySleep = false { didSet { refresh() } }
     var pausedForFullscreen = false { didSet { refresh() } }
     var pausedForWorkflow = false { didSet { refresh() } }
+    /// 全屏小屋正在进出场，或者开着但你在别的空间
+    var pausedForRoom = false { didSet { if pausedForRoom != oldValue { refresh() } } }
+    /// 宠物和东西现在都不显示
+    var hidesEverything: Bool { hiddenByUser || pausedForFullscreen || pausedForWorkflow || pausedForRoom }
     var calmMode = false { didSet { refreshTimer() } }
-    var isRunning: Bool { started && !hiddenByUser && !pausedForDisplaySleep && !pausedForFullscreen && !pausedForWorkflow }
+    var isRunning: Bool { started && !pausedForDisplaySleep && !hidesEverything }
     private var started = false
 
     /// 陪伴时钟现在的读数（秒），用来判断猫爸猫妈"休息够了没有"
@@ -120,7 +124,7 @@ final class GameLoop: NSObject {
         guard started else { return }
         let now = CACurrentMediaTime()
         lastTick = now
-        room.hidden = hiddenByUser || pausedForFullscreen || pausedForWorkflow
+        room.hidden = hidesEverything
         room.render(now: now)
         cats.forEach { $0.render(now: now) }
         refreshTimer(now)

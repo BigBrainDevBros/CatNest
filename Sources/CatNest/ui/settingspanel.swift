@@ -59,6 +59,7 @@ final class SettingsPanelController: NSWindowController {
         )
         win.title = L10n.tr("CatNest Settings", "CatNest 设置", "CatNest 設定")
         win.isReleasedWhenClosed = false
+        win.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]     // 小屋开着时也能直接打开
         super.init(window: win)
         buildUI()
     }

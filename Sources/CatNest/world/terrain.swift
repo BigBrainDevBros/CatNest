@@ -78,6 +78,8 @@ enum Desk {
     /// 全屏小屋开着的那块屏幕（见 FullscreenRoom.swift）；nil = 没开。
     /// 开着的时候，地面是小屋的地板，整条屏幕都能走
     static var roomFrame: CGRect?
+    /// 小屋地板的高度（Mac 的全屏空间里没有 Dock，自己定一个）；nil = 任务栏上沿
+    static var roomFloorY: CGFloat?
     /// 游乐场窗口里的"地面"（见 Playground.swift）：minY = 草地顶，minX / maxX = 两边的围栏；nil = 没开。
     /// 开着的时候，所有宠物、建筑、玩具都住在里面，桌面上空出来
     static var playgroundFloor: CGRect?
@@ -156,8 +158,9 @@ extension Terrain {
             // 游乐场：不管在哪块屏幕上，地面都是院子里的草地（大家会跳进去）
             return Terrain(floorY: p.minY, minX: p.minX, maxX: p.maxX, dock: nil)
         }
-        if let room = Desk.roomFrame, room == f {
-            // 全屏小屋：地板就在 Dock / 任务栏的上沿，左右整条都能走
+        if let room = Desk.roomFrame, f.contains(room) {
+            // 全屏小屋：左右整条都能走
+            if let y = Desk.roomFloorY { return Terrain(floorY: y, minX: room.minX, maxX: room.maxX, dock: nil) }
             return Terrain(floorY: vf.minY, minX: vf.minX, maxX: vf.maxX, dock: nil)
         }
         var dock: CGRect?

@@ -10,8 +10,9 @@ import CoreGraphics
 import QuartzCore
 #endif
 
-// 全屏小屋：一个铺满屏幕的无边框窗口，画一间温馨的像素小屋（墙纸、大窗户、地毯、地板）。
-// 它就是一扇普通窗口：别的 App 的窗口可以叠在它上面，点一下小屋露出来的地方它又回到前面。
+// 全屏小屋：一间温馨的像素小屋（墙纸、大窗户、地毯、地板）。
+// Mac：系统的原生全屏，自己占一个独立的空间，不盖桌面（见 RoomSpace.swift）。
+// Windows：一扇铺满屏幕的普通窗口，别的程序的窗口可以叠在它上面。
 // 宠物照样住在自己的小窗口里，踩着小屋的地板走。
 // 窗外的天色跟着真实时间变（清晨、白天、傍晚、夜里有星星），所以一分钟才看一次要不要重画。
 // 按 Esc、点右上角的"退出"、或者在菜单里再点一次，就关掉。
@@ -140,55 +141,42 @@ func mixHex(_ a: UInt32, _ b: UInt32, _ t: Double) -> UInt32 {
     return ch(16) | ch(8) | ch(0)
 }
 
-#if canImport(AppKit) && !WINSHIM
-/// Mac 上的小屋窗口：要能接收键盘（Esc），所以允许成为"键盘焦点窗口"
-private final class RoomWindow: NSWindow {
-    var onEscape: (() -> Void)?
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-    override func keyDown(with event: NSEvent) {
-        if event.keyCode == 53 { onEscape?() } else { super.keyDown(with: event) }
-    }
-    override func cancelOperation(_ sender: Any?) { onEscape?() }
-    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
-}
-#endif
-
 /// 全屏小屋的窗口
 @MainActor
 final class FullscreenRoomController {
     /// 窗口层级：和普通窗口一样（0），所以能被别的窗口盖住；宠物（3 起）在它上面
     static let level = NSWindow.Level(rawValue: 0)
 
-    var onExit: (@MainActor () -> Void)?
+    var onEntered: (@MainActor () -> Void)?     // 小屋摆好了，宠物可以进来
+    var onLeaving: (@MainActor () -> Void)?     // 开始退出
+    var onClosed: (@MainActor () -> Void)?      // 关好了
+    var onResized: (@MainActor () -> Void)?
+    var onSpaceChange: (@MainActor () -> Void)?     // 你切走了 / 切回来了
+    #if canImport(AppKit) && !WINSHIM
+    private let window: RoomWindow
+    #else
     private let window: NSWindow
+    #endif
     private let view: RoomView
     private var timer: Timer?
     private var keyMonitor: Any?
-    let screenFrame: CGRect
-    /// 什么时候打开的（刚打开的一小会儿里，别的 App 还在前台，不算"你切走了"）
-    private(set) var openedAt = Date.distantFuture
+    private let screenFrame: CGRect
 
     init(screen: NSScreen, theme: RoomTheme) {
         screenFrame = screen.frame
         #if canImport(AppKit) && !WINSHIM
-        let frame = screen.frame                // Mac：整块屏幕（菜单栏和 Dock 本来就在更高的层，照样看得见、点得到）
+        window = RoomWindow(screen: screen)     // Mac：系统的全屏空间，进去以后没有 Dock 和菜单栏
+        view = RoomView(frame: NSRect(origin: .zero, size: screen.frame.size))
+        view.floorLine = Self.floorHeight
+        view.topInset = 32                      // 鼠标碰到顶边时会滑出标题栏，别让它压住"退出"
         #else
         let frame = screen.visibleFrame         // Windows：不盖住任务栏，托盘图标一直点得到
-        #endif
-        view = RoomView(frame: NSRect(origin: .zero, size: frame.size))
-        view.floorLine = screen.visibleFrame.minY - frame.minY
-        view.topInset = frame.maxY - screen.visibleFrame.maxY
-        let dockMid = DockLocator.dockFrame().map { $0.midX - frame.minX }
-        view.windowCenterX = dockMid ?? frame.width / 2
-        view.theme = theme
-        #if canImport(AppKit) && !WINSHIM
-        let w = RoomWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        w.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-        window = w
-        #else
         window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        view = RoomView(frame: NSRect(origin: .zero, size: frame.size))
+        view.floorLine = 0
         #endif
+        view.windowCenterX = view.frame.width / 2
+        view.theme = theme
         window.level = Self.level
         window.isOpaque = true
         window.hasShadow = false
@@ -196,10 +184,59 @@ final class FullscreenRoomController {
         window.isReleasedWhenClosed = false
         window.ignoresMouseEvents = false
         window.contentView = view
-        window.setFrame(frame, display: false)
-        view.onExit = { [weak self] in self?.onExit?() }
+        view.onExit = { [weak self] in self?.close() }
         #if canImport(AppKit) && !WINSHIM
-        w.onEscape = { [weak self] in self?.onExit?() }
+        window.onEntered = { [weak self] in
+            self?.relayout()
+            self?.onEntered?()
+        }
+        window.onLeaving = { [weak self] in self?.onLeaving?() }
+        window.onClosed = { [weak self] in
+            self?.stopWatching()
+            self?.onClosed?()
+        }
+        window.onResized = { [weak self] in
+            self?.relayout()
+            self?.onResized?()
+        }
+        window.onSeenChange = { [weak self] in self?.onSpaceChange?() }
+        #else
+        window.setFrame(frame, display: false)
+        #endif
+    }
+
+    /// Mac：宠物脚下留多高的地板（全屏空间里没有 Dock）
+    static let floorHeight: CGFloat = 72
+
+    /// 小屋占的范围（屏幕坐标）。带刘海的 MacBook 上，全屏窗口不盖最上面那一条
+    var frame: CGRect {
+        #if canImport(AppKit) && !WINSHIM
+        return window.frame.intersection(screenFrame)
+        #else
+        return screenFrame
+        #endif
+    }
+
+    private func relayout() {
+        view.windowCenterX = view.bounds.width / 2
+        view.needsDisplay = true
+    }
+
+    /// 你现在看着的是不是小屋（Mac：切到别的空间就不是了）
+    var isInFront: Bool {
+        #if canImport(AppKit) && !WINSHIM
+        return window.phase == .inside && window.isSeen
+        #else
+        return true
+        #endif
+    }
+
+    /// 小屋开着、但你在别的空间
+    var isAway: Bool {
+        #if canImport(AppKit) && !WINSHIM
+        return window.phase == .inside && !window.isSeen
+        #else
+        return false
         #endif
     }
 
@@ -207,30 +244,51 @@ final class FullscreenRoomController {
     var windowCenterX: CGFloat { window.frame.minX + view.windowRect.midX }
 
     func show() {
-        openedAt = Date()
         view.refreshSky()
-        #if canImport(AppKit) && !WINSHIM
-        NSApp.activate(ignoringOtherApps: true)        // 要收到 Esc，得先到前台
-        window.makeKeyAndOrderFront(nil)
-        // 万一键盘焦点不在小屋上（比如点了菜单）：App 在前台时按 Esc 也能关
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard event.keyCode == 53 else { return event }
-            MainActor.assumeIsolated { self?.onExit?() }
-            return nil
-        }
-        #else
-        window.orderFrontRegardless()
-        #endif
         // 天色变得很慢：一分钟看一次就够了，没变就不重画
         timer = makeTimer(60, tolerance: 10) { [weak self] in self?.view.refreshSky() }
+        #if canImport(AppKit) && !WINSHIM
+        // 点过菜单以后键盘焦点可能不在小屋上：没有别的窗口在用键盘时，按 Esc 也能关
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == 53 else { return event }
+            let mine = MainActor.assumeIsolated { () -> Bool in
+                guard let self, event.window == nil || event.window === self.window else { return false }
+                self.close()
+                return true
+            }
+            return mine ? nil : event
+        }
+        window.enter()
+        #else
+        window.orderFrontRegardless()
+        onEntered?()
+        #endif
+    }
+
+    /// 从别的空间切回小屋
+    func comeBack() {
+        #if canImport(AppKit) && !WINSHIM
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        #endif
     }
 
     func close() {
+        #if canImport(AppKit) && !WINSHIM
+        window.leave()
+        #else
+        onLeaving?()
+        stopWatching()
+        window.orderOut(nil)
+        onClosed?()
+        #endif
+    }
+
+    private func stopWatching() {
         timer?.invalidate()
         timer = nil
         if let m = keyMonitor { NSEvent.removeMonitor(m) }
         keyMonitor = nil
-        window.orderOut(nil)
     }
 
     func apply(decor: Set<RoomDecor>) { view.decor = decor }
@@ -687,16 +745,19 @@ final class RoomView: NSView {
 extension AppDelegate {
     var isRoomOpen: Bool { fullscreenRoom != nil }
 
-    /// 菜单里的"全屏小屋"开关
+    /// 菜单里的"全屏小屋"开关。小屋开着、你在别的空间时：点一下回到小屋
     func roomMenuAction() -> MenuAction {
-        MenuAction(title: L10n.tr("Fullscreen Room", "全屏小屋", "全螢幕小屋"), checked: isRoomOpen,
-                   enabled: !awaitingStarter, symbol: "house") { [unowned self] in
+        let away = fullscreenRoom?.isAway == true
+        return MenuAction(title: away ? L10n.tr("Back to Fullscreen Room", "回到全屏小屋", "回到全螢幕小屋")
+                                      : L10n.tr("Fullscreen Room", "全屏小屋", "全螢幕小屋"),
+                          checked: isRoomOpen, enabled: !awaitingStarter, symbol: "house") { [unowned self] in
             self.toggleFullscreenRoom()
         }
     }
 
     func toggleFullscreenRoom() {
-        if isRoomOpen { closeFullscreenRoom() } else { openFullscreenRoom() }
+        guard let r = fullscreenRoom else { openFullscreenRoom(); return }
+        if r.isAway { r.comeBack() } else { r.close() }
     }
 
     /// 小屋开在有 Dock 的那块屏幕上（柜子、碗都在那里）
@@ -714,40 +775,67 @@ extension AppDelegate {
         infoPanel.close()
         shop.close()
         let r = FullscreenRoomController(screen: screen, theme: save.activeTheme ?? .classicWood)
-        r.onExit = { [unowned self] in self.closeFullscreenRoom() }
         r.apply(decor: shownDecor)
+        r.onEntered = { [unowned self] in self.roomEntered() }
+        r.onLeaving = { [unowned self] in self.loop.pausedForRoom = true }
+        r.onClosed = { [unowned self] in self.roomClosed() }
+        r.onResized = { [unowned self] in self.roomResized() }
+        r.onSpaceChange = { [unowned self] in self.roomCheckSpace() }
         fullscreenRoom = r
-        Desk.roomFrame = screen.frame           // 地面变成小屋的地板（见 Terrain.swift）
-        r.show()
-        if save.userHidden { setUserHidden(false) }
+        loop.pausedForRoom = true               // 进场动画的时候宠物先不出来
         Log.debug("打开全屏小屋")
-        loop.requestFrame()
-        room.requestFrame()
+        r.show()
         statusBar.refresh()
+    }
+
+    private func roomEntered() {
+        guard let r = fullscreenRoom else { return }
+        roomResized()
+        if save.userHidden { setUserHidden(false) }
+        checkFullscreen()
+        room.requestFrame()
+        Log.debug("进到小屋里了 \(r.frame)")
         after(1.2) { [weak self] in self?.gatherAtRoomWindow() }     // 大家先凑到窗边看看外面
     }
 
-    func closeFullscreenRoom() {
+    /// 地面变成小屋的地板（见 Terrain.swift）
+    private func roomResized() {
         guard let r = fullscreenRoom else { return }
+        Desk.roomFrame = r.frame
+        #if canImport(AppKit) && !WINSHIM
+        Desk.roomFloorY = r.frame.minY + FullscreenRoomController.floorHeight
+        #endif
+        loop.requestFrame()
+    }
+
+    /// then：小屋关好以后再做的事（Mac 上退出全屏有一段动画）
+    func closeFullscreenRoom(then next: (@MainActor () -> Void)? = nil) {
+        guard let r = fullscreenRoom else { next?(); return }
+        if let next { afterRoomCloses = next }
         r.close()
+    }
+
+    private func roomClosed() {
         fullscreenRoom = nil
         Desk.roomFrame = nil                    // 地面变回 Dock；走远了的宠物会自己走回来
+        Desk.roomFloorY = nil
+        loop.pausedForRoom = false
         Log.debug("关上全屏小屋")
         checkFullscreen()
         loop.requestFrame()
         statusBar.refresh()
+        let next = afterRoomCloses
+        afterRoomCloses = nil
+        next?()
     }
 
-    /// 别的 App 到了前台：它的窗口叠在小屋上面就行，小屋不用关。
-    /// 只有它把整块屏幕全屏占了（看视频、玩游戏），才把小屋收起来（只在 Mac 上）
-    func roomCheckFrontApp() {
-        #if canImport(AppKit) && !WINSHIM
-        guard let r = fullscreenRoom, Date().timeIntervalSince(r.openedAt) > 1.5,
-              let front = NSWorkspace.shared.frontmostApplication,
-              front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
-              WindowScanner.fullscreenScreens().contains(where: { $0.frame == r.screenFrame }) else { return }
-        closeFullscreenRoom()
-        #endif
+    /// 切到别的空间：宠物留在小屋里，不跟出来盖住你的桌面；切回来再动
+    func roomCheckSpace() {
+        guard let r = fullscreenRoom else { return }
+        let paused = !r.isInFront
+        guard loop.pausedForRoom != paused else { return }
+        loop.pausedForRoom = paused
+        statusBar.refresh()
     }
 
     // MARK: - 凑到窗边看外面
@@ -764,63 +852,5 @@ extension AppDelegate {
     func gatherAtRoomWindow() {
         guard let r = fullscreenRoom else { return }
         gatherPets(at: r.windowCenterX, spacing: 70, then: .look)
-    }
-}
-
-/// 宠物们凑到一个地方以后做什么
-enum GatherPose { case look, sit, sleep }
-
-extension AppDelegate {
-    /// 让闲着、在地上的宠物都走到 x 附近，一个挨一个排开。睡着的、正忙的不打扰
-    func gatherPets(at x: CGFloat, spacing: CGFloat, then pose: GatherPose, includeBusy: Bool = false) {
-        let now = CACurrentMediaTime()
-        var slot = 0
-        func offset() -> CGFloat {
-            // 0, -1, +1, -2, +2 ... 个位置
-            let n = (slot + 1) / 2
-            let side: CGFloat = slot % 2 == 0 ? 1 : -1
-            slot += 1
-            return side * CGFloat(n) * spacing
-        }
-        for cat in cats where cat.isShowing && !cat.isLeaving && canBeCalled(cat, includeBusy: includeBusy) {
-            let tx = x + offset()
-            cat.dropPlans()
-            cat.cleanupPlay()
-            cat.walk(to: tx, now)
-            // 走到了：面朝中间坐下（借用"好奇点"：到了以后坐着看它）
-            cat.pendingAttraction = Attraction(id: "gather", x: x, kind: .watch, weight: 0, onVisit: { c in
-                guard pose == .sleep else { return }
-                // 到了以后它会先坐下；等它坐好，再躺下睡
-                after(0.1) {
-                    guard c.activity == .sitting || c.activity == .acting(.headTilt) || c.activity == .acting(.pawBat) else { return }
-                    c.actQueue = []
-                    c.setActivity(.sleeping, CACurrentMediaTime(), duration: .random(in: 90...150))
-                    c.requestFrame()
-                }
-            })
-        }
-        for dog in dogs where !dog.isVisitor || includeBusy {
-            guard dog.isAvailableForSocial || (includeBusy && !dog.isOut && dog.act != .dragged && dog.act != .falling) else { continue }
-            let tx = x + offset()
-            let act: Dog.Act
-            switch pose {
-            case .look: act = .headTilt
-            case .sit: act = .wagSit
-            case .sleep: act = .sleep
-            }
-            let duration: Double = pose == .sleep ? .random(in: 60...120) : 8
-            dog.walkToSocial(x: tx, then: act, faceLeft: x < tx, duration: duration, now: now)
-        }
-        room.requestFrame()
-    }
-
-    /// 这只猫现在能不能被叫过来：在地上、没被拎着、没在吃、没在睡（includeBusy：在玩的也叫）
-    func canBeCalled(_ cat: CatController, includeBusy: Bool) -> Bool {
-        guard case .ground = cat.surface, !cat.inCondo else { return false }
-        switch cat.activity {
-        case .sitting, .licking, .loafing, .walking, .acting: return true
-        case .playing, .rolling: return includeBusy
-        default: return false
-        }
     }
 }
