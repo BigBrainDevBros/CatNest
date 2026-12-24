@@ -8,6 +8,14 @@ All notable changes, features, and fixes for this project are documented in this
 
 ---
 
+## [0.9.2] - 2026-12-24
+
+### Added
+
+- **Pet Calls (`Sources/CatNest/world/petcalls.swift`, `Sources/CatNest/app/apppetcalls.swift`, `Sources/CatNest/platform/winsound.swift`, `tests/catnesttests/petcalltests.swift`)**: Once in a while a pet meows, barks or chirps, always for a reason: no water, no food, hungry, wants a walk or feels lonely. A small bubble says why. Calls are at least 40 minutes apart, and silent at night, in calm mode and while studying. Turn them off in the paw menu under Display. Sounds are synthesized in code and work on Windows too.
+
+---
+
 ## [0.9.1] - 2026-12-23
 
 ### Added
