@@ -1,0 +1,24 @@
+name: Room Probe
+on:
+  push:
+    branches: [test/room-space]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./scripts/build-app.sh || ls build
+      - name: Drive the room
+        run: |
+          mkdir -p shots "$HOME/Library/Application Support/CatNest"
+          echo '{"version":1,"name":"Probe","tutorialDone":true,"fish":500,"language":"zh-Hans"}' > "$HOME/Library/Application Support/CatNest/save.json"
+          open "$HOME"; sleep 2
+          CATNEST_PROBE="$PWD/shots" build/CatNest.app/Contents/MacOS/CatNest --debug > shots/log.txt 2>&1 &
+          sleep 62; kill %1 || true
+          cat shots/log.txt; ls -la shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }

@@ -186,6 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupInteractions()             // 激光笔、拍照、全屏小屋……（见 AppInteractions.swift）
 
         loop.start()
+        startProbe()
         if options.debugCabinet { room.runCabinetDemo() }
         if options.debugTreat { room.treats.runDemo() }
         if options.debugKibble { room.treats.runKibbleDemo() }
