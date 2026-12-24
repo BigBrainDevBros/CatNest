@@ -18,7 +18,7 @@ final class NeatModeTests: XCTestCase {
         XCTAssertEqual(out[b.cats[1]], .tree(7))
         XCTAssertEqual(out[b.cats[9]], .upstairs(0))
         XCTAssertEqual(out[b.tigers[1]], .downstairs)
-        XCTAssertEqual(out[b.dogs[0]], .dogHouse)
+        XCTAssertEqual(out[b.dogs[0]], .dogHouse(0))
         XCTAssertEqual(out[b.dogs[1]], .home)
         for group in [b.cats, b.dogs, b.tigers, b.snakes] {
             let beds = group.compactMap { out[$0] }
@@ -38,19 +38,30 @@ final class NeatModeTests: XCTestCase {
         XCTAssertLessThan(NeatBeds.floorX(9, of: 10, from: 0, to: 100, step: 120), 100)
     }
 
+    /// 醒着的不睡觉，只是少走动；困了才睡
+    func testAwakePetsStayPutInsteadOfSleeping() {
+        let rolls = stride(from: 0.0, to: 1.0, by: 0.01)
+        let awake = rolls.map { NeatRules.next(atPlace: true, sleepy: false, roll: $0) }
+        XCTAssertFalse(awake.contains(.sleep))
+        XCTAssertEqual(awake.filter { $0 == .stroll }.count, 10)
+        XCTAssertTrue(rolls.allSatisfy { NeatRules.next(atPlace: true, sleepy: true, roll: $0) == .sleep })
+        XCTAssertTrue(rolls.allSatisfy { NeatRules.next(atPlace: false, sleepy: true, roll: $0) == .goHome })
+        XCTAssertLessThan(rolls.filter { NeatRules.dozy(hour: 12, roll: $0) }.count, rolls.filter { NeatRules.dozy(hour: 23, roll: $0) }.count)
+    }
+
     func testWidestGapIsBetweenBuildings() {
         let g = NeatBeds.widestGap([(700, 900), (0, 200), (150, 300)], minX: 0, maxX: 1000)
         XCTAssertEqual(g.0, 300); XCTAssertEqual(g.1, 700)
     }
 
-    /// 在游乐屋睡觉：每一段接得上，走到自己的位置就一直睡；醒了走出去
+    /// 在游乐屋待着：每一段接得上，走到自己的位置就不动了；之后走出去
     func testSleepoverPathIsContinuous() {
         for bed in [NeatBed.upstairs(0), .upstairs(1), .downstairs] {
-            let go = PlayTour.sleepLegs(bed, start: -36), back = PlayTour.wakeLegs(bed)
+            let go = PlayTour.stayLegs(bed, start: -36), back = PlayTour.leaveLegs(bed)
             for legs in [go, back] {
                 for (a, c) in zip(legs, legs.dropFirst()) { XCTAssertEqual(a.to, c.from) }
             }
-            XCTAssertEqual(PlayTour.spot(go, at: 5000)?.motion, .sleep)
+            XCTAssertEqual(PlayTour.spot(go, at: 5000)?.motion, .stay)
             XCTAssertEqual(PlayTour.spot(go, at: 5000)?.at, back.first?.from)
             XCTAssertEqual(back.last?.to, SIMD2(PlayTour.exitX, 0))
         }

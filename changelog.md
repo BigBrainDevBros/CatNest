@@ -8,6 +8,18 @@ All notable changes, features, and fixes for this project are documented in this
 
 ---
 
+## [0.9.4] - 2026-12-24
+
+### Changed
+
+- **Tidy Mode (`Sources/CatNest/world/neatmode.swift`, `Sources/CatNest/world/neatbeds.swift`)**: Pets no longer go to sleep when it turns on. They stay awake at their own places, sit, lie down, groom and look around, and only walk less. They sleep there when they are actually tired.
+
+### Fixed
+
+- "Go Home" for dogs and snakes walks them home again instead of letting them sleep on the spot.
+
+---
+
 ## [0.9.3] - 2026-12-24
 
 ### Added

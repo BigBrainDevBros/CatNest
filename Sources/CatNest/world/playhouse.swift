@@ -22,7 +22,7 @@ import QuartzCore
 enum TourStyle { case climber, ground, flyer }
 
 /// 这一段在干什么（宠物按它换姿势）
-enum TourMotion: Equatable { case walk, climb, rest, slide, fly, sleep }
+enum TourMotion: Equatable { case walk, climb, rest, slide, fly, stay }
 
 /// 玩一圈的一段路。坐标：从房子正中间往右几格、离地几格
 struct TourLeg: Equatable {
@@ -81,22 +81,22 @@ enum PlayTour {
         }
     }
 
-    /// 整理模式里来睡觉：走到自己的位置，一直睡到被叫起来
-    static func sleepLegs(_ bed: NeatBed, start: Double) -> [TourLeg] {
+    /// 整理模式里：走到自己的位置，一直待着
+    static func stayLegs(_ bed: NeatBed, start: Double) -> [TourLeg] {
         let seat = bedSeat(bed)
         func leg(_ m: TourMotion, _ a: SIMD2<Double>, _ b: SIMD2<Double>, _ speed: Double) -> TourLeg {
             let d = b - a
             return TourLeg(motion: m, from: a, to: b, seconds: max(0.05, (d.x * d.x + d.y * d.y).squareRoot() / speed))
         }
-        let sleep = TourLeg(motion: .sleep, from: seat, to: seat, seconds: 1e9)
+        let stay = TourLeg(motion: .stay, from: seat, to: seat, seconds: 1e9)
         let door = SIMD2(start, 0)
-        guard seat.y > 0 else { return [leg(.walk, door, seat, walkSpeed), sleep] }
+        guard seat.y > 0 else { return [leg(.walk, door, seat, walkSpeed), stay] }
         let a = SIMD2(ladderX, 0), b = SIMD2(ladderX, floorY)
-        return [leg(.walk, door, a, walkSpeed), leg(.climb, a, b, climbSpeed), leg(.walk, b, seat, walkSpeed), sleep]
+        return [leg(.walk, door, a, walkSpeed), leg(.climb, a, b, climbSpeed), leg(.walk, b, seat, walkSpeed), stay]
     }
 
-    /// 睡醒了出去：二楼的坐滑梯下来
-    static func wakeLegs(_ bed: NeatBed) -> [TourLeg] {
+    /// 待够了出去：二楼的坐滑梯下来
+    static func leaveLegs(_ bed: NeatBed) -> [TourLeg] {
         let seat = bedSeat(bed), exit = SIMD2(exitX, 0)
         func walk(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> TourLeg {
             TourLeg(motion: .walk, from: a, to: b, seconds: max(0.05, abs(b.x - a.x) / walkSpeed))
@@ -140,8 +140,10 @@ protocol PlayGuest: AnyObject {
     var isFreeToPlay: Bool { get }
     /// 能不能马上开始玩（没被拎着、没在半空）
     var canBeGuided: Bool { get }
-    /// 在游乐屋里睡着的时候想出来（饿了、渴了，而且有得吃喝）
+    /// 待在游乐屋里的时候想出来（饿了、渴了，而且有得吃喝）
     var wantsOut: Bool { get }
+    /// 睡着了
+    var isNapping: Bool { get }
     /// 有没有家可以回（右键面板上的"回家"能不能点）
     var canGoHome: Bool { get }
     /// 自己走到 x
@@ -170,8 +172,9 @@ final class PlayhouseHost {
         var giveUpAt: CFTimeInterval
         var startedAt: CFTimeInterval?
         var legs: [TourLeg] = []
-        var bed: NeatBed?               // 整理模式里来睡觉的：睡哪个位置（nil = 来玩的）
-        var asleep = false
+        var bed: NeatBed?               // 整理模式里住进来的：哪个位置（nil = 来玩的）
+        var settled = false             // 到了自己的位置，待着不动
+        var stayUntil: CFTimeInterval = 0
         init(guest: any PlayGuest, slot: Int, giveUpAt: CFTimeInterval) {
             self.guest = guest
             self.slot = slot
@@ -184,7 +187,7 @@ final class PlayhouseHost {
     private var lastGuest: UUID?
 
     /// 有宠物在里面玩：要 30 帧才顺
-    var isBusy: Bool { visits.contains { $0.startedAt != nil && !$0.asleep } }
+    var isBusy: Bool { visits.contains { $0.startedAt != nil && !$0.settled } }
 
     func step(now: CFTimeInterval, room: Playroom) {
         guard let house = room.home(.playhouse), house.placed else {
@@ -223,8 +226,8 @@ final class PlayhouseHost {
         return true
     }
 
-    /// 整理模式：去游乐屋里自己的位置睡觉。已经在路上了 / 去不了就返回 false
-    func sleepOver(_ g: any PlayGuest, _ bed: NeatBed, room: Playroom, _ now: CFTimeInterval) -> Bool {
+    /// 整理模式：去游乐屋里自己的位置待着。已经在路上了 / 去不了就返回 false
+    func moveIn(_ g: any PlayGuest, _ bed: NeatBed, room: Playroom, _ now: CFTimeInterval) -> Bool {
         guard let house = room.home(.playhouse), house.placed, !isVisiting(g), g.canBeGuided else { return false }
         let v = Visit(guest: g, slot: 0, giveUpAt: now + 40)
         v.bed = bed
@@ -244,7 +247,7 @@ final class PlayhouseHost {
             } else if g.canBeGuided, v.bed == nil || !house.isMoving, abs(g.pos.x - door.x) < 24 * house.ps, abs(g.pos.y - door.y) < 4 {
                 v.startedAt = now
                 let start = Double((g.pos.x - house.pos.x) / house.ps)
-                v.legs = v.bed.map { PlayTour.sleepLegs($0, start: start) }
+                v.legs = v.bed.map { PlayTour.stayLegs($0, start: start) }
                     ?? PlayTour.legs(g.tourStyle, slot: v.slot, rest: .random(in: 4...8), start: start)
                 g.touring = true
             }
@@ -259,14 +262,20 @@ final class PlayhouseHost {
             finish(v, g, held: false, now)
             return
         }
-        v.asleep = s.motion == .sleep
-        if v.asleep, let bed = v.bed, g.wantsOut || house.room.neatBed(of: g.guestID) != bed {
-            v.legs = PlayTour.wakeLegs(bed)             // 整理模式关了、饿了、换位置了：起来出去
-            v.startedAt = now
-            v.bed = nil
-            v.asleep = false
-            house.room.requestFrame()
-            return
+        if s.motion == .stay, let bed = v.bed {
+            if !v.settled {
+                v.settled = true
+                v.stayUntil = now + .random(in: 150...400)
+            }
+            // 整理模式关了、饿了、换位置了、待久了想走走：出去
+            if g.wantsOut || house.room.neatBed(of: g.guestID) != bed || (now > v.stayUntil && !g.isNapping) {
+                v.legs = PlayTour.leaveLegs(bed)
+                v.startedAt = now
+                v.bed = nil
+                v.settled = false
+                house.room.requestFrame()
+                return
+            }
         }
         g.pos = house.point(s.at.x, s.at.y)
         g.tourPose(s, now)

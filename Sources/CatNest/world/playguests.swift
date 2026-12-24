@@ -15,6 +15,7 @@ import QuartzCore
 extension CatController: PlayGuest {
     var guestID: UUID { id }
     var tourStyle: TourStyle { .climber }
+    var isNapping: Bool { activity == .sleeping }
     var wantsOut: Bool {
         guard let room else { return false }
         return (needs.isHungry && wants(room.bowl)) || (needs.isThirsty && wants(room.fountain))
@@ -46,8 +47,8 @@ extension CatController: PlayGuest {
             if activity != .sitting { setActivity(.sitting, now, duration: 60) }
         case .slide:
             if activity != .loafing { setActivity(.loafing, now, duration: 60) }
-        case .sleep:
-            if activity != .sleeping { setActivity(.sleeping, now, duration: 600) }
+        case .stay:
+            if case .walking = activity { neatIdle(now) } else if now >= activityEnd { neatIdle(now) }
         }
     }
 
@@ -90,6 +91,7 @@ extension CatController: PlayGuest {
 }
 
 extension Dog: PlayGuest {
+    var isNapping: Bool { act == .sleep }
     var guestID: UUID { id }
     var tourStyle: TourStyle { .climber }
     var canGoHome: Bool { !isVisitor }
@@ -117,8 +119,8 @@ extension Dog: PlayGuest {
             if act != .wagSit { set(.wagSit, now, 60) }
         case .slide:
             if act != .lie { set(.lie, now, 60) }
-        case .sleep:
-            if act != .sleep { set(.sleep, now, 600) }
+        case .stay:
+            if act == .walk || now >= actUntil { neatIdle(now) }
         }
     }
 
@@ -146,12 +148,13 @@ extension Dog: PlayGuest {
     func goHomeNow(_ now: CFTimeInterval) {
         guard canBeGuided, !touring else { return }
         interrupt()
-        goRest(now)
+        if let h = usableHouse() { goToHouse(h, now) } else if let x = bedSpot() { restAt(x, now) } else { set(.sleep, now, .random(in: 40...80)) }
         room.requestFrame()
     }
 }
 
 extension Snake: PlayGuest {
+    var isNapping: Bool { act == .sleep }
     var guestID: UUID { id }
     var tourStyle: TourStyle { .ground }
     var canGoHome: Bool { room.home(.terrarium)?.placed == true }
@@ -177,8 +180,8 @@ extension Snake: PlayGuest {
 
     func tourPose(_ s: TourSpot, _ now: CFTimeInterval) {
         facingLeft = s.facingLeft
-        if s.motion == .sleep {
-            if act != .sleep { set(.sleep, now, 600) }
+        if s.motion == .stay {
+            if act == .slither || now >= actUntil { neatIdle(now) }
         } else if s.motion == .rest {
             if act != .coil { set(.coil, now, 60) }
         } else {
@@ -210,12 +213,13 @@ extension Snake: PlayGuest {
     func goHomeNow(_ now: CFTimeInterval) {
         guard canBeGuided, !touring else { return }
         interrupt()
-        goRest(now)
+        begin(.sleep, now)
         room.requestFrame()
     }
 }
 
 extension Tiger: PlayGuest {
+    var isNapping: Bool { act == .sleep }
     var guestID: UUID { id }
     var tourStyle: TourStyle { .ground }
     var canGoHome: Bool { room.home(.tigerDen)?.placed == true }
@@ -241,7 +245,11 @@ extension Tiger: PlayGuest {
 
     func tourPose(_ s: TourSpot, _ now: CFTimeInterval) {
         facingLeft = s.facingLeft
-        let want: Act = s.motion == .sleep ? .sleep : s.motion == .rest ? .loaf : .walk
+        if s.motion == .stay {
+            if act == .walk || now >= actUntil { neatIdle(now) }
+            return
+        }
+        let want: Act = s.motion == .rest ? .loaf : .walk
         if act != want { set(want, now, 60) }
     }
 

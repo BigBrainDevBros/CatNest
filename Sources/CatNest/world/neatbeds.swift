@@ -13,7 +13,7 @@ import QuartzCore
 /// 整理模式里一只宠物睡在哪。一个睡觉的地方只睡一只
 enum NeatBed: Equatable {
     case home                       // 自己的小家（猫房子、狗垫、老虎窝、饲养箱）
-    case dogHouse                   // 狗窝（买了几个床位就住几只）
+    case dogHouse(Int)              // 狗窝的第几个床位（买了几个就住几只）；醒着时在门口
     case tree(Int)                  // 猫爬架的第几个位置
     case upstairs(Int)              // 游乐屋二楼，两个位置
     case downstairs                 // 游乐屋一楼，一个位置
@@ -49,7 +49,7 @@ struct NeatBeds {
         place(tigers, tigerDen ? [.home] : [], canClimb: false)
         place(snakes, terrarium ? [.home] : [], canClimb: false)
         place(cats, (catHouse ? [.home] : []) + Self.treeOrder.filter(treeSpots.contains).map { .tree($0) }, canClimb: true)
-        place(dogs, Array(repeating: .dogHouse, count: dogHouseBeds) + (dogBed ? [.home] : []), canClimb: true)
+        place(dogs, (0..<dogHouseBeds).map { .dogHouse($0) } + (dogBed ? [.home] : []), canClimb: true)
         for (i, p) in left.enumerated() { out[p] = .floor(i, of: left.count) }
         return out
     }
@@ -78,8 +78,7 @@ extension Playroom {
         func has(_ k: PetHomeKind) -> Bool { home(k)?.placed == true }
         var b = NeatBeds()
         b.cats = cats.filter { !$0.isStray && !$0.isLeaving && !isTucked($0.id) }.map(\.id)
-        let mine = dogs.filter { !$0.isVisitor && !isTucked($0.id) }
-        b.dogs = (mine.filter { $0.homeHouse != nil } + mine.filter { $0.homeHouse == nil }).map(\.id)     // 已经在狗窝里的不用挪
+        b.dogs = dogs.filter { !$0.isVisitor && !isTucked($0.id) }.map(\.id)
         b.tigers = tigers.map(\.id).filter { !isTucked($0) }
         b.snakes = snakes.map(\.id).filter { !isTucked($0) }
         b.catHouse = has(.catHouse)
@@ -94,11 +93,15 @@ extension Playroom {
 
     func neatBed(of id: UUID) -> NeatBed? { neatBeds[id] }
 
-    /// 睡在地面上的位置（小家、空地）的 x；别的地方 = nil。建筑还在滑动也没关系：按它最后停下的地方算
+    /// 在地面上的位置（小家、狗窝门口、空地）的 x；别的地方 = nil。建筑还在滑动也没关系：按它最后停下的地方算
     func neatX(_ bed: NeatBed, home kind: PetHomeKind) -> CGFloat? {
         switch bed {
         case .home:
             return home(kind)?.settledBedX
+        case .dogHouse(let i):
+            // 醒着的在门口排开：0, +1, -1, +2……
+            let side: CGFloat = i % 2 == 1 ? 1 : -1
+            return openDogHouse.map { $0.doorX + side * CGFloat((i + 1) / 2) * 24 * CatCanvas.pixelSize }
         case .floor(let i, let n):
             let gap = neatGap ?? (Double(ground.minX), Double(ground.maxX))
             return CGFloat(NeatBeds.floorX(i, of: n, from: gap.0, to: gap.1, step: Double(40 * CatCanvas.pixelSize)))
@@ -109,32 +112,71 @@ extension Playroom {
 }
 
 extension CatController {
-    /// 整理模式里接下来干嘛：去自己的位置睡觉，只有饿了 / 渴了才出来一趟。返回 false = 不用管
+    /// 整理模式里接下来干嘛：醒着待在自己的位置，偶尔走一小段，困了才睡；饿了 / 渴了先去吃喝。返回 false = 不用管
     func neatActivity(_ now: CFTimeInterval) -> Bool {
         guard let room, let bed = room.neatBed(of: id) else { return false }
-        let sleepTime = Double.random(in: 120...240)
+        let roll = Double.random(in: 0..<1)
         switch surface {
         case .ground:
             if needs.isHungry, wants(room.bowl) { goUse(room.bowl, now); return true }
             if needs.isThirsty, wants(room.fountain) { goUse(room.fountain, now); return true }
-            switch bed {
-            case .tree(let spot):
-                if !climbTree(to: spot, now) { setActivity(.sleeping, now, duration: 30) }
-            case .upstairs, .downstairs:
-                if !room.playhouse.sleepOver(self, bed, room: room, now) { setActivity(.sitting, now, duration: 1.5) }
-            default:
-                guard let x = room.neatX(bed, home: .catHouse) else { return false }
-                visitAttraction(Attraction(id: Self.homeNapID, x: x, kind: .nap, weight: 0), now)
+            let x = room.neatX(bed, home: .catHouse)
+            switch NeatRules.next(atPlace: x.map { abs($0 - pos.x) < 12 } ?? false, sleepy: needs.isSleepy, roll: roll) {
+            case .idle:
+                neatIdle(now)
+            case .stroll:
+                let range = currentTerrain.walkRange(halfWidth: halfWidth)
+                walk(to: clamp(pos.x + (Bool.random() ? 1 : -1) * .random(in: 90...220), range.lowerBound, range.upperBound), now)
+            case .goHome, .sleep:
+                goToNeatBed(bed, x, room, now)
             }
         case .tree(let spot, _):
             if case .tree(let goal) = bed, !wantsOut {
-                if goal == spot { setActivity(.sleeping, now, duration: sleepTime); return true }
-                if climbTree(to: goal, now) { return true }
+                if goal == spot {
+                    if needs.isSleepy || roll >= 0.1 { neatIdle(now); return true }
+                } else if climbTree(to: goal, now) {
+                    return true
+                }
             }
             descendTree(now)
         default:
             crouch(for: planJumpDown(), now)
         }
         return true
+    }
+
+    private func goToNeatBed(_ bed: NeatBed, _ x: CGFloat?, _ room: Playroom, _ now: CFTimeInterval) {
+        switch bed {
+        case .tree(let spot):
+            if !climbTree(to: spot, now) { neatIdle(now) }
+        case .upstairs, .downstairs:
+            if !room.playhouse.moveIn(self, bed, room: room, now) { setActivity(.sitting, now, duration: 1.5) }
+        default:
+            guard let x else { neatIdle(now); return }
+            visitAttraction(Attraction(id: Self.homeNapID, x: x, kind: .nap, weight: 0), now)
+        }
+    }
+
+    /// 在自己的位置上：困了就睡，不困就坐着、趴着、舔毛、做点小动作
+    func neatIdle(_ now: CFTimeInterval) {
+        if needs.isSleepy {
+            setActivity(.sleeping, now, duration: .random(in: 60...150))
+            return
+        }
+        if inCondo {                                    // 猫窝里：醒着，门口的眼睛一眨一眨
+            setActivity(.loafing, now, duration: .random(in: 12...30))
+            return
+        }
+        if Double.random(in: 0..<1) < 0.3 { facingLeft.toggle() }
+        let r = Double.random(in: 0..<1)
+        if r < 0.3, !touring, let act = idleActs(onGround: surface == .ground).randomElement()?.1 {
+            startAct(act, now)
+        } else if r < 0.55 {
+            setActivity(.sitting, now, duration: .random(in: 8...18))
+        } else if r < 0.75 {
+            setActivity(.licking, now, duration: .random(in: 4...8))
+        } else {
+            setActivity(.loafing, now, duration: .random(in: 12...28))
+        }
     }
 }

@@ -75,7 +75,7 @@ extension Snake {
 
     func decide(_ now: CFTimeInterval) {
         if room.neatMode {
-            goRest(now)
+            neatDecide(now)
             return
         }
         let calm = room.loop?.calmMode == true
@@ -168,25 +168,29 @@ extension Snake {
         }
     }
 
-    /// 整理模式：爬回饲养箱（或者分到的别的位置），盘着睡
-    func goRest(_ now: CFTimeInterval) {
+    /// 整理模式：醒着待在自己的位置（见 NeatBeds.swift），偶尔爬一小段，困了才睡
+    func neatDecide(_ now: CFTimeInterval) {
+        guard let bed = room.neatBed(of: id) else { neatIdle(now); return }
         let (lo, hi) = walkRange(lastFloor)
-        let bed = room.neatBed(of: id)
-        if let bed, bed == .downstairs {
-            if !room.playhouse.sleepOver(self, bed, room: room, now) { set(.rest, now, 1.5) }
-            return
+        let x = room.neatX(bed, home: .terrarium).map { min(max($0, lo), hi) }
+        switch NeatRules.next(atPlace: x.map { abs($0 - pos.x) < 4 } ?? false, sleepy: false, roll: .random(in: 0..<1)) {
+        case .stroll:
+            walk(to: min(max(pos.x + (Bool.random() ? 1 : -1) * .random(in: 70...160), lo), hi), then: .tongue, now)
+        case .goHome:
+            if let x {
+                walk(to: x, then: .rest, now)
+            } else if !room.playhouse.moveIn(self, bed, room: room, now) {
+                set(.rest, now, 1.5)
+            }
+        default:
+            neatIdle(now)
         }
-        guard let bed, let nest = room.neatX(bed, home: .terrarium) else {
-            set(.coil, now, .random(in: 20...40))
-            return
-        }
-        let x = min(max(nest, lo), hi)
-        if abs(x - pos.x) < 4 {
-            set(.sleep, now, .random(in: 60...150))
-        } else {
-            interrupt()
-            walk(to: x, then: .sleep, now)
-        }
+    }
+
+    /// 在自己的位置上：趴着、盘着、吐信子、抬头看看，偶尔打个盹
+    func neatIdle(_ now: CFTimeInterval) {
+        let a: Act = NeatRules.dozy() ? .sleep : pickWeighted([(18, .rest), (18, .coil), (14, .tongue), (10, .raise)])
+        set(a, now, a == .sleep ? .random(in: 40...90) : Self.defaultDuration(a))
     }
 
     /// 开关整理模式时：马上重新想想要干嘛

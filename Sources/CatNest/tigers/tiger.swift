@@ -247,7 +247,7 @@ final class Tiger: PixelMouseHandler {
 
     func decide(_ now: CFTimeInterval) {
         if room.neatMode {
-            goRest(now)
+            neatDecide(now)
             return
         }
         let calm = room.loop?.calmMode == true
@@ -318,21 +318,31 @@ final class Tiger: PixelMouseHandler {
         return min(max(h.settledBedX, lo), hi)
     }
 
-    /// 整理模式：去自己的位置睡觉（见 NeatBeds.swift）
-    private func goRest(_ now: CFTimeInterval) {
-        guard let bed = room.neatBed(of: id) else {
-            set(.sleep, now, .random(in: 40...80))
-            return
-        }
-        if bed == .downstairs {
-            if !room.playhouse.sleepOver(self, bed, room: room, now) { set(.sit, now, 1.5) }
-            return
-        }
+    /// 整理模式：醒着待在自己的位置（见 NeatBeds.swift），偶尔走一小段，困了才睡
+    private func neatDecide(_ now: CFTimeInterval) {
+        guard let bed = room.neatBed(of: id) else { neatIdle(now); return }
         let (lo, hi) = walkRange(lastFloor)
-        if let x = room.neatX(bed, home: .tigerDen).map({ min(max($0, lo), hi) }), abs(x - pos.x) > 4 {
-            walk(to: x, then: .sleep, now)
+        let x = room.neatX(bed, home: .tigerDen).map { min(max($0, lo), hi) }
+        switch NeatRules.next(atPlace: x.map { abs($0 - pos.x) < 4 } ?? false, sleepy: false, roll: .random(in: 0..<1)) {
+        case .stroll:
+            walk(to: min(max(pos.x + (Bool.random() ? 1 : -1) * .random(in: 100...240), lo), hi), then: .sit, now)
+        case .goHome:
+            if let x {
+                walk(to: x, then: .loaf, now)
+            } else if !room.playhouse.moveIn(self, bed, room: room, now) {
+                set(.sit, now, 1.5)
+            }
+        default:
+            neatIdle(now)
+        }
+    }
+
+    /// 在自己的位置上：趴着、坐着、舔爪子、打哈欠，偶尔打个盹
+    func neatIdle(_ now: CFTimeInterval) {
+        if NeatRules.dozy() {
+            set(.sleep, now, .random(in: 40...90))
         } else {
-            set(.sleep, now, .random(in: 50...140))
+            begin(pick([(30, .loaf), (20, .sit), (18, .groom), (8, .yawn), (8, .stand)]), now)
         }
     }
 
