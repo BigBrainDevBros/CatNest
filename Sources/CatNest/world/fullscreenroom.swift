@@ -168,6 +168,7 @@ final class FullscreenRoomController {
         window = RoomWindow(screen: screen)     // Mac：系统的全屏空间，进去以后没有 Dock 和菜单栏
         view = RoomView(frame: NSRect(origin: .zero, size: screen.frame.size))
         view.floorLine = Self.floorHeight
+        view.topInset = 32                      // 鼠标碰到顶边时会滑出标题栏，别让它压住"退出"
         #else
         let frame = screen.visibleFrame         // Windows：不盖住任务栏，托盘图标一直点得到
         window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
