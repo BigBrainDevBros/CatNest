@@ -247,7 +247,7 @@ final class Tiger: PixelMouseHandler {
 
     func decide(_ now: CFTimeInterval) {
         if room.neatMode {
-            begin(.sleep, now)
+            goRest(now)
             return
         }
         let calm = room.loop?.calmMode == true
@@ -308,12 +308,32 @@ final class Tiger: PixelMouseHandler {
         }
     }
 
-    /// 老虎窝里属于自己的位置（两只就挤一挤）
+    /// 老虎窝正中间（没有窝、或者另一只已经睡在里面 / 正走过去 = nil）
     private func denSpot() -> CGFloat? {
-        let i = room.tigers.firstIndex { $0 === self } ?? 0
-        guard let x = room.nestX(.tigerDen, index: i, step: 12 * ps) else { return nil }
+        guard let h = room.home(.tigerDen), h.placed else { return nil }
+        let others = room.tigers.filter { $0 !== self }
+            .compactMap { t in t.act == .sleep ? Double(t.pos.x) : t.targetX.map(Double.init) }
+        guard !PetHomeRules.bedTaken(bedX: Double(h.settledBedX), sleepersX: others, tolerance: Double(h.halfWidth)) else { return nil }
         let (lo, hi) = walkRange(lastFloor)
-        return min(max(x, lo), hi)
+        return min(max(h.settledBedX, lo), hi)
+    }
+
+    /// 整理模式：去自己的位置睡觉（见 NeatBeds.swift）
+    private func goRest(_ now: CFTimeInterval) {
+        guard let bed = room.neatBed(of: id) else {
+            set(.sleep, now, .random(in: 40...80))
+            return
+        }
+        if bed == .downstairs {
+            if !room.playhouse.sleepOver(self, bed, room: room, now) { set(.sit, now, 1.5) }
+            return
+        }
+        let (lo, hi) = walkRange(lastFloor)
+        if let x = room.neatX(bed, home: .tigerDen).map({ min(max($0, lo), hi) }), abs(x - pos.x) > 4 {
+            walk(to: x, then: .sleep, now)
+        } else {
+            set(.sleep, now, .random(in: 50...140))
+        }
     }
 
     /// 开关整理模式时：马上重新想想要干嘛

@@ -44,7 +44,7 @@ struct SpriteKey: Hashable {
 enum EyeState { case open, closed }
 
 /// 身体部位。白斑从爪子开始往上"长"：白斑参数越大，越多部位变白。
-private enum Region {
+enum Region {
     case back, belly, chest, haunch, leg, paw, head, forehead, muzzle, blaze, ear, tail, tailTip
 
     var whiteThreshold: Double {
@@ -143,6 +143,7 @@ struct CatArtist {
     // MARK: - 颜料选择（白斑 + 虎斑都在这里决定）
 
     private func fur(_ region: Region, stripe: Bool = false, far: Bool = false) -> Ink {
+        if accessory == .santaSuit, let cloth = SantaSuit.ink(region, far: far) { return cloth }
         let white = min(max(coat.whiteSpotting, 0), 1)
         if white >= region.whiteThreshold { return far ? .whiteShade : .white }
         if coat.tabby && stripe { return .stripe }
@@ -755,6 +756,8 @@ struct CatArtist {
                 g[ex - 1, eyeY] = .accessoryAccent
             }
             g[c, eyeY + 1] = .accessoryPrimary
+        case .santaSuit:
+            SantaSuit.drawHat(&g, c: c, top: y0 + h - 1, big: h >= 9)
         case .inkRibbon:
             let top = y0 + h
             for x in (c - 2)...(c + 2) { g[x, top] = .accessoryPrimary }

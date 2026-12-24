@@ -327,6 +327,7 @@ class NSWindow {
             WinKit.render(self)             // 先画好再显示，免得闪一下空白
             Backend.setVisible(handle, true)
         }
+        if level.rawValue <= 0 { Backend.raiseAsNormal(handle) }
         WinKit.restack()
     }
 
@@ -478,6 +479,7 @@ enum WinKit {
     /// 按层级排好前后：层级高的在上；同一层里后显示的在上
     static func restack() {
         let shown = windows.values.compactMap(\.window).filter(\.isVisible)
+            .filter { $0.level.rawValue > 0 }           // 0 = 普通窗口（全屏小屋）：不置顶，能被别的程序盖住
             .sorted { ($0.level.rawValue, $0.orderStamp) < ($1.level.rawValue, $1.orderStamp) }
         Backend.setTopmostOrder(shown.map(\.handle))
     }

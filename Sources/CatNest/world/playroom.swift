@@ -35,6 +35,7 @@ final class Playroom {
     var homes: [PetHome] = []                   // 送的小家：猫的小房子、蛇的饲养箱（见 PetHome.swift）
     var homeStates: [PetHomeKind: PetHomeState] = [:]   // 小家的存档（还没摆出来的也留着）
     var onHomeMoved: (@MainActor () -> Void)?   // 小家挪了位置：AppDelegate 存档
+    var neatGap: (Double, Double)?              // 整理好以后，建筑之间的空地（见 NeatBeds.swift）
     var neatMode = false                        // 整理模式：建筑归位、宠物回家（见 NeatMode.swift）
     var neatRestore: LayoutSnapshot?            // 整理之前的摆法，关掉时放回去
     var neatToys: [(Toy, CGFloat)] = []         // 整理时在外面的玩具，和它在地面上的位置（0...1）
@@ -212,7 +213,10 @@ final class Playroom {
         aquarium?.step(now: now, dt: dt, ground: ground)
         let ceiling = Self.ceiling(screen)
         for h in homes { h.step(now: now, dt: dt, ground: h.kind.hangs ? ceiling : ground) }
-        studyClock?.step(now: now, dt: dt, area: screen.visibleFrame)
+        // 全屏小屋里右上角是"退出"按钮，番茄钟往左让一让，别挡住它
+        var clockArea = screen.visibleFrame
+        if Desk.roomFrame != nil { clockArea.size.width -= RoomView.exitWidth }
+        studyClock?.step(now: now, dt: dt, area: clockArea)
         // 猫条架子挂在碗和饮水机的正上方；喂食器 / 水箱升级变高了，架子也跟着往上挪
         let shelfX = (bowl.pos.x - bowl.halfWidth + fountain.pos.x + fountain.halfWidth) / 2
         let base = max(bowl.pos.y, fountain.pos.y)

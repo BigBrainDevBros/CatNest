@@ -491,6 +491,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 全屏时猫不躲起来，但那块屏幕上没有 Dock 了 —— 记下来，地形会按"没有 Dock"算
     func checkFullscreen() {
+        roomCheckFrontApp()
         let frames = WindowScanner.fullscreenScreens().map(\.frame)
         if frames != Desk.fullscreenFrames {
             Log.debug(frames.isEmpty ? "全屏结束，Dock 回来了" : "检测到全屏 App：这块屏幕没有 Dock 了")
@@ -775,7 +776,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func spaceOrAppChanged() {
-        roomCheckFrontApp()
         checkFullscreen()
         // 切换桌面有动画，等一会儿再检查一次（连着切好几次只算最后一次）
         fullscreenRecheck?.invalidate()

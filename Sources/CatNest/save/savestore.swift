@@ -28,6 +28,7 @@ struct CatRecord: Codable {
     var quirk: Quirk? = nil
     var affinities: [String: Double]? = nil
     var equippedAccessory: Accessory? = nil
+    var accessoryBefore: Accessory? = nil       // 穿上圣诞服之前戴的饰品，脱下来时戴回去
 }
 
 /// 存档内容。`Codable` 让它可以自动和 JSON 互相转换。

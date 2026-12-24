@@ -15,6 +15,10 @@ import QuartzCore
 extension CatController: PlayGuest {
     var guestID: UUID { id }
     var tourStyle: TourStyle { .climber }
+    var wantsOut: Bool {
+        guard let room else { return false }
+        return (needs.isHungry && wants(room.bowl)) || (needs.isThirsty && wants(room.fountain))
+    }
     var canGoHome: Bool { !isStray && room?.home(.catHouse)?.placed == true }
     var isFreeToPlay: Bool { isIdle && surface == .ground && !isLeaving && inBox == nil && !needs.isHungry && !needs.isSleepy }
     var canBeGuided: Bool {
@@ -42,6 +46,8 @@ extension CatController: PlayGuest {
             if activity != .sitting { setActivity(.sitting, now, duration: 60) }
         case .slide:
             if activity != .loafing { setActivity(.loafing, now, duration: 60) }
+        case .sleep:
+            if activity != .sleeping { setActivity(.sleeping, now, duration: 600) }
         }
     }
 
@@ -111,6 +117,8 @@ extension Dog: PlayGuest {
             if act != .wagSit { set(.wagSit, now, 60) }
         case .slide:
             if act != .lie { set(.lie, now, 60) }
+        case .sleep:
+            if act != .sleep { set(.sleep, now, 600) }
         }
     }
 
@@ -169,7 +177,9 @@ extension Snake: PlayGuest {
 
     func tourPose(_ s: TourSpot, _ now: CFTimeInterval) {
         facingLeft = s.facingLeft
-        if s.motion == .rest {
+        if s.motion == .sleep {
+            if act != .sleep { set(.sleep, now, 600) }
+        } else if s.motion == .rest {
             if act != .coil { set(.coil, now, 60) }
         } else {
             targetX = pos.x
@@ -231,7 +241,7 @@ extension Tiger: PlayGuest {
 
     func tourPose(_ s: TourSpot, _ now: CFTimeInterval) {
         facingLeft = s.facingLeft
-        let want: Act = s.motion == .rest ? .loaf : .walk
+        let want: Act = s.motion == .sleep ? .sleep : s.motion == .rest ? .loaf : .walk
         if act != want { set(want, now, 60) }
     }
 

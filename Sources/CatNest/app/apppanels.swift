@@ -128,7 +128,7 @@ extension AppDelegate {
             }
             panel.onBuyAccessory = { [unowned self] acc in
                 let have = self.save.fish ?? 0
-                guard have >= acc.price else { return }
+                guard !acc.isLimited, have >= acc.price else { return }
                 self.addFish(-acc.price)
                 var list = Set(self.save.unlockedAccessories ?? [])
                 list.insert(acc.rawValue)
@@ -144,7 +144,10 @@ extension AppDelegate {
             panel.onEquipAccessory = { [unowned self] acc in
                 guard let cat = self.panelCat else { return }
                 cat.equippedAccessory = acc
-                self.updateRecord(of: cat) { $0.equippedAccessory = acc }
+                self.updateRecord(of: cat) {
+                    if $0.equippedAccessory != .santaSuit || acc != .santaSuit { $0.accessoryBefore = acc == .santaSuit ? $0.equippedAccessory : nil }
+                    $0.equippedAccessory = acc
+                }
                 self.infoPanel.refreshIfVisible()
                 self.persist()
             }

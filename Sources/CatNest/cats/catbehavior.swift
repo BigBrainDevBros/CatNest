@@ -124,6 +124,7 @@ extension CatController {
             setActivity(.sitting, now, duration: 30)
             return
         }
+        if neatActivity(now) { return }     // 整理模式：去自己的位置睡觉（见 NeatBeds.swift）
         var options: [(Double, Choice)]
         let diurnal = diurnalFactors()
         let isCalm = loop?.calmMode == true
@@ -204,21 +205,6 @@ extension CatController {
             options = [(20, .sit), (30, .loaf), (12, .lick), (stage.sleepiness * 2 * diurnal.sleepBias, .sleep), (18, .jumpDown)]
             for (w, act) in idleActs(onGround: false) { options.append((w, .act(act))) }
             if room?.treats.freeStick != nil { options.append((300, .jumpDown)) }
-        }
-
-        // 整理模式：大家都回小房子安静待着，只有饿了 / 渴了才出来一趟（见 NeatMode.swift）
-        let urgent = options.filter { w, c in
-            if case .use = c { return w >= 70 }
-            return false
-        }
-        if neatNestX() != nil, case .ground = surface, !urgent.isEmpty {
-            options = urgent
-        } else if let spot = neatNestX() {
-            switch surface {
-            case .ground: options = [(1, .attraction(Attraction(id: Self.homeNapID, x: spot, kind: .nap, weight: 0)))]
-            case .tree: options = [(1, .tree(inCondo ? .leaveCondo : .down))]
-            default: options = [(1, .jumpDown)]
-            }
         }
 
         // Anti-repetition decay for non-urgent choices

@@ -110,6 +110,8 @@ extension Playroom {
         let xs = TidyLayout.twoSides(list.map(\.item), minX: Double(ground.minX), maxX: Double(ground.maxX),
                                      gap: Double(4 * CatCanvas.pixelSize))
         for (b, x) in zip(list, xs) { b.place(CGFloat(x), ground) }
+        neatGap = NeatBeds.widestGap(zip(list, xs).map { ($1 - $0.item.left, $1 + $0.item.right) },
+                                     minX: Double(ground.minX), maxX: Double(ground.maxX))
     }
 
     /// 全屏小屋：按现在的左右顺序均匀排开
