@@ -461,6 +461,7 @@ final class Critter: PixelMouseHandler {
         case .fly: want = .fly
         case .rest: want = kind == .bird ? .sing : .groom
         case .slide: want = .happy
+        case .sleep: want = .sleep
         }
         if act != want { set(want, now, 60) }
     }

@@ -11,7 +11,8 @@ import QuartzCore
 #endif
 
 // 全屏小屋：一个铺满屏幕的无边框窗口，画一间温馨的像素小屋（墙纸、大窗户、地毯、地板）。
-// 它在普通窗口上面、宠物下面，宠物照样住在自己的小窗口里，踩着小屋的地板走。
+// 它就是一扇普通窗口：别的 App 的窗口可以叠在它上面，点一下小屋露出来的地方它又回到前面。
+// 宠物照样住在自己的小窗口里，踩着小屋的地板走。
 // 窗外的天色跟着真实时间变（清晨、白天、傍晚、夜里有星星），所以一分钟才看一次要不要重画。
 // 按 Esc、点右上角的"退出"、或者在菜单里再点一次，就关掉。
 
@@ -156,8 +157,8 @@ private final class RoomWindow: NSWindow {
 /// 全屏小屋的窗口
 @MainActor
 final class FullscreenRoomController {
-    /// 窗口层级：比普通窗口（0）高，比宠物（3 起）低
-    static let level = NSWindow.Level(rawValue: 2)
+    /// 窗口层级：和普通窗口一样（0），所以能被别的窗口盖住；宠物（3 起）在它上面
+    static let level = NSWindow.Level(rawValue: 0)
 
     var onExit: (@MainActor () -> Void)?
     private let window: NSWindow
@@ -183,7 +184,7 @@ final class FullscreenRoomController {
         view.theme = theme
         #if canImport(AppKit) && !WINSHIM
         let w = RoomWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        w.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        w.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         window = w
         #else
         window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -296,9 +297,12 @@ final class RoomView: NSView {
         return NSRect(x: x, y: snap(bottom), width: w, height: h)
     }
 
+    /// 右上角留给"退出"按钮的宽度
+    static let exitWidth: CGFloat = 150
+
     /// 右上角的"退出"按钮
     var exitRect: NSRect {
-        NSRect(x: bounds.width - 150, y: bounds.height - topInset - 58, width: 132, height: 38)
+        NSRect(x: bounds.width - Self.exitWidth, y: bounds.height - topInset - 58, width: 132, height: 38)
     }
 
     private func snap(_ v: CGFloat) -> CGFloat { (v / u).rounded() * u }
@@ -664,7 +668,7 @@ final class RoomView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         pressed = exitRect.contains(convert(event.locationInWindow, from: nil))
-        if pressed { needsDisplay = true }
+        if pressed { needsDisplay = true } else { window?.orderFrontRegardless() }      // 被别的窗口盖住一部分时，点一下就回到前面
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -734,12 +738,14 @@ extension AppDelegate {
         statusBar.refresh()
     }
 
-    /// 别的 App 到了前台（你点了 Dock、切了窗口）：小屋自动收起来，不挡着你（只在 Mac 上）
+    /// 别的 App 到了前台：它的窗口叠在小屋上面就行，小屋不用关。
+    /// 只有它把整块屏幕全屏占了（看视频、玩游戏），才把小屋收起来（只在 Mac 上）
     func roomCheckFrontApp() {
         #if canImport(AppKit) && !WINSHIM
         guard let r = fullscreenRoom, Date().timeIntervalSince(r.openedAt) > 1.5,
               let front = NSWorkspace.shared.frontmostApplication,
-              front.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+              front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+              WindowScanner.fullscreenScreens().contains(where: { $0.frame == r.screenFrame }) else { return }
         closeFullscreenRoom()
         #endif
     }

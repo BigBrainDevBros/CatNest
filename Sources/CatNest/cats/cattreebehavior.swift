@@ -135,7 +135,9 @@ extension CatController {
         }
         wantsCondo = false
         // 这一层已经有别的猫了：它让开（往上蹦或者跳下去）
-        if let other = room?.cats.first(where: { $0 !== self && CatTree.spotID(of: $0) == id && !$0.inCondo }) {
+        // （整理模式里只是路过的话，不吵醒睡在这一层的）
+        let passing = room?.neatMode == true && treeGoal != nil && treeGoal != id
+        if !passing, let other = room?.cats.first(where: { $0 !== self && CatTree.spotID(of: $0) == id && !$0.inCondo }) {
             Log.debug("\(name) 抢了 \(other.name) 的位置")
             other.yieldTreeSpot(now)
         }
@@ -149,6 +151,10 @@ extension CatController {
         if wasDragged {                         // 被你放上来的：先坐着看看四周
             setActivity(.sitting, now, duration: .random(in: 2...4))
             happyUntil = now + 1
+            return
+        }
+        if room?.neatBed(of: self.id) == .tree(id) {        // 整理模式：这就是它的床
+            setActivity(.sleeping, now, duration: .random(in: 120...240))
             return
         }
         arriveTreeSpot(s, now)

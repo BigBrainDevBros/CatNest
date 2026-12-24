@@ -1,0 +1,140 @@
+#if canImport(AppKit) && !WINSHIM
+import AppKit
+#else
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
+#endif
+#if canImport(QuartzCore)
+import QuartzCore
+#endif
+
+/// 整理模式里一只宠物睡在哪。一个睡觉的地方只睡一只
+enum NeatBed: Equatable {
+    case home                       // 自己的小家（猫房子、狗垫、老虎窝、饲养箱）
+    case dogHouse                   // 狗窝（买了几个床位就住几只）
+    case tree(Int)                  // 猫爬架的第几个位置
+    case upstairs(Int)              // 游乐屋二楼，两个位置
+    case downstairs                 // 游乐屋一楼，一个位置
+    case floor(Int, of: Int)        // 到处都满了：在建筑之间的空地上隔开睡
+}
+
+/// 谁睡哪：纯计算，方便写测试。先住自己的家，多的猫上爬架，再多的进游乐屋，最后才睡地上
+struct NeatBeds {
+    var cats: [UUID] = [], dogs: [UUID] = [], tigers: [UUID] = [], snakes: [UUID] = []
+    var catHouse = false, dogBed = false, tigerDen = false, terrarium = false, playhouse = false
+    var dogHouseBeds = 0
+    var treeSpots: [Int] = []
+
+    /// 爬架上哪里好睡，舒服的在前面：软垫床、吊床、猫窝，再是几层平台（4 号紧贴吊床，不用）
+    static let treeOrder = [7, 3, 2, 5, 6, 8, 1, 0]
+    static let upstairsCount = 2
+
+    func assign() -> [UUID: NeatBed] {
+        var out: [UUID: NeatBed] = [:]
+        var up = playhouse ? (0..<Self.upstairsCount).map { NeatBed.upstairs($0) } : []
+        var down = playhouse ? [NeatBed.downstairs] : []
+        var left: [UUID] = []
+        func place(_ pets: [UUID], _ own: [NeatBed], canClimb: Bool) {
+            var free = own
+            for p in pets {
+                if !free.isEmpty { out[p] = free.removeFirst() }
+                else if canClimb, !up.isEmpty { out[p] = up.removeFirst() }
+                else if !down.isEmpty { out[p] = down.removeFirst() }
+                else { left.append(p) }
+            }
+        }
+        // 老虎和蛇上不了二楼，一楼的位置先给它们
+        place(tigers, tigerDen ? [.home] : [], canClimb: false)
+        place(snakes, terrarium ? [.home] : [], canClimb: false)
+        place(cats, (catHouse ? [.home] : []) + Self.treeOrder.filter(treeSpots.contains).map { .tree($0) }, canClimb: true)
+        place(dogs, Array(repeating: .dogHouse, count: dogHouseBeds) + (dogBed ? [.home] : []), canClimb: true)
+        for (i, p) in left.enumerated() { out[p] = .floor(i, of: left.count) }
+        return out
+    }
+
+    /// 睡地上的第 i 只在哪：从空地左边开始一只挨一只，放不下就挤紧一点
+    static func floorX(_ i: Int, of n: Int, from lo: Double, to hi: Double, step: Double) -> Double {
+        guard hi > lo, n > 0 else { return (lo + hi) / 2 }
+        return lo + (Double(i) + 0.5) * min(step, (hi - lo) / Double(n))
+    }
+
+    /// 建筑之间最宽的一段空地。spans：每样建筑占的左右两边
+    static func widestGap(_ spans: [(Double, Double)], minX: Double, maxX: Double) -> (Double, Double) {
+        var best = (minX, minX), edge = minX
+        for (l, r) in spans.sorted(by: { $0.0 < $1.0 }) + [(maxX, maxX)] {
+            if l - edge > best.1 - best.0 { best = (edge, l) }
+            edge = max(edge, r)
+        }
+        return best.1 > best.0 ? best : (minX, maxX)
+    }
+}
+
+extension Playroom {
+    /// 整理模式里每只宠物睡哪；没开就是空的
+    var neatBeds: [UUID: NeatBed] {
+        guard neatMode else { return [:] }
+        func has(_ k: PetHomeKind) -> Bool { home(k)?.placed == true }
+        var b = NeatBeds()
+        b.cats = cats.filter { !$0.isStray && !$0.isLeaving && !isTucked($0.id) }.map(\.id)
+        let mine = dogs.filter { !$0.isVisitor && !isTucked($0.id) }
+        b.dogs = (mine.filter { $0.homeHouse != nil } + mine.filter { $0.homeHouse == nil }).map(\.id)     // 已经在狗窝里的不用挪
+        b.tigers = tigers.map(\.id).filter { !isTucked($0) }
+        b.snakes = snakes.map(\.id).filter { !isTucked($0) }
+        b.catHouse = has(.catHouse)
+        b.dogBed = has(.dogBed)
+        b.tigerDen = has(.tigerDen)
+        b.terrarium = has(.terrarium)
+        b.playhouse = has(.playhouse)
+        b.dogHouseBeds = openDogHouse?.capacity ?? 0
+        b.treeSpots = tree.exists ? tree.spots.map(\.id) : []
+        return b.assign()
+    }
+
+    func neatBed(of id: UUID) -> NeatBed? { neatBeds[id] }
+
+    /// 睡在地面上的位置（小家、空地）的 x；别的地方 = nil。建筑还在滑动也没关系：按它最后停下的地方算
+    func neatX(_ bed: NeatBed, home kind: PetHomeKind) -> CGFloat? {
+        switch bed {
+        case .home:
+            return home(kind)?.settledBedX
+        case .floor(let i, let n):
+            let gap = neatGap ?? (Double(ground.minX), Double(ground.maxX))
+            return CGFloat(NeatBeds.floorX(i, of: n, from: gap.0, to: gap.1, step: Double(40 * CatCanvas.pixelSize)))
+        default:
+            return nil
+        }
+    }
+}
+
+extension CatController {
+    /// 整理模式里接下来干嘛：去自己的位置睡觉，只有饿了 / 渴了才出来一趟。返回 false = 不用管
+    func neatActivity(_ now: CFTimeInterval) -> Bool {
+        guard let room, let bed = room.neatBed(of: id) else { return false }
+        let sleepTime = Double.random(in: 120...240)
+        switch surface {
+        case .ground:
+            if needs.isHungry, wants(room.bowl) { goUse(room.bowl, now); return true }
+            if needs.isThirsty, wants(room.fountain) { goUse(room.fountain, now); return true }
+            switch bed {
+            case .tree(let spot):
+                if !climbTree(to: spot, now) { setActivity(.sleeping, now, duration: 30) }
+            case .upstairs, .downstairs:
+                if !room.playhouse.sleepOver(self, bed, room: room, now) { setActivity(.sitting, now, duration: 1.5) }
+            default:
+                guard let x = room.neatX(bed, home: .catHouse) else { return false }
+                visitAttraction(Attraction(id: Self.homeNapID, x: x, kind: .nap, weight: 0), now)
+            }
+        case .tree(let spot, _):
+            if case .tree(let goal) = bed, !wantsOut {
+                if goal == spot { setActivity(.sleeping, now, duration: sleepTime); return true }
+                if climbTree(to: goal, now) { return true }
+            }
+            descendTree(now)
+        default:
+            crouch(for: planJumpDown(), now)
+        }
+        return true
+    }
+}

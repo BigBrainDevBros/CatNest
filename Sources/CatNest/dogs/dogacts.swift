@@ -509,10 +509,13 @@ extension Dog {
 
     // MARK: - 回家待着
 
-    /// 狗垫上属于自己的位置（没有狗垫 = nil）
+    /// 狗垫正中间（没有狗垫、或者别的狗已经睡在上面 / 正走过去 = nil）
     private func bedSpot() -> CGFloat? {
-        let mates = room.dogs.filter { !$0.isVisitor && !$0.isOut && $0.homeHouse == nil }
-        return room.nestX(.dogBed, index: mates.firstIndex { $0 === self } ?? 0, step: 9 * ps, limit: 14 * room.buildingPixel)
+        guard let h = room.home(.dogBed), h.placed else { return nil }
+        let bed = h.settledBedX
+        let others = room.dogs.filter { $0 !== self && !$0.isOut && $0.homeHouse == nil }
+            .compactMap { d in d.act == .sleep ? Double(d.pos.x) : d.targetX.map(Double.init) }
+        return PetHomeRules.bedTaken(bedX: Double(bed), sleepersX: others, tolerance: Double(h.halfWidth)) ? nil : bed
     }
 
     /// 走过去趴下睡
@@ -528,10 +531,19 @@ extension Dog {
         }
     }
 
-    /// 整理模式：狗窝住得下就走回狗窝，住不下就去狗垫；都没有就原地趴着
+    /// 整理模式：去自己的位置睡觉（见 NeatBeds.swift）
     func goRest(_ now: CFTimeInterval) {
-        if let h = usableHouse() { goToHouse(h, now) } else if let x = bedSpot() { restAt(x, now) } else {
+        guard let bed = room.neatBed(of: id) else {
             set(.sleep, now, .random(in: 40...80))
+            return
+        }
+        switch bed {
+        case .upstairs, .downstairs:
+            if !room.playhouse.sleepOver(self, bed, room: room, now) { set(.sit, now, 1.5) }
+        case .dogHouse where usableHouse() != nil:
+            if let h = usableHouse() { goToHouse(h, now) }
+        default:
+            if let x = room.neatX(bed, home: .dogBed) { restAt(x, now) } else { set(.sleep, now, .random(in: 20...40)) }
         }
     }
 

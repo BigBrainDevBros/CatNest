@@ -168,11 +168,15 @@ extension Snake {
         }
     }
 
-    /// 整理模式：爬回饲养箱，盘着睡
+    /// 整理模式：爬回饲养箱（或者分到的别的位置），盘着睡
     func goRest(_ now: CFTimeInterval) {
-        let i = room.snakes.firstIndex { $0 === self } ?? 0
         let (lo, hi) = walkRange(lastFloor)
-        guard let nest = room.nestX(.terrarium, index: i, step: 9 * ps) else {
+        let bed = room.neatBed(of: id)
+        if let bed, bed == .downstairs {
+            if !room.playhouse.sleepOver(self, bed, room: room, now) { set(.rest, now, 1.5) }
+            return
+        }
+        guard let bed, let nest = room.neatX(bed, home: .terrarium) else {
             set(.coil, now, .random(in: 20...40))
             return
         }
