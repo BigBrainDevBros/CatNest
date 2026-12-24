@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var updater: Updater?                       // 检查新版本、一键更新（见 AppUpdate.swift）
     #endif
     let audioCues = AudioCues()
+    let caller = PetCaller()                    // 宠物叫声（见 AppPetCalls.swift）
     var catnipUntil = Date.distantPast          // 猫薄荷的劲儿什么时候过去（过去之前不能再撒）
     var tutorial: TutorialController!
     var statusBar: StatusBarController!
@@ -461,6 +462,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         studyTick()
         missYouTick()
         giftTick()
+        petCallTick()
         syncNeatMode()
         for cat in cats {
             guard let r = record(of: cat) else { continue }

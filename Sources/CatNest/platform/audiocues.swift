@@ -24,6 +24,7 @@ final class AudioCues {
     #if canImport(AppKit) && !WINSHIM
     private var engine: AVAudioEngine?
     private var player: AVAudioPlayerNode?
+    private var releaseTimer: Timer?
     private let format = AVAudioFormat(standardFormatWithSampleRate: 22050, channels: 1)
     #endif
 
@@ -41,6 +42,32 @@ final class AudioCues {
         guard let buffer = makeBuffer(for: cue, format: format, amplitude: amp) else { return }
         player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
         if !player.isPlaying { player.play() }
+        #endif
+    }
+
+    /// 宠物叫一声（见 PetCalls.swift）。和提示音的开关分开管，叫完就把声音设备放掉
+    func call(_ voice: CallVoice) {
+        let gain = Float(max(0.05, min(1, volume)) * 0.6), samples = CallSynth.samples(voice)
+        #if canImport(AppKit) && !WINSHIM
+        guard let format else { return }
+        ensureEngine(format: format)
+        guard let engine, let player,
+              let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
+              let ch = buf.floatChannelData?[0] else { return }
+        if !engine.isRunning {
+            do { try engine.start() } catch { return }
+        }
+        buf.frameLength = AVAudioFrameCount(samples.count)
+        for (i, s) in samples.enumerated() { ch[i] = s * gain }
+        player.scheduleBuffer(buf, at: nil, options: [], completionHandler: nil)
+        if !player.isPlaying { player.play() }
+        releaseTimer?.invalidate()
+        releaseTimer = makeTimer(3, repeats: false) { [weak self] in
+            guard let self, !self.enabled else { return }
+            self.teardown()
+        }
+        #else
+        WinSound.play(CallSynth.wav(samples, volume: gain))
         #endif
     }
 

@@ -94,6 +94,7 @@ struct SaveData: Codable {
     var neatFocus: Bool? = nil          // 学习时自动整洁（见 NeatMode.swift）；nil = 关
     var petHomes: [String: PetHomeState]? = nil   // 送的小家放在哪、升到几级（键是 PetHomeKind，见 PetHome.swift）
     var tucked: [String]? = nil         // 单独藏起来的宠物和物件（见 DeskThing.swift）
+    var petCalls: Bool? = nil           // 宠物叫声（见 AppPetCalls.swift）；nil = 开
     var tidyMode: Bool? = nil           // 整理模式（见 NeatMode.swift）；nil = 关
     var holidayGift: String? = nil      // 领过哪一次节日礼物（见 AppGift.swift）
     var ownedDecor: [String]? = nil     // 买过的小屋摆设（见 RoomDecor.swift）
@@ -109,7 +110,7 @@ struct SaveData: Codable {
         case dogHouse, givenAway
         case starter, snakes, aquarium
         case petHomes, tigers, neatFocus, renameCards, critters
-        case tucked, tidyMode, holidayGift, ownedDecor, hiddenDecor
+        case petCalls, tucked, tidyMode, holidayGift, ownedDecor, hiddenDecor
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -216,6 +217,7 @@ extension SaveData {
         renameCards = try c.decodeIfPresent(Int.self, forKey: .renameCards)
         neatFocus = try c.decodeIfPresent(Bool.self, forKey: .neatFocus)
         tucked = try c.decodeIfPresent([String].self, forKey: .tucked)
+        petCalls = try c.decodeIfPresent(Bool.self, forKey: .petCalls)
         tidyMode = try c.decodeIfPresent(Bool.self, forKey: .tidyMode)
         holidayGift = try c.decodeIfPresent(String.self, forKey: .holidayGift)
         ownedDecor = try c.decodeIfPresent([String].self, forKey: .ownedDecor)
