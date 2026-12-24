@@ -2,8 +2,9 @@ name: Room Probe
 on:
   push:
     branches: [test/room-space]
+    paths-ignore: ['shots/**']
 permissions:
-  contents: read
+  contents: write
 jobs:
   probe:
     runs-on: macos-15
@@ -19,6 +20,9 @@ jobs:
           CATNEST_PROBE="$PWD/shots" build/CatNest.app/Contents/MacOS/CatNest --debug > shots/log.txt 2>&1 &
           sleep 62; kill %1 || true
           cat shots/log.txt; ls -la shots
-      - uses: actions/upload-artifact@v4
+      - name: Keep the shots on this branch
         if: always()
-        with: { name: shots, path: shots }
+        run: |
+          for f in shots/*.png; do sips -Z 1200 "$f" >/dev/null || true; done
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -f shots; git commit -qm "test: probe shots"; git push -q
