@@ -75,8 +75,19 @@ final class RoomWindow: NSWindow, NSWindowDelegate {
 
     private func entered() {
         phase = .inside
-        onEntered?()
-        if wantsOut { leave() }
+        guard wantsOut else { onEntered?(); return }
+        wantsOut = false
+        leaveSoon(tries: 5)
+    }
+
+    /// 刚进完全屏的那一刻，系统会忽略退出的请求：稍等再退，没退成就再试
+    private func leaveSoon(tries: Int) {
+        after(0.5) { [weak self] in
+            guard let self, self.phase == .inside else { return }
+            guard tries > 0 else { self.onEntered?(); return }
+            self.leave()
+            self.leaveSoon(tries: tries - 1)
+        }
     }
 
     // MARK: 系统告诉我们全屏动画走到哪了
