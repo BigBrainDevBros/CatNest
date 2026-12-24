@@ -18,7 +18,7 @@ jobs:
           echo '{"version":1,"name":"Probe","tutorialDone":true,"fish":500,"language":"zh-Hans"}' > "$HOME/Library/Application Support/CatNest/save.json"
           open "$HOME"; sleep 2
           CATNEST_PROBE="$PWD/shots" build/CatNest.app/Contents/MacOS/CatNest --debug > shots/log.txt 2>&1 &
-          sleep 62; kill %1 || true
+          sleep 50; kill %1 || true
           cat shots/log.txt; ls -la shots
       - name: Keep the shots on this branch
         if: always()

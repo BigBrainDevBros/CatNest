@@ -11,14 +11,13 @@ extension AppDelegate {
             fflush(stdout)
             let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "\(dir)/\(n).png"]; try? p.run()
         }
-        after(8) { snap("1-desktop"); self.toggleFullscreenRoom() }
-        after(17) { snap("2-room"); self.openSettings() }
-        after(19) { snap("2b-settings") }
-        after(20) { NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.finder" }?.activate(options: [.activateIgnoringOtherApps, .activateAllWindows]) }
-        after(27) { snap("3-away"); print("PROBE menu: \(self.roomMenuAction().title)"); self.toggleFullscreenRoom() }
-        after(35) { snap("4-back"); self.toggleFullscreenRoom() }
-        after(42) { snap("5-closed"); self.toggleFullscreenRoom(); self.toggleFullscreenRoom() }
-        after(50) { snap("6-quick-close") }
+        after(8) { CGWarpMouseCursorPosition(CGPoint(x: 512, y: 300)); self.toggleFullscreenRoom() }
+        after(17) { snap("1-mouse-middle") }
+        after(20) { CGWarpMouseCursorPosition(CGPoint(x: 512, y: 0)); CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: 512, y: 0), mouseButton: .left)?.post(tap: .cghidEventTap) }
+        after(24) { snap("2-mouse-top") }
+        after(26) { CGWarpMouseCursorPosition(CGPoint(x: 512, y: 300)); CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: 512, y: 300), mouseButton: .left)?.post(tap: .cghidEventTap) }
+        after(32) { snap("3-mouse-back"); self.openPlayground() }
+        after(41) { snap("4-playground") }
     }
 }
 #endif
