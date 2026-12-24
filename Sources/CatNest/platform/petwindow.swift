@@ -22,6 +22,7 @@ final class PetPanel: NSPanel {
         hasShadow = false
         self.level = level
         collectionBehavior = [.canJoinAllSpaces, // 所有桌面空间都能看到
+                              .fullScreenAuxiliary, // 全屏空间里也能看到（全屏小屋要用）
                               .stationary,       // 调度中心 (Mission Control) 时不跟着飞走
                               .ignoresCycle]     // Cmd+` 切窗口时跳过它
         hidesOnDeactivate = false               // NSPanel 默认 App 不在前台就隐藏，必须关掉

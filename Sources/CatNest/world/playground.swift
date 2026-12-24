@@ -174,7 +174,10 @@ extension AppDelegate {
     func openPlayground(remember: Bool = true) {
         #if canImport(AppKit) && !WINSHIM
         guard !isPlaygroundOpen, !awaitingStarter, let screen = roomScreen() else { return }
-        if isRoomOpen { closeFullscreenRoom() }
+        if isRoomOpen {                     // 两个只能开一个：先等小屋退出全屏
+            closeFullscreenRoom { [weak self] in self?.openPlayground(remember: remember) }
+            return
+        }
         let p = PlaygroundController(screen: screen)
         p.onClose = { [unowned self] in self.closePlayground() }
         p.onChange = { [unowned self] in self.playgroundMoved() }

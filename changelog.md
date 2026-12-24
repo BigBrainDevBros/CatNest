@@ -8,6 +8,18 @@ All notable changes, features, and fixes for this project are documented in this
 
 ---
 
+## [0.9.5] - 2026-12-24
+
+### Changed
+
+- **Fullscreen Room (`Sources/CatNest/world/roomspace.swift`, `Sources/CatNest/world/fullscreenroom.swift`)**: On macOS the room now opens in its own native full screen space instead of covering the desktop. Swipe between the room, the desktop and other apps. Pets stay in the room while you are elsewhere, and the paw menu offers a way back. Windows keeps the full-size window.
+
+### Fixed
+
+- Cats now hide with the other pets when "Hide in Fullscreen" or a workflow rule hides everyone.
+
+---
+
 ## [0.9.4] - 2026-12-24
 
 ### Added

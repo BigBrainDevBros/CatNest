@@ -43,6 +43,7 @@ final class CollectionPanelController: NSWindowController {
         )
         win.title = L10n.tr("CatNest Collection & Progress", "CatNest 图鉴与成长", "CatNest 圖鑑與成長")
         win.isReleasedWhenClosed = false
+        win.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]     // 小屋开着时也能直接打开
         super.init(window: win)
         buildUI()
     }

@@ -178,6 +178,20 @@ final class FullscreenRoomTests: XCTestCase {
         XCTAssertNil(t.dock)
     }
 
+    /// Mac 的全屏空间：没有 Dock，地板自己定高度；带刘海时小屋比屏幕矮一条
+    func testNativeRoomUsesItsOwnFloor() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        defer { Desk.roomFrame = nil; Desk.roomFloorY = nil }
+        var r = screen.frame
+        r.size.height -= 32
+        Desk.roomFrame = r
+        Desk.roomFloorY = r.minY + 72
+        let t = Terrain.of(screen)
+        XCTAssertEqual(t.floorY, screen.frame.minY + 72)
+        XCTAssertEqual(t.maxX - t.minX, r.width)
+        XCTAssertNil(t.dock)
+    }
+
     func testWindowsUnderTheRoomAreHidden() {
         defer { Desk.roomFrame = nil }
         let inside = WindowInfo(id: 1, ownerPID: 9, layer: 0, alpha: 1, isOnScreen: true, frame: CGRect(x: 100, y: 100, width: 300, height: 200))
