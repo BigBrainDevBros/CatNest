@@ -125,8 +125,8 @@ extension AppDelegate {
         let noWater = room.fountain.isEmpty, noFood = room.bowl.isEmpty
         for g in guests {
             if let c = g as? CatController, c.activity != .sleeping {
-                if noWater, c.needs.hydration < 0.6 { found.append((.noWater, c.id)) }
-                if noFood, c.needs.fullness < 0.6 { found.append((.noFood, c.id)) }
+                if noWater, !hasSitter(c.id), c.needs.hydration < 0.6 { found.append((.noWater, c.id)) }
+                if noFood, !hasSitter(c.id), c.needs.fullness < 0.6 { found.append((.noFood, c.id)) }
                 if c.needs.mood < 0.4 { found.append((.lonely, c.id)) }
             } else if let d = g as? Dog, d.act != .sleep {
                 if d.needs.isHungry { found.append((.hungry, d.id)) }

@@ -10,6 +10,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [0.9.4] - 2026-12-24
 
+### Added
+
+- **Pet Sitter (`Sources/CatNest/app/apppetsitter.swift`, `tests/catnesttests/petsittertests.swift`)**: Hire a sitter from the paw menu under Care & Play. For 7 days the sitter keeps that pet fed, and keeps cats watered. A cat, snake, bird or hamster costs 50 fish treats, a dog or tiger 100. Hire one at any time, extend early, or hire for everyone at once.
+
 ### Changed
 
 - **Tidy Mode (`Sources/CatNest/world/neatmode.swift`, `Sources/CatNest/world/neatbeds.swift`)**: Pets no longer go to sleep when it turns on. They stay awake at their own places, sit, lie down, groom and look around, and only walk less. They sleep there when they are actually tired.

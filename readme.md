@@ -66,6 +66,7 @@ Adopt puppies from the **Fish Shop** across six breeds (**Pomeranian**, **Shiba 
 | **Zero Permissions** | No Screen Recording or Accessibility permissions required; local saves stored in `~/Library/Application Support/CatNest/` |
 | **Toys And Care** | 10 unlockable physics-driven toys, a toy cabinet, daily cat treats, catnip, Auto Feeder (up to 25 bowls), and Big Water Tank |
 | **Homes And Playhouse** | Every pet has a place to sleep, homes can be upgraded without taking extra space, and all pets can climb and slide in a shared Playhouse |
+| **Pet Sitter** | Pay fish treats and a sitter keeps a pet fed for 7 days: 50 for a cat, snake, bird or hamster, 100 for a dog or tiger |
 | **Tidy Mode** | One menu toggle lines the buildings up along both sides, puts toys away, and keeps every pet awake but calm at its own place |
 | **Stray Visits And Updates** | Periodic stray cat visits you can feed or adopt, kinship breeding protection, low-CPU sticky windows, and one-click GitHub update reminders |
 | **Localization** | English, Simplified Chinese, and Traditional Chinese built in, plus a 9-step first-run tutorial and cat diary |

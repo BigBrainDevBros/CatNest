@@ -462,6 +462,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         studyTick()
         missYouTick()
         giftTick()
+        sitterTick()
         petCallTick()
         syncNeatMode()
         for cat in cats {
