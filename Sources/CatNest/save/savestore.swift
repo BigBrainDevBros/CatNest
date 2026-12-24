@@ -100,6 +100,7 @@ struct SaveData: Codable {
     var holidayGift: String? = nil      // 领过哪一次节日礼物（见 AppGift.swift）
     var ownedDecor: [String]? = nil     // 买过的小屋摆设（见 RoomDecor.swift）
     var hiddenDecor: [String]? = nil    // 买了但先收起来的摆设
+    var sitters: [String: Date]? = nil  // 请了保姆的宠物（键是宠物 id），照顾到什么时候（见 AppPetSitter.swift）
 
     enum CodingKeys: String, CodingKey {
         case version, name, coat, companionSeconds, adoptedAt, feedCount, lastFedAt, userHidden, toys, needs, cats, scale, bowlFood, water, treats, treatDay, language, tutorialDone
@@ -111,7 +112,7 @@ struct SaveData: Codable {
         case dogHouse, givenAway
         case starter, snakes, aquarium
         case petHomes, tigers, neatFocus, renameCards, critters
-        case petCalls, tucked, tidyMode, holidayGift, ownedDecor, hiddenDecor
+        case petCalls, tucked, tidyMode, holidayGift, ownedDecor, hiddenDecor, sitters
     }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
@@ -223,6 +224,7 @@ extension SaveData {
         holidayGift = try c.decodeIfPresent(String.self, forKey: .holidayGift)
         ownedDecor = try c.decodeIfPresent([String].self, forKey: .ownedDecor)
         hiddenDecor = try c.decodeIfPresent([String].self, forKey: .hiddenDecor)
+        sitters = try c.decodeIfPresent([String: Date].self, forKey: .sitters)
     }
 }
 

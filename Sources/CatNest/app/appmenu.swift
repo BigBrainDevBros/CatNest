@@ -95,7 +95,7 @@ extension AppDelegate {
         }
     }
 
-    /// 照顾和玩耍：领养、玩具柜、猫条、遛狗、激光笔、集合……
+    /// 照顾和玩耍：领养、玩具柜、猫条、遛狗、保姆、激光笔、集合……
     private func careMenu(_ info: MenuInfo) -> [MenuAction] {
         var list: [MenuAction] = awaitingStarter ? [] : homeCareActions()
         if !info.isHousehold {
@@ -115,6 +115,7 @@ extension AppDelegate {
                 if let dog = self.dogMostWantingWalk { self.startWalk(dog) }
             })
         }
+        if let sitter = sitterMenuAction() { list.append(sitter) }
         let play = playMenuActions()
         if !list.isEmpty && !play.isEmpty { list.append(.separator) }
         return list + play
