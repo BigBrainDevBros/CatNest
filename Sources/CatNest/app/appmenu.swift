@@ -143,7 +143,9 @@ extension AppDelegate {
         } else {
             toggle = info.isHidden ? L10n.tr("Show Cat", "显示猫咪", "顯示貓咪") : L10n.tr("Hide Cat", "隐藏猫咪", "隱藏貓咪")
         }
-        return [
+        let suit = ownsSantaSuit && !records.isEmpty
+            ? [MenuAction(title: Accessory.santaSuit.displayName, checked: allWearSantaSuit, symbol: "gift") { [unowned self] in self.toggleSantaSuit() }] : []
+        return suit + [
             MenuAction(title: toggle, symbol: info.isHidden ? "eye" : "eye.slash") { [unowned self] in
                 self.setUserHidden(!self.save.userHidden)
             },

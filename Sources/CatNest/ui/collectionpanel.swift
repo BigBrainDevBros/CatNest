@@ -77,7 +77,7 @@ final class CollectionPanelController: NSWindowController {
             pedLines.append(L10n.tr("Active Cat: \(s.currentCatName) · Mood: \(s.currentEmotion)", "当前猫咪：\(s.currentCatName) · 心情：\(s.currentEmotion)", "目前貓咪：\(s.currentCatName) · 心情：\(s.currentEmotion)"))
         }
         pedLines.append(L10n.tr("Unlocked Toys: \(s.unlockedToys.count)/\(ToyKind.allCases.count)", "已解锁玩具：\(s.unlockedToys.count)/\(ToyKind.allCases.count)", "已解鎖玩具：\(s.unlockedToys.count)/\(ToyKind.allCases.count)"))
-        pedLines.append(L10n.tr("Unlocked Accessories: \(s.unlockedAccessories.count)/\(Accessory.allCases.count)", "已解锁饰品：\(s.unlockedAccessories.count)/\(Accessory.allCases.count)", "已解鎖飾品：\(s.unlockedAccessories.count)/\(Accessory.allCases.count)"))
+        pedLines.append(L10n.tr("Unlocked Accessories: \(s.unlockedAccessories.filter { !$0.isLimited }.count)/\(Accessory.forSale.count)", "已解锁饰品：\(s.unlockedAccessories.filter { !$0.isLimited }.count)/\(Accessory.forSale.count)", "已解鎖飾品：\(s.unlockedAccessories.filter { !$0.isLimited }.count)/\(Accessory.forSale.count)"))
         pedLines.append("")
         pedLines.append(L10n.tr("Household Coats:", "家里毛色记录：", "家裡毛色記錄："))
         for c in s.cats {
@@ -90,6 +90,7 @@ final class CollectionPanelController: NSWindowController {
         accessoryPop.lastItem?.representedObject = ""
         for acc in Accessory.allCases {
             let owned = s.unlockedAccessories.contains(acc)
+            if acc.isLimited && !owned { continue }         // 限定的：没领到就不列出来
             let label = owned ? acc.displayName : "\(acc.displayName) (\(acc.price) fish)"
             accessoryPop.addItem(withTitle: label)
             accessoryPop.lastItem?.representedObject = acc.rawValue

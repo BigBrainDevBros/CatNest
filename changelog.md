@@ -10,6 +10,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [0.9.3] - 2026-12-24
 
+### Added
+
+- **Limited Santa Suit (`Sources/CatNest/app/appgift.swift`, `Sources/CatNest/cats/accessories.swift`, `tests/catnesttests/santasuittests.swift`)**: Everyone who opens CatNest before January 7, 2027 gets one free Santa suit to keep. Cats wear it in every pose. Put it on or take it off for all cats from the paw menu under Display; their previous accessories come back when it is off. It is never for sale.
+
 ### Changed
 
 - **Tidy Mode (`Sources/CatNest/world/neatbeds.swift`, `Sources/CatNest/world/playhouse.swift`)**: Every sleeping place now holds one pet. Extra cats sleep on the cat tree, then in the Playhouse; only when everything is full do pets sleep on the open floor, spaced apart. Outside Tidy Mode, dog beds and tiger dens also hold one pet each.
