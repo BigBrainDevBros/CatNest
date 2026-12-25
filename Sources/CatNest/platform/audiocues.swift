@@ -48,7 +48,8 @@ final class AudioCues {
     }
 
     /// 宠物叫一声（见 PetCalls.swift）。和提示音的开关分开管，叫完就把声音设备放掉
-    func call(_ voice: CallVoice) {
+    func call(_ voice: CallVoice, force: Bool = false) {
+        guard !isSilenced || force else { return }
         let gain = Float(max(0.05, min(1, volume)) * 0.6), samples = CallSynth.samples(voice)
         #if canImport(AppKit) && !WINSHIM
         guard let format else { return }

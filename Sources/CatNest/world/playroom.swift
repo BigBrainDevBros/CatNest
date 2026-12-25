@@ -138,18 +138,46 @@ final class Playroom {
 
     var isCabinetOpen: Bool { cabinet.isOpen }
 
+    /// True while any toy, pet, or building in the room is actively dragged by the user.
+    var hasActiveDrag: Bool {
+        if toys.contains(where: \.heldByUser) { return true }
+        if dogHouse?.isDragged == true { return true }
+        for dog in dogs where dog.isBeingDragged { return true }
+        for snake in snakes where snake.isBeingDragged { return true }
+        for tiger in tigers where tiger.isBeingDragged { return true }
+        for critter in critters where critter.isBeingDragged { return true }
+        return false
+    }
+
     /// 需要的帧率：有东西在快速移动就 60，只有特效在飘就 30，柜子开着 20（让鼠标反应快一点），否则不需要
     var wantsFPS: Double {
         if hidden { return 0 }
-        let dogFPS = dogs.filter { !isTucked($0.id) }.map { $0.desiredFPS(hidden: hidden) }.max() ?? 0
-        let houseFPS: Double = openDogHouse?.wantsFPS ?? 0
-        let snakeFPS: Double = snakes.filter { !isTucked($0.id) }.map { $0.desiredFPS(hidden: hidden) }.max() ?? 0
-        let tankFPS: Double = isTucked(.aquarium) ? 0 : (aquarium?.wantsFPS ?? 0)
-        let clockFPS: Double = studyClock?.wantsFPS ?? 0
-        let homeFPS: Double = homes.map(\.wantsFPS).max() ?? 0
-        let tigerFPS: Double = tigers.filter { !isTucked($0.id) }.map(\.desiredFPS).max() ?? 0
-        let critterFPS: Double = critters.filter { !isTucked($0.id) }.map(\.desiredFPS).max() ?? 0
-        return max(playhouse.isBusy ? 30 : 0, dogFPS, thingsFPS, houseFPS, snakeFPS, tankFPS, clockFPS, homeFPS, tigerFPS, critterFPS)
+        var fps: Double = playhouse.isBusy ? 30 : 0
+        fps = max(fps, thingsFPS)
+        if let houseFPS = openDogHouse?.wantsFPS, houseFPS > fps { fps = houseFPS }
+        if !isTucked(.aquarium), let tankFPS = aquarium?.wantsFPS, tankFPS > fps { fps = tankFPS }
+        if let clockFPS = studyClock?.wantsFPS, clockFPS > fps { fps = clockFPS }
+        for h in homes {
+            let hf = h.wantsFPS
+            if hf > fps { fps = hf }
+        }
+        for dog in dogs where !isTucked(dog.id) {
+            let df = dog.petDesiredFPS(hidden: hidden)
+            if df > fps { fps = df }
+        }
+        for snake in snakes where !isTucked(snake.id) {
+            let sf = snake.petDesiredFPS(hidden: hidden)
+            if sf > fps { fps = sf }
+        }
+        for tiger in tigers where !isTucked(tiger.id) {
+            let tf = tiger.petDesiredFPS(hidden: hidden)
+            if tf > fps { fps = tf }
+        }
+        for critter in critters where !isTucked(critter.id) {
+            let cf = critter.petDesiredFPS(hidden: hidden)
+            if cf > fps { fps = cf }
+        }
+        return fps
     }
 
     private var thingsFPS: Double {

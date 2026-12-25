@@ -2,8 +2,10 @@ import Foundation
 
 /// 节日礼物：一次性的小惊喜。每个存档只发一次
 enum HolidayGift {
-    static let id = "xmas2026"
-    static let fish = 1000
+    static let id = "xmas2026-even"
+    static let previousId = "xmas2026"
+    static let fish = 1225
+    static let previousFish = 1000
     /// 2027-02-01 00:00 UTC 以后就不发了
     static let endsAt = Date(timeIntervalSince1970: 1_801_440_000)
 
@@ -11,11 +13,25 @@ enum HolidayGift {
         received != id && !awaitingStarter && now < endsAt
     }
 
+    /// 如果玩家已在 v0.9.5 领取过 1,000 条小鱼干，则补发 225 条至总计 1,225 条，避免重复发放破坏经济平衡
+    static func reward(for received: String?) -> Int {
+        guard received != id else { return 0 }
+        return received == previousId ? max(0, fish - previousFish) : fish
+    }
+
     static var title: String { "Merry Christmas" }
-    static var message: String {
-        L10n.tr("Even's account got banned, so Even grabbed Luffy's computer to send you a Christmas Gift.\n\nMerry Christmas\n\n+\(fish) fish treats",
-                "even号被封了抢了路费电脑给你们送 Christmas Gift\n\nMerry Christmas\n\n+\(fish) 小鱼干",
-                "even號被封了搶了路費電腦給你們送 Christmas Gift\n\nMerry Christmas\n\n+\(fish) 小魚乾")
+    static var message: String { message(reward: fish) }
+
+    static func message(reward: Int) -> String {
+        let greeting = "Merry Christmas, guys! — From Even"
+        if reward < fish {
+            return L10n.tr("\(greeting)\n\n+\(reward) fish treats (topped up to 1,225 total)",
+                           "\(greeting)\n\n+\(reward) 小鱼干（已补足至 1,225 条）",
+                           "\(greeting)\n\n+\(reward) 小魚乾（已補足至 1,225 條）")
+        }
+        return L10n.tr("\(greeting)\n\n+1,225 fish treats",
+                       "\(greeting)\n\n+1,225 小鱼干",
+                       "\(greeting)\n\n+1,225 小魚乾")
     }
 }
 
@@ -49,9 +65,10 @@ extension AppDelegate {
         guard fish || suit, !tutorial.isVisible, !isStudying, !save.userHidden,
               Desk.fullscreenFrames.isEmpty else { return }
         // 先记下来、存好，再弹窗：中途退出也不会发两次
+        let fishReward = fish ? HolidayGift.reward(for: save.holidayGift) : 0
         if fish {
             save.holidayGift = HolidayGift.id
-            addFish(HolidayGift.fish)
+            if fishReward > 0 { addFish(fishReward) }
         }
         if suit {
             save.unlockedAccessories = (save.unlockedAccessories ?? []) + [Accessory.santaSuit.rawValue]
@@ -60,7 +77,7 @@ extension AppDelegate {
         cats.forEach { $0.celebrate() }
         persist()
         let suitText = records.isEmpty ? SantaGift.messageNoCat : SantaGift.message
-        let text = [fish ? HolidayGift.message : nil, suit ? suitText : nil].compactMap { $0 }.joined(separator: "\n\n")
+        let text = [fish ? HolidayGift.message(reward: fishReward) : nil, suit ? suitText : nil].compactMap { $0 }.joined(separator: "\n\n")
         after(0.1) { [weak self] in
             self?.notify(title: fish ? HolidayGift.title : SantaGift.title, message: text)
         }

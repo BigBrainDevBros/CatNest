@@ -4,13 +4,8 @@ import AppKit
 import Foundation
 #endif
 
-/// 菜单栏（Mac）和托盘（Windows）的整个菜单。常用的放在最外面，其他的按用途收进子菜单：
-///
-///   名字、小鱼干
-///   加满粮水 / 商店 / 整理模式 / 全部显示（有单独藏起来的才出现）
-///   照顾和玩耍 ▸  房间和游乐场 ▸  学习 ▸  显示 ▸  日记和图鉴 ▸
-///   兑换码 / 设置 / 帮助 ▸
-///   退出
+/// 菜单栏（Mac）和托盘（Windows）的精简菜单：
+/// 常用操作和快捷开关放外层，设置项（大小、语言、声音、全屏隐藏）统一归入 Settings，避免多处重复。
 extension AppDelegate {
     func menuTree() -> [MenuAction] {
         let info = menuInfo(for: panelCat)
@@ -56,7 +51,7 @@ extension AppDelegate {
             self.openSettings()
         })
         #endif
-        list.append(.group(L10n.tr("Help & Language", "帮助和语言", "說明和語言"), "questionmark.circle", helpMenu()))
+        list.append(.group(L10n.tr("Help", "帮助", "說明"), "questionmark.circle", helpMenu()))
         list.append(.separator)
         list.append(MenuAction(title: L10n.tr("Quit CatNest", "退出 CatNest", "退出 CatNest"), symbol: "power", key: "q") {
             NSApp.terminate(nil)
@@ -87,29 +82,9 @@ extension AppDelegate {
         ]
     }
 
-    /// 所有东西的大小：选一档，确认后重启
-    private func sizeMenu() -> [MenuAction] {
-        let steps = CatCanvas.sizeSteps, now = steps.firstIndex(of: CatCanvas.pixelSize) ?? 3
-        return steps.indices.map { i in
-            MenuAction(title: "\(Int((steps[i] / 3 * 100).rounded()))%", checked: i == now) { [unowned self] in self.changeScale(by: i - now) }
-        }
-    }
-
-    /// 照顾和玩耍：领养、玩具柜、猫条、遛狗、保姆、激光笔、集合……
+    /// 照顾和玩耍：领养、玩具柜、遛狗、保姆、激光笔、集合……（补猫条已在商店与架子上提供）
     private func careMenu(_ info: MenuInfo) -> [MenuAction] {
         var list: [MenuAction] = awaitingStarter ? [] : homeCareActions()
-        if !info.isHousehold {
-            if info.treatsMissing > 0 {
-                let n = info.treatsMissing, c = info.treatsCost
-                list.append(MenuAction(title: L10n.tr("Restock \(n) cat treat\(n == 1 ? "" : "s") (\(c) fish)",
-                                                      "用小鱼干补满猫条（\(n) 根，\(c) 条）",
-                                                      "用小魚乾補滿貓條（\(n) 根，\(c) 條）"),
-                                       enabled: info.fish >= c, symbol: "fish") { [unowned self] in self.refillTreats() })
-            } else {
-                list.append(MenuAction(title: L10n.tr("Cat treat shelf is full", "猫条架是满的", "貓條架是滿的"),
-                                       enabled: false, symbol: "fish"))
-            }
-        }
         if let walk = info.walkDogTitle {
             list.append(MenuAction(title: walk, symbol: "figure.walk") { [unowned self] in
                 if let dog = self.dogMostWantingWalk { self.startWalk(dog) }
@@ -137,6 +112,7 @@ extension AppDelegate {
                                           : L10n.tr("Study (\(left) left)", "学习（剩 \(left)）", "學習（剩 \(left)）")
     }
 
+    /// 快捷显示开关（大小、全屏隐藏、宠物叫声统一在设置窗口管理）
     private func displayMenu(_ info: MenuInfo) -> [MenuAction] {
         let toggle: String
         if info.isHousehold {
@@ -144,23 +120,30 @@ extension AppDelegate {
         } else {
             toggle = info.isHidden ? L10n.tr("Show Cat", "显示猫咪", "顯示貓咪") : L10n.tr("Hide Cat", "隐藏猫咪", "隱藏貓咪")
         }
-        let suit = ownsSantaSuit && !records.isEmpty
-            ? [MenuAction(title: Accessory.santaSuit.displayName, checked: allWearSantaSuit, symbol: "gift") { [unowned self] in self.toggleSantaSuit() }] : []
-        return suit + [
+        var items: [MenuAction] = [
             MenuAction(title: toggle, symbol: info.isHidden ? "eye" : "eye.slash") { [unowned self] in
                 self.setUserHidden(!self.save.userHidden)
             },
-            MenuAction(title: L10n.tr("Hide in Fullscreen", "全屏时隐藏", "全螢幕時隱藏"), checked: info.hideInFullscreen,
-                       symbol: "arrow.up.left.and.arrow.down.right") { [unowned self] in self.toggleHideInFullscreen() },
-            .group(L10n.tr("Size (\(info.sizePercent)%)", "大小（\(info.sizePercent)%）", "大小（\(info.sizePercent)%）"), "textformat.size", sizeMenu()),
-            .separator,
             MenuAction(title: info.workflowLabel.map { L10n.tr("Calm Mode (\($0))", "安静模式（\($0)）", "安靜模式（\($0)）") }
                            ?? L10n.tr("Calm Mode", "安静模式", "安靜模式"),
                        checked: info.calmMode, symbol: "moon.zzz") { [unowned self] in self.toggleManualCalm() },
-            MenuAction(title: L10n.tr("Pet Calls", "宠物叫声", "寵物叫聲"), checked: petCallsOn, symbol: "speaker.wave.2") { [unowned self] in self.togglePetCalls() },
             MenuAction(title: L10n.tr("Ghost Mode (Click-Through)", "穿透模式（不挡点击）", "穿透模式（不擋點擊）"),
                        checked: info.ghostMode, symbol: "hand.raised.slash") { [unowned self] in self.toggleGhostMode() },
         ]
+        if ownsSantaSuit && !records.isEmpty {
+            items.append(MenuAction(title: L10n.tr("Santa Suit", "圣诞服", "聖誕服"),
+                                    checked: allWearSantaSuit, symbol: "gift") { [unowned self] in
+                self.toggleSantaSuit()
+            })
+        }
+        #if os(Windows) || WINSHIM
+        items.append(.separator)
+        items.append(MenuAction(title: L10n.tr("Hide in Fullscreen", "全屏时隐藏", "全螢幕時隱藏"), checked: info.hideInFullscreen,
+                                symbol: "arrow.up.left.and.arrow.down.right") { [unowned self] in self.toggleHideInFullscreen() })
+        items.append(MenuAction(title: L10n.tr("Pet Calls", "宠物叫声", "寵物叫聲"), checked: petCallsOn,
+                                symbol: "speaker.wave.2") { [unowned self] in self.togglePetCalls() })
+        #endif
+        return items
     }
 
     private func diaryMenu(_ info: MenuInfo) -> [MenuAction] {
@@ -175,18 +158,23 @@ extension AppDelegate {
     }
 
     private func helpMenu() -> [MenuAction] {
-        [
+        var items: [MenuAction] = [
             MenuAction(title: L10n.tr("Show Tutorial", "新手教程", "新手教學"), symbol: "questionmark.circle") { [unowned self] in
                 self.startTutorial()
             },
-            .group(L10n.tr("Language", "语言", "語言"), "globe", AppLanguage.allCases.map { lang in
-                MenuAction(title: lang.menuTitle, checked: L10n.override == lang, symbol: "character") { [unowned self] in
-                    self.setLanguage(lang)
-                }
-            }),
+        ]
+        #if os(Windows) || WINSHIM
+        items.append(.group(L10n.tr("Language", "语言", "語言"), "globe", AppLanguage.allCases.map { lang in
+            MenuAction(title: lang.menuTitle, checked: L10n.override == lang, symbol: "character") { [unowned self] in
+                self.setLanguage(lang)
+            }
+        }))
+        #endif
+        items += [
             .separator,
             MenuAction(title: L10n.tr("Creators", "创作者", "創作者"), symbol: "person.2") { [unowned self] in self.showCreators() },
         ]
+        return items
     }
 
     /// 创作者

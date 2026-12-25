@@ -273,6 +273,7 @@ final class SaveStore {
     }
 
     private let ioQueue = DispatchQueue(label: "com.catnest.savestore", qos: .utility)
+    private var lastWrittenBytes: Data?
 
     func save(_ data: SaveData) {
         guard !isScratch else { return }            // 临时存档：什么都不写，真存档不会被盖掉
@@ -283,9 +284,12 @@ final class SaveStore {
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]   // 人类可读，方便你直接打开改
             encoder.dateEncodingStrategy = .iso8601
             do {
+                let encoded = try encoder.encode(data)
+                if encoded == self.lastWrittenBytes { return }
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 // .atomic：先写临时文件再替换，写到一半断电也不会把存档写坏
-                try encoder.encode(data).write(to: fileURL, options: .atomic)
+                try encoded.write(to: fileURL, options: .atomic)
+                self.lastWrittenBytes = encoded
             } catch {
                 NSLog("CatNest: 保存失败：%@", String(describing: error))
             }

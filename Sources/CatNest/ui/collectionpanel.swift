@@ -11,6 +11,11 @@ struct CollectionSnapshot {
     var activeTheme: RoomTheme
     var unlockedToys: [ToyKind]
     var cats: [CatRecord]
+    var dogs: [DogRecord] = []
+    var snakes: [SnakeRecord] = []
+    var tigers: [TigerRecord] = []
+    var critters: [CritterRecord] = []
+    var aquariumCount: Int = 0
     var departed: [DepartedCat]
     var dailyWishes: [WishKind]
     var completedWishes: Set<WishKind>
@@ -35,17 +40,18 @@ final class CollectionPanelController: NSWindowController {
     private let accessoryPop = NSPopUpButton()
     private let themePop = NSPopUpButton()
     private let fishLabel = NSTextField(labelWithString: "")
+    private let postcardBtn = NSButton(title: "", target: nil, action: nil)
 
     init() {
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 480, height: 370),
+            contentRect: NSRect(x: 0, y: 0, width: 490, height: 380),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
         win.title = L10n.tr("CatNest Collection & Progress", "CatNest 图鉴与成长", "CatNest 圖鑑與成長")
         win.isReleasedWhenClosed = false
-        win.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]     // 小屋开着时也能直接打开
+        win.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
         super.init(window: win)
         buildUI()
     }
@@ -59,39 +65,78 @@ final class CollectionPanelController: NSWindowController {
         window?.makeKeyAndOrderFront(nil)
     }
 
+    private func styledText(_ build: (NSMutableAttributedString) -> Void) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+        build(result)
+        return result
+    }
+
+    private func appendHeader(_ out: NSMutableAttributedString, _ text: String) {
+        if out.length > 0 { out.append(NSAttributedString(string: "\n")) }
+        out.append(NSAttributedString(string: "\(text)\n", attributes: [
+            .font: NSFont.boldSystemFont(ofSize: 13),
+            .foregroundColor: NSColor.labelColor
+        ]))
+    }
+
+    private func appendRow(_ out: NSMutableAttributedString, _ text: String, muted: Bool = false) {
+        out.append(NSAttributedString(string: "\(text)\n", attributes: [
+            .font: NSFont.systemFont(ofSize: 12),
+            .foregroundColor: muted ? NSColor.secondaryLabelColor : NSColor.labelColor
+        ]))
+    }
+
     func reload() {
         guard let s = snapshotProvider?() else { return }
         fishLabel.stringValue = L10n.tr("Fish: \(s.fish)", "小鱼干：\(s.fish)", "小魚乾：\(s.fish)")
+        postcardBtn.isEnabled = !s.currentCatName.isEmpty
 
-        var badgeLines: [String] = []
-        for b in BadgeID.allCases {
-            let done = s.unlockedBadges.contains(b)
-            let mark = done ? "[Unlocked]" : "[Locked]"
-            badgeLines.append("\(mark) \(b.title) (+\(b.rewardFish) fish)")
-        }
-        badgesText.string = badgeLines.joined(separator: "\n")
+        let unlockedCount = s.unlockedBadges.count
+        badgesText.textStorage?.setAttributedString(styledText { out in
+            appendHeader(out, L10n.tr("Milestones (\(unlockedCount)/\(BadgeID.allCases.count))",
+                                      "成就进度（\(unlockedCount)/\(BadgeID.allCases.count)）",
+                                      "成就進度（\(unlockedCount)/\(BadgeID.allCases.count)）"))
+            for b in BadgeID.allCases {
+                let done = s.unlockedBadges.contains(b)
+                let mark = done ? "✓" : "○"
+                appendRow(out, "  \(mark) \(b.title)  (+\(b.rewardFish))", muted: !done)
+            }
+        })
 
-        var pedLines: [String] = []
-        if s.currentCatName.isEmpty {                   // 家里还没有猫（开局选了狗、蛇、鱼缸）
-            pedLines.append(L10n.tr("No cat at home yet. Strays may drop by!", "家里还没有猫，流浪猫偶尔会来串门哦", "家裡還沒有貓，流浪貓偶爾會來串門哦"))
-        } else {
-            pedLines.append(L10n.tr("Active Cat: \(s.currentCatName) · Mood: \(s.currentEmotion)", "当前猫咪：\(s.currentCatName) · 心情：\(s.currentEmotion)", "目前貓咪：\(s.currentCatName) · 心情：\(s.currentEmotion)"))
-        }
-        pedLines.append(L10n.tr("Unlocked Toys: \(s.unlockedToys.count)/\(ToyKind.allCases.count)", "已解锁玩具：\(s.unlockedToys.count)/\(ToyKind.allCases.count)", "已解鎖玩具：\(s.unlockedToys.count)/\(ToyKind.allCases.count)"))
-        pedLines.append(L10n.tr("Unlocked Accessories: \(s.unlockedAccessories.filter { !$0.isLimited }.count)/\(Accessory.forSale.count)", "已解锁饰品：\(s.unlockedAccessories.filter { !$0.isLimited }.count)/\(Accessory.forSale.count)", "已解鎖飾品：\(s.unlockedAccessories.filter { !$0.isLimited }.count)/\(Accessory.forSale.count)"))
-        pedLines.append("")
-        pedLines.append(L10n.tr("Household Coats:", "家里毛色记录：", "家裡毛色記錄："))
-        for c in s.cats {
-            pedLines.append("- \(c.name) (\(c.sex.symbol)): \(c.coat.summary)")
-        }
-        catpediaText.string = pedLines.joined(separator: "\n")
+        let totalPets = s.cats.count + s.dogs.count + s.snakes.count + s.tigers.count + s.critters.count + s.aquariumCount
+        catpediaText.textStorage?.setAttributedString(styledText { out in
+            if s.currentCatName.isEmpty {
+                appendHeader(out, L10n.tr("Household Overview (\(totalPets) companions)",
+                                          "家庭概览（共 \(totalPets) 位伙伴）",
+                                          "家庭概覽（共 \(totalPets) 位夥伴）"))
+            } else {
+                appendHeader(out, L10n.tr("Active Cat: \(s.currentCatName) · \(s.currentEmotion)",
+                                          "当前猫咪：\(s.currentCatName) · \(s.currentEmotion)",
+                                          "目前貓咪：\(s.currentCatName) · \(s.currentEmotion)"))
+            }
+            appendRow(out, L10n.tr("  Toys unlocked: \(s.unlockedToys.count)/\(ToyKind.allCases.count)",
+                                   "  已解锁玩具：\(s.unlockedToys.count)/\(ToyKind.allCases.count)",
+                                   "  已解鎖玩具：\(s.unlockedToys.count)/\(ToyKind.allCases.count)"))
+            appendRow(out, L10n.tr("  Accessories unlocked: \(s.unlockedAccessories.filter { !$0.isLimited }.count)/\(Accessory.forSale.count)",
+                                   "  已解锁饰品：\(s.unlockedAccessories.filter { !$0.isLimited }.count)/\(Accessory.forSale.count)",
+                                   "  已解鎖飾品：\(s.unlockedAccessories.filter { !$0.isLimited }.count)/\(Accessory.forSale.count)"))
+            appendRow(out, L10n.tr("  Themes unlocked: \(s.unlockedThemes.count + 1)/\(RoomTheme.allCases.count)",
+                                   "  已解锁主题：\(s.unlockedThemes.count + 1)/\(RoomTheme.allCases.count)",
+                                   "  已解鎖主題：\(s.unlockedThemes.count + 1)/\(RoomTheme.allCases.count)"))
+            if !s.cats.isEmpty {
+                appendHeader(out, L10n.tr("Cat Coats", "猫咪毛色", "貓咪毛色"))
+                for c in s.cats {
+                    appendRow(out, "  • \(c.name) (\(c.sex.symbol)): \(c.coat.summary)")
+                }
+            }
+        })
 
         accessoryPop.removeAllItems()
         accessoryPop.addItem(withTitle: L10n.tr("No Accessory", "不佩戴饰品", "不佩戴飾品"))
         accessoryPop.lastItem?.representedObject = ""
         for acc in Accessory.allCases {
             let owned = s.unlockedAccessories.contains(acc)
-            if acc.isLimited && !owned { continue }         // 限定的：没领到就不列出来
+            if acc.isLimited && !owned { continue }
             let label = owned ? acc.displayName : "\(acc.displayName) (\(acc.price) fish)"
             accessoryPop.addItem(withTitle: label)
             accessoryPop.lastItem?.representedObject = acc.rawValue
@@ -107,56 +152,85 @@ final class CollectionPanelController: NSWindowController {
             if s.activeTheme == theme { themePop.select(themePop.lastItem) }
         }
 
-        var famLines: [String] = []
-        famLines.append(L10n.tr("Current Household (\(s.cats.count)):", "当前家庭成员（\(s.cats.count)）：", "目前家庭成員（\(s.cats.count)）："))
-        for c in s.cats {
-            let parentStr = c.parents.map { $0.joined(separator: " & ") } ?? L10n.tr("Adopted", "领养", "領養")
-            famLines.append("- \(c.name) \(c.sex.symbol) [\(parentStr)]")
-        }
-        if !s.departed.isEmpty {
-            famLines.append("")
-            famLines.append(L10n.tr("Planet Meow Memorial:", "喵星纪念册：", "喵星紀念冊："))
-            for d in s.departed {
-                famLines.append("- \(d.name) \(d.sex.symbol) (\(Int(d.hours.rounded()))h)")
+        familyText.textStorage?.setAttributedString(styledText { out in
+            appendHeader(out, L10n.tr("Household (\(totalPets))", "家庭成员（\(totalPets)）", "家庭成員（\(totalPets)）"))
+            if !s.cats.isEmpty {
+                for c in s.cats {
+                    let parentStr = c.parents.map { $0.joined(separator: " & ") } ?? L10n.tr("Adopted", "领养", "領養")
+                    appendRow(out, "  • \(c.name) \(c.sex.symbol) — \(parentStr)")
+                }
             }
-        }
-        familyText.string = famLines.joined(separator: "\n")
+            for d in s.dogs {
+                appendRow(out, "  • \(d.name) (\(L10n.tr("Dog", "小狗", "小狗")))")
+            }
+            for sn in s.snakes {
+                appendRow(out, "  • \(sn.name) (\(L10n.tr("Snake", "小蛇", "小蛇")))")
+            }
+            for t in s.tigers {
+                appendRow(out, "  • \(t.name) (\(L10n.tr("Tiger", "小老虎", "小老虎")))")
+            }
+            for cr in s.critters {
+                let kindLabel = cr.kind == .bird ? L10n.tr("Bird", "小鸟", "小鳥") : L10n.tr("Hamster", "仓鼠", "倉鼠")
+                appendRow(out, "  • \(cr.name) (\(kindLabel))")
+            }
+            if s.aquariumCount > 0 {
+                appendRow(out, "  • " + L10n.tr("Aquarium (\(s.aquariumCount) creatures)",
+                                                "鱼缸（\(s.aquariumCount) 只水生伙伴）",
+                                                "魚缸（\(s.aquariumCount) 隻水生夥伴）"))
+            }
+            if totalPets == 0 {
+                appendRow(out, L10n.tr("  No companions adopted yet.", "  还没有领养宠物。", "  還沒有領養寵物。"), muted: true)
+            }
+            if !s.departed.isEmpty {
+                appendHeader(out, L10n.tr("Memorial", "纪念册", "紀念冊"))
+                for d in s.departed {
+                    appendRow(out, "  • \(d.name) \(d.sex.symbol) (\(Int(d.hours.rounded()))h)", muted: true)
+                }
+            }
+        })
 
-        var wishLines: [String] = [L10n.tr("Gentle Daily Wishes (No Penalties):", "每日温柔心愿（无惩罚）：", "每日溫柔心願（無懲罰）："), ""]
-        for w in s.dailyWishes {
-            let done = s.completedWishes.contains(w)
-            let mark = done ? "[Done]" : "[Open]"
-            wishLines.append("\(mark) \(w.title) (+\(w.rewardFish) fish)")
-        }
-        wishesText.string = wishLines.joined(separator: "\n")
+        let doneWishes = s.dailyWishes.filter { s.completedWishes.contains($0) }.count
+        wishesText.textStorage?.setAttributedString(styledText { out in
+            appendHeader(out, L10n.tr("Daily Wishes (\(doneWishes)/\(s.dailyWishes.count)) · No Penalties",
+                                      "每日温柔心愿（\(doneWishes)/\(s.dailyWishes.count)）· 无惩罚",
+                                      "每日溫柔心願（\(doneWishes)/\(s.dailyWishes.count)）· 無懲罰"))
+            for w in s.dailyWishes {
+                let done = s.completedWishes.contains(w)
+                let mark = done ? "✓" : "○"
+                appendRow(out, "  \(mark) \(w.title)  (+\(w.rewardFish))", muted: !done)
+            }
+        })
     }
 
     private func buildUI() {
         guard let content = window?.contentView else { return }
 
-        fishLabel.frame = NSRect(x: 18, y: 334, width: 200, height: 20)
+        fishLabel.frame = NSRect(x: 18, y: 344, width: 220, height: 20)
         fishLabel.font = NSFont.boldSystemFont(ofSize: 12)
         content.addSubview(fishLabel)
 
-        let postcardBtn = NSButton(title: L10n.tr("Save Postcard PNG", "保存明信片 PNG", "儲存明信片 PNG"), target: self, action: #selector(postcardClicked))
-        postcardBtn.frame = NSRect(x: 312, y: 330, width: 150, height: 26)
+        postcardBtn.title = L10n.tr("Save Postcard PNG", "保存明信片 PNG", "儲存明信片 PNG")
+        postcardBtn.target = self
+        postcardBtn.action = #selector(postcardClicked)
+        postcardBtn.frame = NSRect(x: 320, y: 340, width: 152, height: 26)
         content.addSubview(postcardBtn)
 
-        tabs.frame = NSRect(x: 16, y: 16, width: 448, height: 306)
+        tabs.frame = NSRect(x: 16, y: 16, width: 458, height: 316)
         tabs.autoresizingMask = [.width, .height]
         content.addSubview(tabs)
 
-        tabs.addTabViewItem(makeScrollTab(label: L10n.tr("Milestones", "成就", "成就"), textView: badgesText))
+        tabs.addTabViewItem(makeScrollTab(label: L10n.tr("Household", "家庭成员", "家庭成員"), textView: familyText))
         tabs.addTabViewItem(makeWardrobeTab())
-        tabs.addTabViewItem(makeScrollTab(label: L10n.tr("Family Tree", "家族树", "家族樹"), textView: familyText))
         tabs.addTabViewItem(makeScrollTab(label: L10n.tr("Daily Wishes", "每日心愿", "每日心願"), textView: wishesText))
+        tabs.addTabViewItem(makeScrollTab(label: L10n.tr("Milestones", "成就", "成就"), textView: badgesText))
     }
 
     private func makeScrollTab(label: String, textView: NSTextView) -> NSTabViewItem {
-        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 420, height: 260))
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 430, height: 270))
         scroll.hasVerticalScroller = true
+        scroll.borderType = .bezelBorder
         textView.isEditable = false
-        textView.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        textView.textContainerInset = NSSize(width: 8, height: 8)
         textView.frame = scroll.bounds
         scroll.documentView = textView
         let item = NSTabViewItem(identifier: label)
@@ -166,30 +240,31 @@ final class CollectionPanelController: NSWindowController {
     }
 
     private func makeWardrobeTab() -> NSTabViewItem {
-        let v = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 260))
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: 430, height: 270))
 
         let accLbl = NSTextField(labelWithString: L10n.tr("Accessory:", "饰品：", "飾品："))
-        accLbl.frame = NSRect(x: 12, y: 222, width: 90, height: 22)
-        accessoryPop.frame = NSRect(x: 105, y: 218, width: 210, height: 26)
+        accLbl.frame = NSRect(x: 12, y: 230, width: 90, height: 22)
+        accessoryPop.frame = NSRect(x: 105, y: 226, width: 215, height: 26)
         let accBtn = NSButton(title: L10n.tr("Apply / Buy", "佩戴/购买", "佩戴/購買"), target: self, action: #selector(accessoryApplyClicked))
-        accBtn.frame = NSRect(x: 322, y: 218, width: 96, height: 26)
+        accBtn.frame = NSRect(x: 326, y: 226, width: 96, height: 26)
 
         let thmLbl = NSTextField(labelWithString: L10n.tr("Theme:", "主题：", "主題："))
-        thmLbl.frame = NSRect(x: 12, y: 186, width: 90, height: 22)
-        themePop.frame = NSRect(x: 105, y: 182, width: 210, height: 26)
+        thmLbl.frame = NSRect(x: 12, y: 194, width: 90, height: 22)
+        themePop.frame = NSRect(x: 105, y: 190, width: 215, height: 26)
         let thmBtn = NSButton(title: L10n.tr("Apply / Buy", "切换/购买", "切換/購買"), target: self, action: #selector(themeApplyClicked))
-        thmBtn.frame = NSRect(x: 322, y: 182, width: 96, height: 26)
+        thmBtn.frame = NSRect(x: 326, y: 190, width: 96, height: 26)
 
-        let scroll = NSScrollView(frame: NSRect(x: 12, y: 10, width: 406, height: 162))
+        let scroll = NSScrollView(frame: NSRect(x: 12, y: 10, width: 410, height: 170))
         scroll.hasVerticalScroller = true
+        scroll.borderType = .bezelBorder
         catpediaText.isEditable = false
-        catpediaText.font = NSFont.systemFont(ofSize: 12)
+        catpediaText.textContainerInset = NSSize(width: 8, height: 8)
         catpediaText.frame = scroll.bounds
         scroll.documentView = catpediaText
 
         [accLbl, accessoryPop, accBtn, thmLbl, themePop, thmBtn, scroll].forEach { v.addSubview($0) }
         let item = NSTabViewItem(identifier: "catpedia")
-        item.label = L10n.tr("Catpedia & Style", "图鉴与装扮", "圖鑑與裝扮")
+        item.label = L10n.tr("Style & Overview", "装扮与概览", "裝扮與概覽")
         item.view = v
         return item
     }

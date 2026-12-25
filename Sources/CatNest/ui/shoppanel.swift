@@ -22,6 +22,17 @@ struct ShopItem {
         /// 是哪种小家 / 哪种装饰（别的商品 = nil；名字和 PetHomeKind、RoomDecor 里的一样）
         var home: PetHomeKind? { PetHomeKind(rawValue: rawValue) }
         var decor: RoomDecor? { RoomDecor(rawValue: rawValue) }
+        var category: Category {
+            if home != nil || self == .dogHouse { return .homes }
+            if decor != nil { return .decor }
+            switch self {
+            case .dog, .snake, .bird, .hamster, .tiger,
+                 .aquarium, .aquaGoldfish, .aquaClownfish, .aquaJellyfish, .aquaAxolotl, .aquaTurtle, .aquaOrca:
+                return .pets
+            default:
+                return .care
+            }
+        }
         /// 买了以后变样的是桌面上的哪件东西
         var thing: DeskThing? {
             if let home { return .home(home) }
@@ -45,6 +56,19 @@ struct ShopItem {
     var buttonTitle: String   // "买" / "升级" / "已满级" / "架子是满的"
     var available: Bool       // false：已满级或现在不能买（按钮灰掉，不显示价格）
     var hidden = false        // true：现在先不摆出来（比如还没有鱼缸时，水生动物的卡片）
+
+    enum Category: Int, CaseIterable {
+        case all, care, pets, homes, decor
+        var title: String {
+            switch self {
+            case .all: return L10n.tr("All", "全部", "全部")
+            case .care: return L10n.tr("Care", "用品", "用品")
+            case .pets: return L10n.tr("Pets", "宠物", "寵物")
+            case .homes: return L10n.tr("Homes", "小家", "小家")
+            case .decor: return L10n.tr("Decor", "装饰", "裝飾")
+            }
+        }
+    }
 }
 
 /// 商店面板要显示的全部信息
@@ -180,19 +204,24 @@ final class ShopPanelView: NSView {
         L10n.tr("CatNest Fish Shop", "CatNest 小鱼干商店", "CatNest 小魚乾商店")
     }
     #endif
-    /// 鼠标能点的东西：第几件商品的按钮（所有摆出来的商品里的第几个）、兑换码按钮、翻页、右上角的 ×
-    enum Target: Equatable { case buy(Int), redeem, close, prevPage, nextPage }
+    /// 鼠标能点的东西：分类标签、第几件商品的按钮、兑换码按钮、翻页、右上角的 ×
+    enum Target: Equatable { case tab(ShopItem.Category), buy(Int), redeem, close, prevPage, nextPage }
 
     static let size = NSSize(width: 520, height: 600)
     static let perPage = 8
+    private var lastSignature = ""
+    private(set) var activeCategory: ShopItem.Category = .all
     var info: ShopInfo? {
         didSet {
-            shown = (info?.items ?? []).filter { !$0.hidden }
-            page = min(page, pageCount - 1)
-            needsDisplay = true
+            let sig = Self.signature(of: info, category: activeCategory)
+            rebuildShown()
+            if sig != lastSignature {
+                lastSignature = sig
+                needsDisplay = true
+            }
         }
     }
-    /// 现在摆出来的商品（藏起来的不算）
+    /// 现在摆出来的商品（藏起来的和未选分类的不算）
     private(set) var shown: [ShopItem] = []
     /// 现在看的是第几页（从 0 开始）
     private(set) var page = 0
@@ -210,9 +239,26 @@ final class ShopPanelView: NSView {
 
     private let u: CGFloat = 3              // 一个像素格 = 3pt
     private let pad: CGFloat = 18
-    private let gridTop: CGFloat = 60       // 卡片从这里开始往下排
-    private let gap: CGFloat = 10           // 卡片之间的空隙
-    private let cardH: CGFloat = 114
+    private let tabY: CGFloat = 53
+    private let tabH: CGFloat = 24
+    private let gridTop: CGFloat = 86       // 卡片从这里开始往下排
+    private let gap: CGFloat = 8            // 卡片之间的空隙
+    private let cardH: CGFloat = 108
+
+    private func rebuildShown() {
+        let visible = (info?.items ?? []).filter { !$0.hidden }
+        shown = activeCategory == .all ? visible : visible.filter { $0.id.category == activeCategory }
+        page = min(page, pageCount - 1)
+    }
+
+    private static func signature(of info: ShopInfo?, category: ShopItem.Category) -> String {
+        guard let info else { return "nil" }
+        var s = "\(info.fish)|\(category.rawValue)"
+        for item in info.items where !item.hidden {
+            s += "|\(item.id.rawValue):\(item.available ? 1 : 0):\(item.price ?? -1):\(item.levelText ?? ""):\(item.buttonTitle):\(item.detail)"
+        }
+        return s
+    }
     private var hover: Target?
     private var pressed: Target?
     private var flashID: ShopItem.ID?       // 刚买完的那件，卡片描边闪一下
@@ -254,15 +300,23 @@ final class ShopPanelView: NSView {
         return NSRect(x: pad + CGFloat(k % 2) * (cardW + gap), y: gridTop + CGFloat(k / 2) * (cardH + gap), width: cardW, height: cardH)
     }
 
+    /// 顶部分类标签栏
+    private func tabRect(_ cat: ShopItem.Category) -> NSRect {
+        let all = ShopItem.Category.allCases
+        let tabGap: CGFloat = 6
+        let w = ((bounds.width - pad * 2 - tabGap * CGFloat(all.count - 1)) / CGFloat(all.count)).rounded(.down)
+        return NSRect(x: pad + CGFloat(cat.rawValue) * (w + tabGap), y: tabY, width: w, height: tabH)
+    }
+
     /// 翻页那一行：‹ 和 › 两个小按钮，中间写"1 / 2"
-    private var pagerY: CGFloat { gridTop + 4 * (cardH + gap) + 2 }
+    private var pagerY: CGFloat { gridTop + 4 * (cardH + gap) + 4 }
     private var prevRect: NSRect { NSRect(x: bounds.midX - 92, y: pagerY, width: 44, height: 26) }
     private var nextRect: NSRect { NSRect(x: bounds.midX + 48, y: pagerY, width: 44, height: 26) }
 
     /// 卡片最下面那条整宽的按钮
     private func buttonRect(_ i: Int) -> NSRect {
         let c = cardRect(i)
-        return NSRect(x: c.minX + 3 * u, y: c.maxY - 3 * u - 32, width: c.width - 6 * u, height: 32)
+        return NSRect(x: c.minX + 3 * u, y: c.maxY - 3 * u - 30, width: c.width - 6 * u, height: 30)
     }
 
     private var closeRect: NSRect { NSRect(x: bounds.width - 33, y: 12, width: 21, height: 21) }
@@ -275,6 +329,9 @@ final class ShopPanelView: NSView {
     private func target(at p: NSPoint) -> Target? {
         if closeRect.contains(p) { return .close }
         if redeemRect.contains(p) { return .redeem }
+        for cat in ShopItem.Category.allCases where tabRect(cat).contains(p) {
+            return .tab(cat)
+        }
         if pageCount > 1 {
             if prevRect.contains(p) { return page > 0 ? .prevPage : nil }
             if nextRect.contains(p) { return page < pageCount - 1 ? .nextPage : nil }
@@ -319,15 +376,30 @@ final class ShopPanelView: NSView {
         }
         let rs = redeemLabel.size()
         redeemLabel.draw(at: NSPoint(x: redeemRect.midX - rs.width / 2, y: redeemRect.midY - rs.height / 2 - (down ? 0 : 1)))
-        // 标题下面一条像素虚线，把头部和货架分开
+        // 标题下面一条像素虚线，把头部和分类标签分开
         var x = pad
         while x + u <= b.width - pad {
-            NSRect(x: x, y: 48, width: u, height: u).paint(C.paperDark)
+            NSRect(x: x, y: 45, width: u, height: u).paint(C.paperDark)
             x += 2 * u
         }
 
+        drawCategoryTabs()
         for (i, item) in pageItems { drawCard(item, index: i, fish: info.fish) }
         if pageCount > 1 { drawPager() }
+    }
+
+    private func drawCategoryTabs() {
+        for cat in ShopItem.Category.allCases {
+            let r = tabRect(cat)
+            let active = cat == activeCategory
+            let hovered = hover == .tab(cat)
+            fillCut(r, active ? C.accentDark : C.outline)
+            let inner = r.insetBy(dx: u, dy: u)
+            inner.paint(active ? C.accent : (hovered ? C.buttonHover : C.paperDark))
+            let label = NSAttributedString(string: cat.title, attributes: [.font: InfoPanelView.font(11.5, .bold), .foregroundColor: active ? NSColor.white : C.text])
+            let s = label.size()
+            label.draw(at: NSPoint(x: r.midX - s.width / 2, y: r.midY - s.height / 2 - 0.5))
+        }
     }
 
     /// 翻页：‹ 1 / 2 ›（到头了那边的箭头变灰）
@@ -506,6 +578,14 @@ final class ShopPanelView: NSView {
         needsDisplay = true
         guard let t, t == wasPressed else { return }
         switch t {
+        case .tab(let cat):
+            if cat != activeCategory {
+                activeCategory = cat
+                page = 0
+                lastSignature = Self.signature(of: info, category: activeCategory)
+                rebuildShown()
+                needsDisplay = true
+            }
         case .close: onClose?()
         case .redeem: onRedeem?()
         case .buy(let i):

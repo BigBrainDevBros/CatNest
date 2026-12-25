@@ -8,6 +8,30 @@ All notable changes, features, and fixes for this project are documented in this
 
 ---
 
+## [0.9.6] - 2026-12-25
+
+### Added
+
+- **Christmas Celebration Gift (`Sources/CatNest/app/appgift.swift`)**: Added the Christmas greeting ("Merry Christmas, guys! — From Even") with a festive 1,225-fish reward for each player (automatically topping up saves that already claimed the earlier 1,000-fish gift by +225 fish to keep the economy balanced).
+- **Fish Shop Category Tabs (`Sources/CatNest/ui/shoppanel.swift`)**: Added All, Care, Pets, Homes, and Decor tabs for faster browsing, with snapshot-signature change detection to avoid redundant redraws.
+- **Multi-Pet Collection View (`Sources/CatNest/ui/collectionpanel.swift`, `Sources/CatNest/app/apppanels.swift`)**: Expanded the Collection panel to display all household pets (cats, dogs, snakes, tigers, birds, hamsters, and aquarium creatures) alongside formatted progress counters.
+- **Editable Quiet Hours And App Rules (`Sources/CatNest/ui/settingspanel.swift`)**: Added start/end time pickers for Quiet Hours and a removable custom app-rule list in Settings > Focus.
+
+### Changed
+
+- **Minimal Menu Bar (`Sources/CatNest/app/appmenu.swift`)**: Removed macOS menu items already managed in Settings, Shop, and Collection while preserving Windows tray toggles and the limited Santa Suit switch.
+- **Unified Audio Settings (`Sources/CatNest/ui/settingspanel.swift`, `Sources/CatNest/app/apppanels.swift`, `Sources/CatNest/platform/audiocues.swift`, `Sources/CatNest/app/apppetcalls.swift`)**: Moved Pet Calls into Settings > Audio and enforced global silence checks across sound cues (with preview override).
+- **Shared DeskPet Protocol (`Sources/CatNest/world/deskpet.swift`, `Sources/CatNest/world/playroom.swift`, `Sources/CatNest/world/gameloop.swift`)**: Unified common pet motion and drag queries across dogs, snakes, tigers, and critters, replacing per-frame array allocations with zero-allocation loops.
+- **Performance And Disk I/O (`Sources/CatNest/app/appdelegate.swift`, `Sources/CatNest/save/savestore.swift`)**: Throttled background slow ticks while hidden or sleeping, stored and invalidated repeating timers cleanly on quit, and skipped redundant save writes when encoded bytes are unchanged.
+
+### Fixed
+
+- **Save Import Persistence (`Sources/CatNest/app/appdelegate.swift`, `Sources/CatNest/app/apppanels.swift`, `Sources/CatNest/ui/settingspanel.swift`)**: Guarded autosave and termination flushes after importing a save code so the imported save is not overwritten, and added a direct Restart Now action.
+- **Low Power Dragging (`Sources/CatNest/world/playroom.swift`, `Sources/CatNest/world/gameloop.swift`)**: Kept smooth drag frame rates in Low Power Mode for all pets, toys, and the dog house.
+- **Dead Settings Toggle (`Sources/CatNest/ui/settingspanel.swift`, `Sources/CatNest/app/apppanels.swift`)**: Removed the unused Immortal Mode toggle from Settings while preserving backward-compatible save decoding.
+
+---
+
 ## [0.9.5] - 2026-12-24
 
 ### Changed

@@ -62,7 +62,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var study = StudyState()            // 学习模式（见 AppStudy.swift）
     var missYou = MissYouState()        // 好久没见的通知（见 MissYou.swift）
     private var slowTickCount = 0
+    private var slowTimer: Timer?
+    private var autosaveTimer: Timer?
     private var fullscreenRecheck: Timer?
+    var pendingImportRestart = false
     // 开局选第一只动物（见 AppStarter.swift、StarterPicker.swift）
     var awaitingStarter = false                 // 全新存档，还没选：这时不存档、不来流浪猫
     var starterPicker: StarterPickerController?
@@ -232,6 +235,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        slowTimer?.invalidate()
+        slowTimer = nil
+        autosaveTimer?.invalidate()
+        autosaveTimer = nil
+        if pendingImportRestart {
+            store.flush()
+            return
+        }
         room.restoreLayoutForSaving()       // 整理模式 / 全屏小屋里退出：先把东西放回原样再存档
         walk?.close()                       // 正在散步：算它散完了这一段，再存档
         refreshMissYou(force: true)         // 关掉了：从现在起 24 小时没回来，就提醒你
@@ -431,6 +442,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         persist()
         store.flush()
         Log.debug("大小改成 \(pct)%，重启")
+        relaunchApp()
+    }
+
+    func relaunchApp() {
         let again = Process()
         guard let execURL = Bundle.main.executableURL else { return }
         again.executableURL = execURL
@@ -446,8 +461,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - 定时任务
 
     private func startTimers() {
-        makeTimer(1.5, tolerance: 0.3) { [unowned self] in self.slowTick() }
-        makeTimer(60, tolerance: 5) { [unowned self] in self.persist() }
+        slowTimer?.invalidate()
+        autosaveTimer?.invalidate()
+        slowTimer = makeTimer(1.5, tolerance: 0.3) { [unowned self] in self.slowTick() }
+        autosaveTimer = makeTimer(60, tolerance: 5) { [unowned self] in self.persist() }
     }
 
     /// 每 1.5 秒：检查全屏、你有没有回来、有没有猫长大
@@ -456,12 +473,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if save.hideInFullscreen == true || slowTickCount % 4 == 0 {
             checkFullscreen()
         }
+        studyTick()
+        missYouTick()
+        guard !loop.pausedForDisplaySleep && !loop.hidesEverything else { return }
         checkUserReturned()
         gameplayTick()
         strayTick()
         giveawayTick()
-        studyTick()
-        missYouTick()
         giftTick()
         sitterTick()
         petCallTick()
@@ -544,6 +562,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func persist() {
+        guard !pendingImportRestart else { return }
         for cat in cats {
             updateRecord(of: cat) {
                 $0.needs = cat.needs

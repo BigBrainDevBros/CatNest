@@ -93,7 +93,7 @@ extension AppDelegate {
     func togglePetCalls() {
         save.petCalls = !petCallsOn
         if petCallsOn {
-            audioCues.call(voice(of: room.playGuests.first))        // 打开时叫一声，知道是什么声音
+            audioCues.call(voice(of: room.playGuests.first), force: true)        // 打开时叫一声，知道是什么声音
         } else {
             caller.bubble.close()
         }

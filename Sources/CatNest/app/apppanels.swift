@@ -18,12 +18,12 @@ extension AppDelegate {
                     language: L10n.override,
                     sizePercent: CatCanvas.sizePercent,
                     launchAtLogin: self.save.launchAtLogin ?? false,
-                    immortalMode: self.save.immortalMode ?? false,
                     hideInFullscreen: self.save.hideInFullscreen ?? false,
                     workflow: self.save.workflowConfig ?? WorkflowConfig(),
                     frontmostBundleID: self.workflowFrontmostBundleID,
                     soundEnabled: self.save.soundEnabled ?? false,
-                    soundVolume: self.save.soundVolume ?? 0.35
+                    soundVolume: self.save.soundVolume ?? 0.35,
+                    petCallsEnabled: self.petCallsOn
                 )
             }
             panel.onChangeLanguage = { [unowned self] lang in self.setLanguage(lang) }
@@ -41,10 +41,6 @@ extension AppDelegate {
                 #endif
                 self.persist()
             }
-            panel.onToggleImmortal = { [unowned self] enabled in
-                self.save.immortalMode = enabled
-                self.persist()
-            }
             panel.onToggleFullscreen = { [unowned self] enabled in
                 self.save.hideInFullscreen = enabled
                 self.checkFullscreen()
@@ -56,6 +52,11 @@ extension AppDelegate {
                 self.evaluateWorkflow(hasFullscreen: !Desk.fullscreenFrames.isEmpty)
                 self.statusBar.refresh()
                 self.persist()
+            }
+            panel.onTogglePetCalls = { [unowned self] enabled in
+                if self.petCallsOn != enabled {
+                    self.togglePetCalls()
+                }
             }
             panel.onToggleSound = { [unowned self] enabled in
                 self.save.soundEnabled = enabled
@@ -76,6 +77,7 @@ extension AppDelegate {
             }
             panel.onImportJSON = { [unowned self] data in
                 guard let imported = try? SaveCodec.importJSON(data) else { return false }
+                self.pendingImportRestart = true
                 self.save = imported
                 self.store.save(imported)
                 self.store.flush()
@@ -87,10 +89,14 @@ extension AppDelegate {
             }
             panel.onImportSaveCode = { [unowned self] code in
                 guard let imported = try? SaveCodec.decode(code) else { return false }
+                self.pendingImportRestart = true
                 self.save = imported
                 self.store.save(imported)
                 self.store.flush()
                 return true
+            }
+            panel.onRelaunch = { [unowned self] in
+                self.relaunchApp()
             }
             settingsPanel = panel
         }
@@ -110,8 +116,9 @@ extension AppDelegate {
                 }
                 let wishes = DailyWishPlanner.wishes(forDay: today)
                 let completed = Set((self.save.completedWishes ?? []).compactMap(WishKind.init(rawValue:)))
-                let current = self.panelCat                     // 没有猫时是 nil
+                let current = self.panelCat
                 let currentRec = current.flatMap { self.record(of: $0) }
+                let aquaCount = self.save.aquarium?.creatures.count ?? 0
                 return CollectionSnapshot(
                     fish: self.save.fish ?? 0,
                     unlockedBadges: Set((self.save.unlockedBadges ?? []).compactMap(BadgeID.init(rawValue:))),
@@ -120,6 +127,11 @@ extension AppDelegate {
                     activeTheme: self.save.activeTheme ?? .classicWood,
                     unlockedToys: self.room.unlockedKinds,
                     cats: self.records,
+                    dogs: self.dogRecords,
+                    snakes: self.save.snakes ?? [],
+                    tigers: self.save.tigers ?? [],
+                    critters: self.save.critters ?? [],
+                    aquariumCount: aquaCount,
                     departed: self.save.departed ?? [],
                     dailyWishes: wishes,
                     completedWishes: completed,
@@ -135,7 +147,7 @@ extension AppDelegate {
                 var list = Set(self.save.unlockedAccessories ?? [])
                 list.insert(acc.rawValue)
                 self.save.unlockedAccessories = Array(list)
-                if let cat = self.panelCat {                    // 没有猫：买下来先收着
+                if let cat = self.panelCat {
                     cat.equippedAccessory = acc
                     self.updateRecord(of: cat) { $0.equippedAccessory = acc }
                 }
