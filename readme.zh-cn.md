@@ -8,7 +8,7 @@
 
 ![Platform](https://img.shields.io/badge/Platform-macOS%2013%2B-blue?style=flat-square)
 ![Swift](https://img.shields.io/badge/Swift-5.9%2B-orange?style=flat-square)
-![Release](https://img.shields.io/badge/Release-v0.7.2-blue?style=flat-square)
+![Release](https://img.shields.io/badge/Release-v0.8.4-blue?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
 [English](readme.md) · [更新日志](changelog.md) · [安全政策](security.md) · [MIT 许可证](license)
@@ -74,7 +74,7 @@ curl -fsSL https://raw.githubusercontent.com/BigBrainDevBros/CatNest/main/instal
 - 不需要任何系统权限（不用屏幕录制、辅助功能）
 - 卸载：把"应用程序"里的 CatNest 拖进废纸篓；存档在 `~/Library/Application Support/CatNest/`
 
-不想用终端？也可以在 [Releases](https://github.com/BigBrainDevBros/CatNest/releases/latest) 下载 `CatNest-0.7.2.zip` 手动安装，下载后建议校验 SHA-256（`shasum -a 256 CatNest-0.7.2.zip`），第一次打开时要按[下面的说明](#首次打开与-gatekeeper-说明)放行一次。
+不想用终端？也可以在 [Releases](https://github.com/BigBrainDevBros/CatNest/releases/latest) 下载 `CatNest-0.8.4.zip` 手动安装，下载后建议校验 SHA-256（`shasum -a 256 CatNest-0.8.4.zip`），第一次打开时要按[下面的说明](#首次打开与-gatekeeper-说明)放行一次。
 
 ## Windows 版（测试中）
 
@@ -132,6 +132,13 @@ swift run CatNest --debug # 同上，并在终端打印猫的每个动作
 | `--iconset 文件夹.iconset` | 导出 App 图标素材 |
 
 完整玩法、商店、代码结构与打包说明见 [玩法与开发指南](docs/guide.zh-cn.md)（[English Guide](docs/guide.md)）。
+
+## 隐私和匿名安装统计
+
+猫和存档都只保存在你的 Mac 上。CatNest 只在两件事上联网：
+
+- **检查更新**：每 6 小时去 GitHub 看一下最新版本号。
+- **匿名安装统计**：每天最多一次，发送第一次打开时随机生成的 ID、CatNest 版本号和 `mac`。不含名字、存档内容、电脑或账号信息，只用来知道有多少人在用 CatNest。在 **设置 > 通用 > 发送匿名安装统计** 里可以关掉，关掉后不再发送任何东西。
 
 ## 许可证
 

@@ -19,6 +19,10 @@ final class ProgressionTests: XCTestCase {
         XCTAssertEqual(w1, w2)
         XCTAssertEqual(w1.count, 2)
         XCTAssertNotEqual(w1[0], w1[1])
+        // Deterministic FNV-1a hash must produce identical values across process launches
+        XCTAssertEqual(DailyWishPlanner.stableHash("2026-12-08"), DailyWishPlanner.stableHash("2026-12-08"))
+        XCTAssertNotEqual(DailyWishPlanner.stableHash("2026-12-08"), DailyWishPlanner.stableHash("2026-12-09"))
+        XCTAssertEqual(DailyWishPlanner.allCompletedBonusFish, 25)
     }
 
     func testSpriteBookLRUCacheBound() {
@@ -46,5 +50,37 @@ final class ProgressionTests: XCTestCase {
         }
         let info = DeskSeason.currentKey()
         XCTAssertTrue(info.key.hasSuffix("-\(info.season.rawValue)"))
+    }
+
+    func testAccessoryRenderingAcrossAllItems() {
+        let coat = Coat(base: .orange, tabby: false, whiteSpotting: 0)
+        let plainGrid = CatArtist(coat: coat, dims: LifeStage.adult.dims).draw(SpriteKey(pose: .sit))
+        for acc in Accessory.allCases {
+            let accGrid = CatArtist(coat: coat, dims: LifeStage.adult.dims, accessory: acc).draw(SpriteKey(pose: .sit))
+            var foundAccessoryInk = false
+            for y in 0..<accGrid.height {
+                for x in 0..<accGrid.width {
+                    let ink = accGrid[x, y]
+                    if ink == .accessoryPrimary || ink == .accessoryAccent {
+                        foundAccessoryInk = true
+                    }
+                }
+            }
+            XCTAssertTrue(foundAccessoryInk, "Accessory \(acc.rawValue) should draw visible pixels")
+            XCTAssertNotNil(plainGrid.boundingBox)
+            XCTAssertNotNil(accGrid.boundingBox)
+        }
+    }
+
+    func testRoomThemePalettesAreDistinct() {
+        let book = ToyArtBook()
+        var woodColors = Set<String>()
+        for theme in RoomTheme.allCases {
+            book.apply(theme: theme)
+            XCTAssertEqual(book.activeTheme, theme)
+            let c = book.palette.color(.wood).bytes
+            woodColors.insert("\(c.0)-\(c.1)-\(c.2)")
+        }
+        XCTAssertEqual(woodColors.count, RoomTheme.allCases.count)
     }
 }

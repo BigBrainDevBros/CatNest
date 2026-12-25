@@ -29,18 +29,31 @@ def check_markdown() -> list[str]:
     return errors
 
 def check_lowercase_new_paths() -> list[str]:
+    """File names under Sources, tests and scripts are lowercase (folders like Sources/CatNest keep SwiftPM's names)."""
     errors: list[str] = []
-    for rel_dir in ["sources/catnestmain", "tests", "scripts"]:
+    for rel_dir in ["Sources", "tests", "scripts"]:
         base = ROOT / rel_dir
         if not base.exists():
             continue
         for p in base.rglob("*"):
-            if p.name != p.name.lower():
-                errors.append(f"{p.relative_to(ROOT)}: path must be lowercase")
+            if p.is_file() and p.name != ".DS_Store" and p.name != p.name.lower():
+                errors.append(f"{p.relative_to(ROOT)}: file name must be lowercase")
+    return errors
+
+
+MAX_SWIFT_LINES = 900   # split a file before it grows past this (the AppDelegate is already split into app/app*.swift)
+
+
+def check_swift_file_size() -> list[str]:
+    errors: list[str] = []
+    for p in sorted((ROOT / "Sources").rglob("*.swift")):
+        n = sum(1 for _ in p.open(encoding="utf-8"))
+        if n > MAX_SWIFT_LINES:
+            errors.append(f"{p.relative_to(ROOT)}: {n} lines, split it below {MAX_SWIFT_LINES}")
     return errors
 
 def main() -> int:
-    errors = check_markdown() + check_lowercase_new_paths()
+    errors = check_markdown() + check_lowercase_new_paths() + check_swift_file_size()
     if errors:
         for err in errors:
             print(f"ERROR: {err}", file=sys.stderr)
