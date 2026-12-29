@@ -79,6 +79,12 @@ Adopt puppies from the **Fish Shop** across six breeds (**Pomeranian**, **Shiba 
 
 ---
 
+## Mobile Web App
+
+CatNest also includes an iPhone-ready **Progressive Web App (PWA)** under [`web/`](web/) for mobile browsers and Home Screen installation. It features touch-first sanctuary controls, the 7-piece Cat Tree, Meadow Walk fetch mini-game, Fish Shop, Tidy Mode, EN/SC/TC localization, offline Service Worker caching, and portable `CN1:` save codes compatible with desktop CatNest.
+
+---
+
 ## Installation
 
 ### Via Homebrew Tap (Recommended)
