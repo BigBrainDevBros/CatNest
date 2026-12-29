@@ -4,11 +4,12 @@ import {
   FEEDER_CAPACITY, TOY_ORDER, TOY_INFO, STUDY_CONFIG, getSkyPhase,
 } from './data.js';
 import {
-  getCatSprite, getDogSprite, getSnakeSprite, getTigerSprite, getCritterSprite,
+  getDogSprite, getSnakeSprite, getTigerSprite, getCritterSprite,
   getToySprite, getStationSprite, getCatTreeSprite, getHomeSprite, getDecorSprite,
   drawRoomBackdrop, drawAquarium, drawMeadowBackdrop,
 } from './pixelart.js';
-import { completeWish } from './save.js';
+import { CAT_CANVAS, LIFE_STAGE_DIMS, getExactCatSprite, getIconSprite } from './catart.js';
+import { completeWish, growthStage } from './save.js';
 
 export class AudioCues {
   constructor(save) {
@@ -369,9 +370,22 @@ export class SanctuarySim {
       if (e.timer <= 0) {
         const r = Math.random();
         if (catnipActive && species === 'cat') {
-          e.pose = 'play';
+          e.pose = r < 0.5 ? 'happyBounce' : 'walk';
           e.vx = (Math.random() < 0.5 ? -1 : 1) * 76;
           e.timer = 1.2 + Math.random();
+        } else if (species === 'cat') {
+          const st = growthStage(record.companionSeconds || 0);
+          const ws = (LIFE_STAGE_DIMS[st] || LIFE_STAGE_DIMS.adult).walkSpeed;
+          if (r < 0.16) { e.pose = 'sleep'; e.vx = 0; e.timer = 4 + Math.random() * 5; }
+          else if (r < 0.28) { e.pose = 'loaf'; e.vx = 0; e.timer = 3 + Math.random() * 4; }
+          else if (r < 0.40) { e.pose = 'sit'; e.vx = 0; e.timer = 2.5 + Math.random() * 3; }
+          else if (r < 0.50) { e.pose = 'lick'; e.vx = 0; e.timer = 2.5 + Math.random() * 2; }
+          else if (r < 0.58) { e.pose = 'stretch'; e.vx = 0; e.timer = 1.6 + Math.random() * 1.2; }
+          else if (r < 0.64) { e.pose = 'yawn'; e.vx = 0; e.timer = 1.4 + Math.random() * 1; }
+          else if (r < 0.70) { e.pose = 'earScratch'; e.vx = 0; e.timer = 1.8 + Math.random() * 1; }
+          else if (r < 0.76) { e.pose = 'headTilt'; e.vx = 0; e.timer = 2 + Math.random() * 1.5; }
+          else if (r < 0.82) { e.pose = 'roll'; e.vx = 0; e.timer = 2 + Math.random() * 1.5; }
+          else { e.pose = 'walk'; e.vx = (Math.random() < 0.5 ? -1 : 1) * ws; e.timer = 2.5 + Math.random() * 3.5; }
         } else if (r < 0.25) {
           e.pose = 'sleep';
           e.vx = 0;
@@ -581,8 +595,20 @@ export class SanctuarySim {
       if (!e) continue;
       let spr;
       let w = 72, h = 62;
-      if (species === 'cat') spr = getCatSprite(record.coat || { base: 'orange' }, e.pose, frame, record.accessory, theme);
-      else if (species === 'dog') { spr = getDogSprite(record.look?.breed || 'shiba', e.pose, frame, theme); w = 78; }
+      if (species === 'cat') {
+        const stage = growthStage(record.companionSeconds || 0);
+        const ps = Math.max(2, Math.min(4, Math.round(this.width / 120)));
+        const fCount = (e.pose === 'walk' || e.pose === 'lick') ? 4 : 2;
+        const speed = e.pose === 'walk' ? 6 : (e.pose === 'sleep' ? 1.2 : 3);
+        const catFrame = Math.floor(this.time * speed) % fCount;
+        const blink = (Math.floor(this.time * 0.7 + e.x * 0.01) % 7 === 0) && (this.time % 1 < 0.14);
+        spr = getExactCatSprite(record.coat || { base: 'orange' }, stage, e.pose, catFrame, blink, e.facingLeft, record.accessory, theme);
+        w = CAT_CANVAS.width * ps;
+        h = CAT_CANVAS.height * ps;
+        ctx.drawImage(spr, Math.round(e.x - w / 2), Math.round(e.y - h + ps), w, h);
+        this.hitTargets.push({ type: 'pet', id: record.id, x: e.x - w / 2, y: e.y - h, w, h: h + 8 });
+        continue;
+      } else if (species === 'dog') { spr = getDogSprite(record.look?.breed || 'shiba', e.pose, frame, theme); w = 78; }
       else if (species === 'snake') { spr = getSnakeSprite(record.species || 'cornSnake', e.pose, frame, theme); w = 64; h = 36; }
       else if (species === 'tiger') { spr = getTigerSprite(e.pose, frame, theme); w = 84; h = 68; }
       else { spr = getCritterSprite(species, e.pose, frame, theme); w = 44; h = 40; }
@@ -603,13 +629,12 @@ export class SanctuarySim {
   }
 
   _renderParticles(ctx) {
+    const heartSpr = getIconSprite('heart', this.save.activeTheme || 'classicWood');
     for (const p of this.particles) {
       const alpha = Math.max(0, 1 - p.age / p.life);
       ctx.globalAlpha = alpha;
       if (p.type === 'heart') {
-        ctx.fillStyle = '#FF5C7C';
-        ctx.fillRect(p.x - 4, p.y - 4, 8, 6);
-        ctx.fillRect(p.x - 2, p.y + 2, 4, 2);
+        ctx.drawImage(heartSpr, Math.round(p.x - 10), Math.round(p.y - 10), 21, 21);
       } else if (p.type === 'bubble') {
         ctx.fillStyle = '#BFE9FF';
         ctx.fillRect(p.x - 4, p.y - 4, 8, 8);

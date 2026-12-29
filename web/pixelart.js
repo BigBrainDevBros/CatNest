@@ -69,6 +69,34 @@ export class PixelGrid {
     }
     for (const p of part.pixels) this.set(p.x, p.y, p.ink);
   }
+  flipHorizontally() {
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < Math.floor(this.width / 2); x++) {
+        const a = y * this.width + x;
+        const b = y * this.width + (this.width - 1 - x);
+        const tmp = this.cells[a];
+        this.cells[a] = this.cells[b];
+        this.cells[b] = tmp;
+      }
+    }
+    if (this.anchor) this.anchor = { x: this.width - 1 - this.anchor.x, y: this.anchor.y };
+  }
+  static fromRows(rows, mainInk, highlightInk, outline = true) {
+    const w = Math.max(0, ...rows.map((r) => r.length)) + 2;
+    const h = rows.length + 2;
+    const part = new Part();
+    rows.forEach((row, i) => {
+      const y = h - 2 - i;
+      for (let j = 0; j < row.length; j++) {
+        const ch = row[j];
+        if (ch === '#') part.add(j + 1, y, mainInk);
+        else if (ch === 'o') part.add(j + 1, y, highlightInk);
+      }
+    });
+    const g = new PixelGrid(w, h);
+    g.stamp(part, outline ? 'full' : 'none');
+    return g;
+  }
   toCanvas(palette, overrides = null) {
     const c = document.createElement('canvas');
     c.width = this.width;

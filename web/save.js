@@ -153,8 +153,9 @@ export function areRelated(catA, catB) {
 }
 
 export function growthStage(companionSeconds = 0) {
-  if (companionSeconds < 1800) return 'kitten';
-  if (companionSeconds < 7200) return 'young';
+  const hours = companionSeconds / 3600;
+  if (hours < 10) return 'kitten';
+  if (hours < 40) return 'young';
   return 'adult';
 }
 

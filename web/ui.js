@@ -13,8 +13,9 @@ import {
   dailyWishesForDay, todayKey, tr, localizedObj,
 } from './data.js';
 import {
-  getCatSprite, getDogSprite, getSnakeSprite, getTigerSprite, getCritterSprite, clearSpriteCache,
+  getDogSprite, getSnakeSprite, getTigerSprite, getCritterSprite, clearSpriteCache,
 } from './pixelart.js';
+import { getExactCatSprite, clearCatSpriteCache } from './catart.js';
 import {
   createCatRecord, createDogRecord, createSnakeRecord, createTigerRecord, createCritterRecord,
   inheritCoat, areRelated, growthStage, completeWish, checkPromoCode,
@@ -211,7 +212,7 @@ export class CatNestUI {
     pctx.imageSmoothingEnabled = false;
     const theme = this.save.activeTheme || 'classicWood';
     let spr;
-    if (species === 'cat') spr = getCatSprite(record.coat || { base: 'orange' }, 'happy', 0, record.accessory, theme);
+    if (species === 'cat') spr = getExactCatSprite(record.coat || { base: 'orange' }, growthStage(record.companionSeconds || 0), 'sit', 0, false, false, record.accessory, theme);
     else if (species === 'dog') spr = getDogSprite(record.look?.breed || 'shiba', 'happy', 0, theme);
     else if (species === 'snake') spr = getSnakeSprite(record.species || 'cornSnake', 'coil', 0, theme);
     else if (species === 'tiger') spr = getTigerSprite('sit', 0, theme);

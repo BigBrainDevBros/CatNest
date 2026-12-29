@@ -8,7 +8,7 @@ const webDir = path.join(root, 'web');
 
 const requiredFiles = [
   'index.html', 'style.css', 'app.js', 'data.js', 'pixelart.js',
-  'save.js', 'sim.js', 'ui.js', 'sw.js', 'site.webmanifest',
+  'catart.js', 'save.js', 'sim.js', 'ui.js', 'sw.js', 'site.webmanifest',
   'apple-touch-icon.png', 'icon-192.png', 'icon-512.png',
 ];
 
@@ -49,4 +49,15 @@ assert.equal(decoded.treePieces, 5, 'Round-trip treePieces mismatch');
 assert.deepEqual(decoded.ownedDecor, ['fireplace', 'stringLights'], 'Round-trip ownedDecor mismatch');
 assert(Array.isArray(decoded.cats) && decoded.cats.length === 1, 'Round-trip cats mismatch');
 
-console.log(`check-web passed: ${jsFiles.length} JS modules, PWA assets, and CN1 round-trip verified.`);
+// Verify exact desktop CatArtist 36x34 PixelGrid rendering across stages & poses
+const { drawCatGrid } = await import(path.join(webDir, 'catart.js'));
+for (const stage of ['kitten', 'young', 'adult']) {
+  for (const pose of ['stand', 'walk', 'sit', 'sleep', 'loaf', 'dangle', 'lick', 'happyBounce']) {
+    const grid = drawCatGrid({ base: 'orange', tabby: true, whiteSpotting: 0.3 }, stage, pose, 0, false, false, null);
+    assert.equal(grid.width, 36, 'CatGrid width must be 36');
+    assert.equal(grid.height, 34, 'CatGrid height must be 34');
+    assert(grid.cells.some((c) => c > 0), `Empty CatGrid for ${stage}/${pose}`);
+  }
+}
+
+console.log(`check-web passed: ${jsFiles.length} JS modules, PWA assets, CN1 round-trip, and exact 36x34 CatArtist verified.`);
