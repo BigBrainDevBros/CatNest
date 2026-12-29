@@ -1,64 +1,71 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<title>CatNest</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1e1a24">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="CatNest">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="apple-touch-startup-image" href="splash-portrait.png" media="(orientation: portrait)">
-<link rel="apple-touch-startup-image" href="splash-landscape.png" media="(orientation: landscape)">
-<link rel="manifest" href="site.webmanifest">
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="CatNest" />
+  <meta name="theme-color" content="#B07A4F" />
+  <title>CatNest</title>
+  <link rel="manifest" href="./site.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-<canvas id="stage" aria-label="CatNest Sanctuary"></canvas>
+  <canvas id="room-canvas" aria-label="CatNest Sanctuary"></canvas>
 
-<header class="topbar" id="topbar">
-  <div class="stat-pill">
-    <span id="stat-treats">120</span>
-    <small id="lbl-treats">Treats</small>
+  <header class="hud-bar" aria-label="Status">
+    <div class="hud-chip" title="Fish Treats">
+      <span class="hud-label">Fish</span>
+      <strong id="hud-fish">0</strong>
+    </div>
+    <div class="hud-chip" title="Daily Cat Treats">
+      <span class="hud-label">Treats</span>
+      <strong id="hud-treats">0</strong>
+    </div>
+    <div class="hud-actions">
+      <button id="btn-study" class="cn-btn hud-btn" type="button"><span id="hud-study">Focus</span></button>
+      <button id="btn-tidy" class="cn-btn hud-btn" type="button">Tidy</button>
+    </div>
+  </header>
+
+  <div id="meadow-bar" class="meadow-bar" hidden>
+    <span>Tap the meadow to toss the ball</span>
+    <button id="meadow-exit" class="cn-btn sm accent" type="button">Back Home</button>
   </div>
-  <div class="stat-pill">
-    <span id="stat-pets">2</span>
-    <small id="lbl-pets">Pets</small>
+
+  <nav class="tab-bar" aria-label="Main navigation">
+    <button class="tab-btn" data-tab="pets" type="button"><span>Pets</span></button>
+    <button class="tab-btn" data-tab="care" type="button"><span>Care</span></button>
+    <button class="tab-btn" data-tab="shop" type="button"><span>Shop</span></button>
+    <button class="tab-btn" data-tab="journal" type="button"><span>Journal</span></button>
+    <button class="tab-btn" data-tab="more" type="button"><span>More</span></button>
+  </nav>
+
+  <div id="sheet-backdrop" class="sheet-backdrop" hidden>
+    <section class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="sheet-head">
+        <h2 id="sheet-title">CatNest</h2>
+        <button id="sheet-close" class="cn-btn sm quit" type="button" aria-label="Close">X</button>
+      </div>
+      <div id="sheet-body" class="sheet-body"></div>
+    </section>
   </div>
-  <div class="top-actions">
-    <button type="button" class="pill-btn" id="btn-tidy" aria-pressed="false">Tidy</button>
-    <button type="button" class="pill-btn" id="btn-sound" aria-pressed="true">Sound</button>
+
+  <div id="starter-modal" class="sheet-backdrop" hidden>
+    <section class="sheet-panel starter-panel" role="dialog" aria-modal="true">
+      <div class="sheet-head">
+        <h2>Welcome to CatNest</h2>
+      </div>
+      <p class="cn-sub">Choose your first companion to move in:</p>
+      <div class="starter-grid"></div>
+    </section>
   </div>
-</header>
 
-<nav class="tabbar" id="tabbar" aria-label="Primary">
-  <button type="button" class="tab on" data-tab="room">Room</button>
-  <button type="button" class="tab" data-tab="shop">Shop</button>
-  <button type="button" class="tab" data-tab="family">Family</button>
-  <button type="button" class="tab" data-tab="walk">Walk</button>
-  <button type="button" class="tab" data-tab="more">More</button>
-</nav>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-<div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
-<section class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-  <div class="sheet-handle" aria-hidden="true"></div>
-  <div class="sheet-head">
-    <h2 id="sheet-title">CatNest</h2>
-    <button type="button" class="pill-btn" id="sheet-close">Close</button>
-  </div>
-  <div class="sheet-body" id="sheet-body"></div>
-</section>
-
-<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-
-<script type="module" src="app.js"></script>
-<script>
-if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-  navigator.serviceWorker.register('./sw.js').catch(function () {});
-}
-</script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

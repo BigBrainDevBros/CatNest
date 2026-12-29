@@ -1,31 +1,52 @@
-#!/usr/bin/env node
-import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const WEB = path.join(ROOT, 'web');
+const root = process.cwd();
+const webDir = path.join(root, 'web');
 
-const html = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
-for (const tag of [
-  'viewport-fit=cover',
-  'apple-mobile-web-app-capable',
-  'apple-mobile-web-app-status-bar-style',
-  'apple-touch-icon.png',
-  'apple-touch-startup-image',
-  'site.webmanifest',
-  'sw.js'
-]) {
-  assert.ok(html.includes(tag), `web/index.html missing ${tag}`);
+const requiredFiles = [
+  'index.html', 'style.css', 'app.js', 'data.js', 'pixelart.js',
+  'save.js', 'sim.js', 'ui.js', 'sw.js', 'site.webmanifest',
+  'apple-touch-icon.png', 'icon-192.png', 'icon-512.png',
+];
+
+for (const f of requiredFiles) {
+  const full = path.join(webDir, f);
+  assert(fs.existsSync(full), `Missing web asset: ${f}`);
 }
 
-const manifest = JSON.parse(fs.readFileSync(path.join(WEB, 'site.webmanifest'), 'utf8'));
-assert.equal(manifest.display, 'standalone', 'manifest display must be standalone');
-
-for (const img of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'splash-portrait.png', 'splash-landscape.png']) {
-  const buf = fs.readFileSync(path.join(WEB, img));
-  assert.equal(buf.slice(0, 4).toString('hex'), '89504e47', `${img} must be a valid PNG`);
+// Syntax-check every JS module in web/
+const jsFiles = fs.readdirSync(webDir).filter((f) => f.endsWith('.js'));
+for (const f of jsFiles) {
+  execFileSync(process.execPath, ['--check', path.join(webDir, f)], { stdio: 'inherit' });
 }
 
-console.log('check-web: all PWA checks passed');
+// Validate index.html PWA tags and ES module entry
+const html = fs.readFileSync(path.join(webDir, 'index.html'), 'utf8');
+assert(html.includes('viewport-fit=cover'), 'index.html missing viewport-fit=cover');
+assert(html.includes('apple-mobile-web-app-capable'), 'index.html missing apple-mobile-web-app-capable');
+assert(html.includes('type="module" src="./app.js"'), 'index.html missing ES module app.js entry');
+
+// Validate manifest JSON
+const manifest = JSON.parse(fs.readFileSync(path.join(webDir, 'site.webmanifest'), 'utf8'));
+assert(manifest.name && manifest.display === 'standalone', 'site.webmanifest must define standalone display');
+
+// Automated CN1 save code round-trip test against desktop SaveData schema
+const { createDefaultSave, encodeSaveCode, decodeSaveCode } = await import(
+  path.join(webDir, 'save.js')
+);
+const sample = createDefaultSave('cat', 'en');
+sample.fish = 777;
+sample.treePieces = 5;
+sample.ownedDecor = ['fireplace', 'stringLights'];
+const code = encodeSaveCode(sample);
+assert(code.startsWith('CN1:') && code.includes('.'), 'Invalid CN1 save code format');
+const decoded = decodeSaveCode(code);
+assert.equal(decoded.fish, 777, 'Round-trip fish mismatch');
+assert.equal(decoded.treePieces, 5, 'Round-trip treePieces mismatch');
+assert.deepEqual(decoded.ownedDecor, ['fireplace', 'stringLights'], 'Round-trip ownedDecor mismatch');
+assert(Array.isArray(decoded.cats) && decoded.cats.length === 1, 'Round-trip cats mismatch');
+
+console.log(`check-web passed: ${jsFiles.length} JS modules, PWA assets, and CN1 round-trip verified.`);
