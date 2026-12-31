@@ -6,6 +6,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+---
+
+## [0.9.7] - 2026-12-31
+
 ### Changed
 
 - **One Calm Mode (`Sources/CatNest/app/appcalm.swift`, `Sources/CatNest/app/appmenu.swift`)**: Study, Tidy Mode and Calm Mode are now one Calm Mode (安静模式) with one submenu in the menu bar and the Windows tray. Turning it on tidies the desktop, keeps pets quiet at their own places and mutes sounds; turning it off puts everything back. The study timer is an option inside it. Breaks relax the mode unless you turned it on yourself, pausing keeps it calm, and stopping the timer leaves a mode you turned on yourself running. Automatic calm (Settings > Focus) works as before and never moves anything.
