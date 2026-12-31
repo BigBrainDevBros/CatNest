@@ -20,6 +20,9 @@ All notable changes, features, and fixes for this project are documented in this
 ### Fixed
 
 - **Layout Lost After A Crash (`Sources/CatNest/app/appdelegate.swift`, `Sources/CatNest/world/roomlayout.swift`)**: Autosaves made while the desktop was tidied, or while the Fullscreen Room was open, stored the temporary positions. They now always store your own layout.
+- **Save Codes Between Web And Desktop (`web/save.js`, `web/sim.js`, `web/ui.js`, `web/data.js`)**: Web saves now use the desktop save format, so the desktop app reads codes that contain cats, dogs, birds or hamsters from the web. Existing browser saves and copied codes are upgraded when they load.
+- **Fish Payouts After Moving A Save (`web/sim.js`, `web/save.js`)**: The web now treats `fishClock` as a companion-clock reading, like the desktop. A desktop save no longer earns thousands of fish within a minute on the web.
+- **Cats From The Desktop (`web/save.js`, `web/ui.js`)**: Desktop cats keep their life stage, bond, needs, accessory and parents on the web instead of showing as new kittens.
 
 ---
 

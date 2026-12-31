@@ -9,7 +9,7 @@ import {
   drawRoomBackdrop, drawAquarium, drawMeadowBackdrop,
 } from './pixelart.js';
 import { CAT_CANVAS, LIFE_STAGE_DIMS, getExactCatSprite, getIconSprite } from './catart.js';
-import { completeWish, growthStage } from './save.js';
+import { completeWish, catStage, cheerPet } from './save.js';
 
 export class AudioCues {
   constructor(save) {
@@ -279,8 +279,7 @@ export class SanctuarySim {
         e.happyUntil = this.time + 8;
         this.spawnParticles(e.x, e.y - 40, 'leaf', 5);
       }
-      if (c.needs) c.needs.fun = Math.min(1, (c.needs.fun || 0.7) + 0.35);
-      c.mood = Math.min(1, (c.mood || 0.7) + 0.2);
+      cheerPet('cat', c, 0.2);
     });
     this.audio.play('meow');
     this.onChange('catnip');
@@ -303,9 +302,11 @@ export class SanctuarySim {
   update(dt) {
     this.time += dt;
     this.save.companionSeconds = (this.save.companionSeconds || 0) + dt;
-    this.save.fishClock = (this.save.fishClock || 0) + dt;
-    if (this.save.fishClock >= 30) {
-      this.save.fishClock -= 30;
+    // fishClock is the companion-clock reading at the last payout, as on the desktop. At most one
+    // payout per frame, however far behind it is.
+    const sinceFish = this.save.companionSeconds - (this.save.fishClock ?? this.save.companionSeconds);
+    if (sinceFish >= 30) {
+      this.save.fishClock = this.save.companionSeconds - (sinceFish % 30);
       const petsCount = Math.max(1, this.allPetRecords().length);
       this.save.fish = (this.save.fish || 0) + Math.min(6, petsCount);
       this.onChange('fish');
@@ -315,7 +316,7 @@ export class SanctuarySim {
     const studyDone = this.study.tick();
     if (studyDone === 'study') {
       this.save.fish = (this.save.fish || 0) + STUDY_CONFIG.rewardFish;
-      this.save.diary.unshift({ at: new Date().toISOString(), text: `Finished a focus session (+${STUDY_CONFIG.rewardFish} fish)!` });
+      this.save.diary.push({ at: new Date().toISOString(), text: `Finished a focus session (+${STUDY_CONFIG.rewardFish} fish)!` });
       this.audio.play('chime');
       this.onChange('study');
     }
@@ -353,7 +354,6 @@ export class SanctuarySim {
     for (const { species, record } of this.allPetRecords()) {
       const e = this.entities.get(record.id);
       if (!e) continue;
-      record.companionSeconds = (record.companionSeconds || 0) + dt;
       if (this.drag && this.drag.type === 'pet' && this.drag.id === e.id) {
         e.pose = 'dangle';
         continue;
@@ -374,7 +374,7 @@ export class SanctuarySim {
           e.vx = (Math.random() < 0.5 ? -1 : 1) * 76;
           e.timer = 1.2 + Math.random();
         } else if (species === 'cat') {
-          const st = growthStage(record.companionSeconds || 0);
+          const st = catStage(this.save, record);
           const ws = (LIFE_STAGE_DIMS[st] || LIFE_STAGE_DIMS.adult).walkSpeed;
           if (r < 0.16) { e.pose = 'sleep'; e.vx = 0; e.timer = 4 + Math.random() * 5; }
           else if (r < 0.28) { e.pose = 'loaf'; e.vx = 0; e.timer = 3 + Math.random() * 4; }
@@ -475,7 +475,8 @@ export class SanctuarySim {
         const dog = (this.save.dogs || []).find((d) => d.id === this.walkDogId);
         if (dog) {
           dog.bond = Math.min(100, (dog.bond || 0) + 4);
-          dog.walkNeed = Math.max(0, (dog.walkNeed || 0.8) - 0.15);
+          dog.walkNeed = Math.max(0, (dog.walkNeed ?? 0.8) - 0.15);
+          if (dog.needs) dog.needs.walkNeed = dog.walkNeed;
           dog.walks = (dog.walks || 0) + (this.walkFetches === 1 ? 1 : 0);
         }
         this.spawnParticles(this.walkDogX, gy - 42, 'heart', 4);
@@ -596,13 +597,13 @@ export class SanctuarySim {
       let spr;
       let w = 72, h = 62;
       if (species === 'cat') {
-        const stage = growthStage(record.companionSeconds || 0);
+        const stage = catStage(this.save, record);
         const ps = Math.max(2, Math.min(4, Math.round(this.width / 120)));
         const fCount = (e.pose === 'walk' || e.pose === 'lick') ? 4 : 2;
         const speed = e.pose === 'walk' ? 6 : (e.pose === 'sleep' ? 1.2 : 3);
         const catFrame = Math.floor(this.time * speed) % fCount;
         const blink = (Math.floor(this.time * 0.7 + e.x * 0.01) % 7 === 0) && (this.time % 1 < 0.14);
-        spr = getExactCatSprite(record.coat || { base: 'orange' }, stage, e.pose, catFrame, blink, e.facingLeft, record.accessory, theme);
+        spr = getExactCatSprite(record.coat || { base: 'orange' }, stage, e.pose, catFrame, blink, e.facingLeft, record.equippedAccessory, theme);
         w = CAT_CANVAS.width * ps;
         h = CAT_CANVAS.height * ps;
         ctx.drawImage(spr, Math.round(e.x - w / 2), Math.round(e.y - h + ps), w, h);
@@ -708,8 +709,7 @@ export class SanctuarySim {
             this.audio.play(e.species === 'dog' ? 'bark' : 'meow');
             const rec = this.allPetRecords().find((p) => p.record.id === d.id)?.record;
             if (rec) {
-              rec.bond = Math.min(100, (rec.bond || 0) + 1);
-              rec.mood = Math.min(1, (rec.mood || 0.7) + 0.08);
+              cheerPet(e.species, rec, 0.08, 1);
             }
             if (e.species === 'cat') completeWish(this.save, 'petCat');
             else completeWish(this.save, 'pamperPet');

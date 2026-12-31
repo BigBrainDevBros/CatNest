@@ -1,4 +1,9 @@
-// CatNest Mobile PWA — Exact desktop SaveData schema, CN1: codec (SHA-256), and Genetics 2.0.
+// CatNest Mobile PWA — Desktop SaveData schema, CN1: codec (SHA-256), and Genetics 2.0.
+//
+// The desktop app's Swift types (Sources/CatNest/save/savestore.swift) are the one save format.
+// Swift rejects a whole code when a required field is missing or an enum value is unknown, so
+// records here use the desktop names and units; saves written by older web versions are upgraded
+// by toDesktopSchema().
 
 import {
   FUR_COLORS, COAT_PATTERNS, EYE_COLORS, EAR_STYLES, TAIL_STYLES,
@@ -79,8 +84,15 @@ function base64UrlToBytes(b64u) {
   return out;
 }
 
+// Swift's .iso8601 date format has no fractions of a second; older macOS versions reject them.
+function wholeSeconds(key, value) {
+  return typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z$/.test(value)
+    ? value.replace(/\.\d+Z$/, 'Z')
+    : value;
+}
+
 export function encodeSaveCode(saveData) {
-  const json = JSON.stringify(saveData);
+  const json = JSON.stringify(saveData, wholeSeconds);
   const b64u = bytesToBase64Url(new TextEncoder().encode(json));
   const check = sha256Hex(CODE_SALT + b64u).slice(0, 12);
   return `${CODE_PREFIX}${b64u}.${check}`;
@@ -142,59 +154,111 @@ export function inheritCoat(a, b) {
   };
 }
 
+// Same rule as the desktop's Kinship: parents are known by id, or only by name in older saves.
 export function areRelated(catA, catB) {
   if (!catA || !catB || catA.id === catB.id) return true;
-  if (catA.parentIds && catA.parentIds.includes(catB.id)) return true;
-  if (catB.parentIds && catB.parentIds.includes(catA.id)) return true;
-  if (catA.parentIds && catB.parentIds) {
-    for (const p of catA.parentIds) if (catB.parentIds.includes(p)) return true;
-  }
-  return false;
+  const self = (c) => [c.id, c.name];
+  const parents = (c) => [...(c.parentIDs || []), ...(c.parents || [])];
+  const pa = parents(catA);
+  const pb = parents(catB);
+  return self(catA).some((k) => pb.includes(k))
+    || self(catB).some((k) => pa.includes(k))
+    || pa.some((k) => pb.includes(k));
 }
 
-export function growthStage(companionSeconds = 0) {
-  const hours = companionSeconds / 3600;
+export function growthStage(ageSeconds = 0) {
+  const hours = ageSeconds / 3600;
   if (hours < 10) return 'kitten';
   if (hours < 40) return 'young';
   return 'adult';
 }
 
+// Age = the companion clock now minus its reading when the cat arrived (bornAt), as on the desktop.
+export function catStage(save, cat) {
+  return growthStage(Math.max(0, (save.companionSeconds || 0) - (cat.bornAt || 0)));
+}
+
+function randomPair(all) {
+  const first = pick(all);
+  return [first, pick(all.filter((t) => t !== first))];
+}
+
+// A cat keeps mood and bond inside `needs`; every other pet keeps them on the record itself.
+export function petStats(species, record) {
+  const n = record.needs || {};
+  const own = species === 'cat' ? n : record;
+  return {
+    mood: own.mood,
+    bond: own.bond,
+    fullness: n.fullness ?? record.fullness,
+    hydration: n.hydration,
+    energy: n.energy,
+  };
+}
+
+export function cheerPet(species, record, mood, bond = 0) {
+  if (species === 'cat' && !record.needs) record.needs = {};
+  const own = species === 'cat' ? record.needs : record;
+  own.mood = Math.min(1, (own.mood ?? 0.7) + mood);
+  // Cat bond has no ceiling (the last desktop level needs 220); other pets stop at 100.
+  own.bond = species === 'cat' ? (own.bond || 0) + bond : Math.min(100, (own.bond || 0) + bond);
+}
+
 export function createCatRecord(lang = 'en', overrides = {}) {
   const coat = overrides.coat || randomCoat();
-  const isFemale = overrides.female !== undefined ? overrides.female : Math.random() < 0.5;
   return {
     id: uid(),
     name: overrides.name || randomName(lang),
     coat,
-    female: isFemale,
+    sex: Math.random() < 0.5 ? 'female' : 'male',
     adoptedAt: new Date().toISOString(),
-    companionSeconds: 0,
+    bornAt: 0,
     feedCount: 0,
-    renames: 0,
-    needs: { hunger: 0.85, thirst: 0.85, energy: 0.9, fun: 0.8, social: 0.8, clean: 0.95 },
-    bond: 10,
-    mood: 0.8,
-    traits: [pick(TRAITS_CAT), pick(TRAITS_CAT)].filter((v, i, a) => a.indexOf(v) === i),
-    accessory: null,
-    parentIds: overrides.parentIds || [],
+    inCage: false,
+    breedReadyAt: 0,
+    kids: 0,
+    needs: { fullness: 0.85, hydration: 0.85, energy: 0.9, mood: 0.8, bond: 10 },
+    traits: randomPair(TRAITS_CAT),
     ...overrides,
   };
 }
+
+// Adds a cat that arrives now, so its age starts at zero.
+export function addCat(save, lang = 'en', overrides = {}) {
+  const cat = createCatRecord(lang, { bornAt: save.companionSeconds || 0, ...overrides });
+  save.cats.push(cat);
+  return cat;
+}
+
+export function addKitten(save, lang, a, b) {
+  const kitten = addCat(save, lang, {
+    coat: inheritCoat(a.coat, b.coat),
+    parents: [a.name, b.name],
+    parentIDs: [a.id, b.id],
+  });
+  for (const parent of [a, b]) parent.kids = (parent.kids || 0) + 1;
+  return kitten;
+}
+
+// The desktop coat colour (DogBreed.colors index) and critter look closest to the web artwork,
+// so a pet keeps its appearance when it moves to the desktop.
+const WEB_DOG_COLOR = { pomeranian: 2, dachshund: 1 };
+const WEB_CRITTER_LOOK = { bird: 1, hamster: 0 };
 
 export function createDogRecord(lang = 'en', overrides = {}) {
   const breed = overrides.breed || pick(Object.keys(DOG_BREEDS));
   return {
     id: uid(),
     name: overrides.name || randomName(lang),
-    look: { breed, variant: 0 },
+    look: { breed, color: WEB_DOG_COLOR[breed] || 0 },
     walkNeed: 0.8,
     mood: 0.8,
     bond: 10,
     walks: 0,
     adoptedAt: new Date().toISOString(),
     lastWalkAt: null,
-    needs: { hunger: 0.85, thirst: 0.85, energy: 0.9, fun: 0.8, walkNeed: 0.8 },
-    traits: [pick(TRAITS_DOG), pick(TRAITS_DOG)].filter((v, i, a) => a.indexOf(v) === i),
+    needs: { fullness: 0.85, energy: 0.9, hygiene: 0.8, play: 0.8, walkNeed: 0.8 },
+    traits: randomPair(TRAITS_DOG),
     tricks: ['sit'],
     treatsFed: 0,
     brushes: 0,
@@ -210,7 +274,7 @@ export function createSnakeRecord(lang = 'en', overrides = {}) {
     adoptedAt: new Date().toISOString(),
     mood: 0.8,
     bond: 10,
-    meals: 0,
+    treatsFed: 0,
     sheds: 0,
     ...overrides,
   };
@@ -223,7 +287,7 @@ export function createTigerRecord(lang = 'en', overrides = {}) {
     adoptedAt: new Date().toISOString(),
     mood: 0.85,
     bond: 12,
-    meals: 0,
+    treatsFed: 0,
     ...overrides,
   };
 }
@@ -233,6 +297,7 @@ export function createCritterRecord(kind, lang = 'en', overrides = {}) {
     id: uid(),
     name: overrides.name || randomName(lang),
     kind,
+    look: WEB_CRITTER_LOOK[kind] || 0,
     adoptedAt: new Date().toISOString(),
     mood: 0.85,
     bond: 10,
@@ -253,7 +318,6 @@ export function createDefaultSave(starter = 'cat', lang = 'en') {
     lastFedAt: null,
     userHidden: false,
     toys: TOY_ORDER.map((kind, i) => ({ kind, inCabinet: i >= 2, x: null, slot: i })),
-    needs: { hunger: 0.85, thirst: 0.85, energy: 0.9, fun: 0.8, social: 0.8, clean: 0.95 },
     cats: [],
     dogs: [],
     snakes: [],
@@ -276,7 +340,6 @@ export function createDefaultSave(starter = 'cat', lang = 'en') {
     feederStock: 0,
     tankLevel: 0,
     treePieces: 0,
-    treeOffset: 0,
     redeemedPromos: [],
     hideInFullscreen: false,
     dailyBonusDay: day,
@@ -330,17 +393,111 @@ export function createDefaultSave(starter = 'cat', lang = 'en') {
   return base;
 }
 
+// Trait names earlier web versions invented, and the desktop trait that means the same.
+const OLD_CAT_TRAITS = { lazy: 'sleepy', shy: 'timid', foodie: 'glutton', neat: 'zen', zoomy: 'lively' };
+const OLD_DOG_TRAITS = { smart: 'curious', alert: 'protective' };
+
+function renameKey(obj, from, to) {
+  if (!obj || !(from in obj)) return;
+  if (obj[to] === undefined && obj[from] !== null) obj[to] = obj[from];
+  delete obj[from];
+}
+
+function upgradeTraits(record, oldNames, all) {
+  if (!Array.isArray(record.traits)) return;
+  record.traits = [...new Set(record.traits.map((t) => oldNames[t] || t))];
+  // The desktop replaces a lone trait with a new random pair, so add the second one here.
+  if (record.traits.length === 1) record.traits.push(pick(all.filter((t) => t !== record.traits[0])));
+}
+
+function upgradeCat(cat, save) {
+  if (cat.sex === undefined) cat.sex = (cat.female ?? Math.random() < 0.5) ? 'female' : 'male';
+  if (cat.bornAt === undefined) cat.bornAt = (save.companionSeconds || 0) - (cat.companionSeconds || 0);
+  if (cat.feedCount === undefined) cat.feedCount = 0;
+  if (cat.inCage === undefined) cat.inCage = false;
+  if (cat.breedReadyAt === undefined) cat.breedReadyAt = 0;
+  if (!cat.needs) cat.needs = {};
+  renameKey(cat.needs, 'hunger', 'fullness');
+  renameKey(cat.needs, 'thirst', 'hydration');
+  // Older web versions counted petting outside `needs`, also for cats that came from the desktop.
+  if (cat.mood !== undefined) cat.needs.mood = cat.mood;
+  if (cat.bond !== undefined) cat.needs.bond = (cat.needs.bond || 0) + cat.bond;
+  if (cat.accessory) cat.equippedAccessory = cat.accessory;
+  if (cat.renames > 0) cat.renamed = true;
+  if (cat.parentIds?.length && !cat.parentIDs) {
+    cat.parentIDs = cat.parentIds;
+    cat.parents = cat.parentIds.map((id) => save.cats.find((c) => c.id === id)?.name).filter(Boolean);
+  }
+  for (const k of ['female', 'companionSeconds', 'mood', 'bond', 'accessory', 'renames', 'parentIds']) delete cat[k];
+  upgradeTraits(cat, OLD_CAT_TRAITS, TRAITS_CAT);
+}
+
+function upgradeDog(dog) {
+  if (dog.look && dog.look.color === undefined) dog.look.color = WEB_DOG_COLOR[dog.look.breed] || 0;
+  if (dog.look) delete dog.look.variant;
+  renameKey(dog.needs, 'hunger', 'fullness');
+  renameKey(dog.needs, 'fun', 'play');
+  // The desktop reads the copy inside `needs`; older web versions only updated the outer one.
+  if (dog.needs && dog.walkNeed !== undefined) dog.needs.walkNeed = dog.walkNeed;
+  upgradeTraits(dog, OLD_DOG_TRAITS, TRAITS_DOG);
+}
+
+// Upgrades a save from any web version to the desktop schema. Safe to run again, and it leaves
+// fields it does not know alone.
+function toDesktopSchema(save) {
+  for (const cat of save.cats) upgradeCat(cat, save);
+  for (const cat of save.cats) {
+    // Without this the desktop recounts every cat's kids and forgets the ones given away.
+    if (cat.kids === undefined) cat.kids = save.cats.filter((c) => c.parentIDs?.includes(cat.id) || c.parents?.includes(cat.name)).length;
+  }
+  save.dogs.forEach(upgradeDog);
+  for (const pet of [...save.snakes, ...save.tigers]) renameKey(pet, 'meals', 'treatsFed');
+  for (const pet of save.critters) if (pet.look === undefined) pet.look = WEB_CRITTER_LOOK[pet.kind] || 0;
+  for (const pet of [...save.dogs, ...save.snakes, ...save.tigers, ...save.critters]) {
+    if (pet.renames > 0) pet.renamed = true;
+    delete pet.renames;
+  }
+
+  // fishClock is the companion-clock reading at the last fish payout. Older web versions kept a
+  // 0-30 second counter in it, which the desktop would read as hours of unpaid fish. A real
+  // reading is never more than one desktop payout (600 s) behind.
+  const total = save.companionSeconds;
+  if (!(save.fishClock <= total && save.fishClock >= total - 600)) save.fishClock = total;
+
+  // Oldest first, like the desktop, which drops entries from the front when the diary is full.
+  save.diary.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
+// What a field missing from a desktop save means there, for the fields the web needs to exist.
+// Other fields stay missing: filling in web defaults would change the player's desktop settings.
+function missingFieldDefaults() {
+  return {
+    version: 1,
+    companionSeconds: 0,
+    adoptedAt: new Date().toISOString(),
+    fish: 0,
+    petCalls: true,
+    toys: TOY_ORDER.map((kind, i) => ({ kind, inCabinet: true, x: null, slot: i })),
+    unlockedToys: [...TOY_ORDER],
+    aquarium: null,
+    dogHouse: null,
+  };
+}
+
 export function normalizeSave(raw) {
   if (!raw || typeof raw !== 'object') return createDefaultSave('cat', 'en');
-  const lang = raw.language || 'en';
-  const def = createDefaultSave(raw.starter || 'cat', lang);
-  const merged = { ...def, ...raw };
+  const merged = { ...missingFieldDefaults(), ...raw };
+  if (!raw.cats && (raw.starter || 'cat') === 'cat') {
+    // The earliest desktop saves have a single cat, kept in the outer fields.
+    const outer = { name: raw.name, coat: raw.coat, needs: raw.needs, feedCount: raw.feedCount };
+    merged.cats = [createCatRecord(raw.language || 'en', JSON.parse(JSON.stringify(outer)))];
+  }
   if (!Array.isArray(merged.cats)) merged.cats = [];
   if (!Array.isArray(merged.dogs)) merged.dogs = [];
   if (!Array.isArray(merged.snakes)) merged.snakes = [];
   if (!Array.isArray(merged.tigers)) merged.tigers = [];
   if (!Array.isArray(merged.critters)) merged.critters = [];
-  if (!Array.isArray(merged.unlockedToys)) merged.unlockedToys = ['yarn', 'bell'];
+  if (!Array.isArray(merged.unlockedToys)) merged.unlockedToys = [...TOY_ORDER];
   if (!Array.isArray(merged.unlockedAccessories)) merged.unlockedAccessories = [];
   if (!Array.isArray(merged.unlockedThemes)) merged.unlockedThemes = ['classicWood'];
   if (!merged.unlockedThemes.includes('classicWood')) merged.unlockedThemes.unshift('classicWood');
@@ -364,6 +521,7 @@ export function normalizeSave(raw) {
     merged.wishDay = today;
     merged.completedWishes = [];
   }
+  toDesktopSchema(merged);
   return merged;
 }
 
