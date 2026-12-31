@@ -469,15 +469,18 @@ export class CatNestUI {
 
   _renderShop() {
     this.sheetTitle.textContent = `${this.t('Fish Shop', '小鱼干商店', '小魚乾商店')} · ${this.save.fish || 0}`;
+    // Same tabs, order and grouping as the desktop shop: each pet sits next to its home.
     const cats = [
-      ['all', this.t('All', '全部', '全部')],
-      ['care', this.t('Care', '用品', '用品')],
-      ['pets', this.t('Pets', '宠物', '寵物')],
-      ['homes', this.t('Homes', '小家', '小家')],
-      ['decor', this.t('Decor', '装饰', '裝飾')],
+      { id: 'all', label: this.t('All', '全部', '全部') },
+      { id: 'cats', label: this.t('Cats', '猫', '貓'), items: ['adoptCat', 'feeder', 'tank', 'treat', 'tree', 'catHouse', 'renameCard'] },
+      { id: 'dogs', label: this.t('Dogs', '狗', '狗'), items: ['dog', 'dogHouse', 'dogBed'] },
+      { id: 'smallPets', label: this.t('Small Pets', '小动物', '小動物'), items: ['snake', 'terrarium', 'bird', 'birdPerch', 'hamster', 'hamsterCage', 'tiger', 'tigerDen'] },
+      { id: 'fishTank', label: this.t('Fish Tank', '鱼缸', '魚缸'), items: ['aquarium', ...Object.keys(AQUA_SPECIES)] },
+      { id: 'toys', label: this.t('Toys', '玩具', '玩具'), items: ['playhouse'] },
+      { id: 'room', label: this.t('Room', '小屋', '小屋'), items: Object.keys(ROOM_DECOR) },
     ];
     const tabs = el('div', { class: 'cat-tabs' });
-    for (const [id, label] of cats) {
+    for (const { id, label } of cats) {
       tabs.appendChild(el('button', {
         class: `cat-tab ${this.shopCategory === id ? 'active' : ''}`,
         text: label,
@@ -508,197 +511,194 @@ export class CatNestUI {
     }));
 
     const grid = el('div', { class: 'shop-grid' });
-    const show = (cat) => this.shopCategory === 'all' || this.shopCategory === cat;
+    const cards = {};
 
-    if (show('care')) {
-      const fLv = this.save.feederLevel || 0;
-      grid.appendChild(this._shopCard(
-        this.t('Auto Feeder', '自动喂食器', '自動餵食器'),
-        `Lv ${fLv}/5`,
-        fLv < 5 ? (fLv === 0 ? this.t('Buy', '买', '買') : this.t('Upgrade', '升级', '升級')) : this.t('Max', '满级', '滿級'),
-        fLv < 5 ? FEEDER_PRICES[fLv] : null,
-        fLv >= 5,
-        () => { this.save.feederLevel = fLv + 1; this.save.feederStock = FEEDER_CAPACITY[this.save.feederLevel]; },
-      ));
-      const tLv = this.save.tankLevel || 0;
-      grid.appendChild(this._shopCard(
-        this.t('Big Water Tank', '大水箱', '大水箱'),
-        `Lv ${tLv}/3`,
-        tLv < 3 ? this.t('Upgrade', '升级', '升級') : this.t('Max', '满级', '滿級'),
-        tLv < 3 ? TANK_PRICES[tLv] : null,
-        tLv >= 3,
-        () => { this.save.tankLevel = tLv + 1; },
-      ));
-      const tp = this.save.treePieces || 0;
-      grid.appendChild(this._shopCard(
-        this.t('Cat Tree', '猫爬架', '貓爬架'),
-        tp < 7 ? localizedObj(this.lang, CAT_TREE_PIECE_NAMES[tp]) : `${tp}/7`,
-        tp < 7 ? this.t('Add piece', '加一块', '加一塊') : this.t('Complete', '已搭满', '已搭滿'),
-        tp < 7 ? CAT_TREE_PRICES[tp] : null,
-        tp >= 7,
-        () => { this.save.treePieces = tp + 1; },
-      ));
-      grid.appendChild(this._shopCard(
-        this.t('Cat Treat', '猫条', '貓條'),
-        `${this.save.treats || 0}/${TREATS_PER_DAY}`,
-        this.t('Buy', '买', '買'),
-        TREAT_PRICE,
-        (this.save.treats || 0) >= TREATS_PER_DAY,
-        () => { this.save.treats = (this.save.treats || 0) + 1; },
-      ));
-      grid.appendChild(this._shopCard(
-        this.t('Rename Card', '改名卡', '改名卡'),
-        `x${this.save.renameCards || 0}`,
-        this.t('Buy', '买', '買'),
-        RENAME_CARD_PRICE,
-        false,
-        () => { this.save.renameCards = (this.save.renameCards || 0) + 1; },
-      ));
-    }
+    const fLv = this.save.feederLevel || 0;
+    cards.feeder = this._shopCard(
+      this.t('Auto Feeder', '自动喂食器', '自動餵食器'),
+      `Lv ${fLv}/5`,
+      fLv < 5 ? (fLv === 0 ? this.t('Buy', '买', '買') : this.t('Upgrade', '升级', '升級')) : this.t('Max', '满级', '滿級'),
+      fLv < 5 ? FEEDER_PRICES[fLv] : null,
+      fLv >= 5,
+      () => { this.save.feederLevel = fLv + 1; this.save.feederStock = FEEDER_CAPACITY[this.save.feederLevel]; },
+    );
+    const tLv = this.save.tankLevel || 0;
+    cards.tank = this._shopCard(
+      this.t('Big Water Tank', '大水箱', '大水箱'),
+      `Lv ${tLv}/3`,
+      tLv < 3 ? this.t('Upgrade', '升级', '升級') : this.t('Max', '满级', '滿級'),
+      tLv < 3 ? TANK_PRICES[tLv] : null,
+      tLv >= 3,
+      () => { this.save.tankLevel = tLv + 1; },
+    );
+    const tp = this.save.treePieces || 0;
+    cards.tree = this._shopCard(
+      this.t('Cat Tree', '猫爬架', '貓爬架'),
+      tp < 7 ? localizedObj(this.lang, CAT_TREE_PIECE_NAMES[tp]) : `${tp}/7`,
+      tp < 7 ? this.t('Add piece', '加一块', '加一塊') : this.t('Complete', '已搭满', '已搭滿'),
+      tp < 7 ? CAT_TREE_PRICES[tp] : null,
+      tp >= 7,
+      () => { this.save.treePieces = tp + 1; },
+    );
+    cards.treat = this._shopCard(
+      this.t('Cat Treat', '猫条', '貓條'),
+      `${this.save.treats || 0}/${TREATS_PER_DAY}`,
+      this.t('Buy', '买', '買'),
+      TREAT_PRICE,
+      (this.save.treats || 0) >= TREATS_PER_DAY,
+      () => { this.save.treats = (this.save.treats || 0) + 1; },
+    );
+    cards.renameCard = this._shopCard(
+      this.t('Rename Card', '改名卡', '改名卡'),
+      `x${this.save.renameCards || 0}`,
+      this.t('Buy', '买', '買'),
+      RENAME_CARD_PRICE,
+      false,
+      () => { this.save.renameCards = (this.save.renameCards || 0) + 1; },
+    );
 
-    if (show('pets')) {
-      grid.appendChild(this._shopCard(
-        this.t('Adopt Cat', '领养小猫', '領養小貓'),
-        `${this.save.cats.length}`,
-        this.t('Adopt', '领养', '領養'),
-        100,
-        false,
-        () => {
-          this.save.cats.push(createCatRecord(this.lang));
-          this.save.petHomes.catHouse = this.save.petHomes.catHouse || { level: 1, offsetX: null };
-        },
-      ));
-      const dCount = this.save.dogs.length;
-      grid.appendChild(this._shopCard(
-        this.t('Adopt Puppy', '领养小狗', '領養小狗'),
-        `${dCount}/${MAX_DOGS}`,
-        dCount < MAX_DOGS ? this.t('Adopt', '领养', '領養') : this.t('Full', '已满', '已滿'),
-        dCount < MAX_DOGS ? DOG_PRICES[dCount] : null,
-        dCount >= MAX_DOGS,
-        () => {
-          this.save.dogs.push(createDogRecord(this.lang));
-          this.save.petHomes.dogBed = this.save.petHomes.dogBed || { level: 1, offsetX: null };
-        },
-      ));
-      const sCount = this.save.snakes.length;
-      grid.appendChild(this._shopCard(
-        this.t('Adopt Snake', '领养小蛇', '領養小蛇'),
-        `${sCount}/${MAX_SNAKES}`,
-        sCount < MAX_SNAKES ? this.t('Adopt', '领养', '領養') : this.t('Full', '已满', '已滿'),
-        sCount < MAX_SNAKES ? SNAKE_PRICES[sCount] : null,
-        sCount >= MAX_SNAKES,
-        () => {
-          this.save.snakes.push(createSnakeRecord(this.lang));
-          this.save.petHomes.terrarium = this.save.petHomes.terrarium || { level: 1, offsetX: null };
-        },
-      ));
-      const tiCount = this.save.tigers.length;
-      grid.appendChild(this._shopCard(
-        this.t('Adopt Tiger Cub', '领养小老虎', '領養小老虎'),
-        `${tiCount}/${MAX_TIGERS}`,
-        tiCount < MAX_TIGERS ? this.t('Adopt', '领养', '領養') : this.t('Full', '已满', '已滿'),
-        tiCount < MAX_TIGERS ? TIGER_PRICES[tiCount] : null,
-        tiCount >= MAX_TIGERS,
-        () => {
-          this.save.tigers.push(createTigerRecord(this.lang));
-          this.save.petHomes.tigerDen = this.save.petHomes.tigerDen || { level: 1, offsetX: null };
-        },
-      ));
-      const bCount = this.save.critters.filter((c) => c.kind === 'bird').length;
-      grid.appendChild(this._shopCard(
-        this.t('Little Bird', '小鸟', '小鳥'),
-        `${bCount}/${MAX_CRITTERS_EACH}`,
-        bCount < MAX_CRITTERS_EACH ? this.t('Adopt', '领养', '領養') : this.t('Full', '已满', '已滿'),
-        bCount < MAX_CRITTERS_EACH ? BIRD_PRICES[bCount] : null,
-        bCount >= MAX_CRITTERS_EACH,
-        () => {
-          this.save.critters.push(createCritterRecord('bird', this.lang));
-          this.save.petHomes.birdPerch = this.save.petHomes.birdPerch || { level: 1, offsetX: null };
-        },
-      ));
-      const hCount = this.save.critters.filter((c) => c.kind === 'hamster').length;
-      grid.appendChild(this._shopCard(
-        this.t('Hamster', '仓鼠', '倉鼠'),
-        `${hCount}/${MAX_CRITTERS_EACH}`,
-        hCount < MAX_CRITTERS_EACH ? this.t('Adopt', '领养', '領養') : this.t('Full', '已满', '已滿'),
-        hCount < MAX_CRITTERS_EACH ? HAMSTER_PRICES[hCount] : null,
-        hCount >= MAX_CRITTERS_EACH,
-        () => {
-          this.save.critters.push(createCritterRecord('hamster', this.lang));
-          this.save.petHomes.hamsterCage = this.save.petHomes.hamsterCage || { level: 1, offsetX: null };
-        },
-      ));
-      const aq = this.save.aquarium;
-      const aqLv = aq ? aq.level : 0;
-      grid.appendChild(this._shopCard(
-        this.t('Aquarium', '鱼缸', '魚缸'),
-        aqLv ? `Lv ${aqLv}/3 (${aq.creatures.length}/${AQUARIUM_CAPS[aqLv - 1]})` : this.t('Not owned', '未购买', '未購買'),
-        aqLv < 3 ? (aqLv === 0 ? this.t('Buy', '买', '買') : this.t('Upgrade', '升级', '升級')) : this.t('Max', '满级', '滿級'),
-        aqLv < 3 ? AQUARIUM_PRICES[aqLv] : null,
-        aqLv >= 3,
-        () => {
-          if (!this.save.aquarium) this.save.aquarium = { level: 1, offsetX: null, creatures: [] };
-          else this.save.aquarium.level += 1;
-        },
-      ));
-      if (aq) {
-        const cap = AQUARIUM_CAPS[(aq.level || 1) - 1];
-        for (const [sp, spec] of Object.entries(AQUA_SPECIES)) {
-          const locked = aq.level < spec.minLevel;
-          const full = aq.creatures.length >= cap;
-          const oneOnly = spec.maxCount && aq.creatures.filter((c) => c.species === sp).length >= spec.maxCount;
-          grid.appendChild(this._shopCard(
-            localizedObj(this.lang, spec),
-            locked ? `Lv ${spec.minLevel}+` : (oneOnly ? this.t('Max 1', '限1只', '限1隻') : `${aq.creatures.length}/${cap}`),
-            this.t('Add', '领养', '領養'),
-            locked || full || oneOnly ? null : spec.price,
-            locked || full || oneOnly,
-            () => { aq.creatures.push({ id: uid(), name: localizedObj(this.lang, spec), species: sp, adoptedAt: new Date().toISOString(), meals: 0 }); },
-          ));
-        }
-      }
-    }
-
-    if (show('homes')) {
-      const dhLv = this.save.dogHouse ? (this.save.dogHouse.level || 1) : 0;
-      grid.appendChild(this._shopCard(
-        this.t('Dog House', '狗窝', '狗窩'),
-        `Lv ${dhLv}/3`,
-        dhLv < 3 ? (dhLv === 0 ? this.t('Buy', '买', '買') : this.t('Upgrade', '升级', '升級')) : this.t('Max', '满级', '滿級'),
-        dhLv < 3 ? DOG_HOUSE_PRICES[dhLv] : null,
-        dhLv >= 3,
-        () => {
-          if (!this.save.dogHouse) this.save.dogHouse = { level: 1, offsetX: null };
-          else this.save.dogHouse.level += 1;
-        },
-      ));
-      for (const [hk, spec] of Object.entries(PET_HOMES)) {
-        if (hk === 'branch1') continue;
-        const cur = this.save.petHomes[hk] ? (this.save.petHomes[hk].level || 1) : 0;
-        const max = spec.prices.length;
-        grid.appendChild(this._shopCard(
+    cards.adoptCat = this._shopCard(
+      this.t('Adopt Cat', '领养小猫', '領養小貓'),
+      `${this.save.cats.length}`,
+      this.t('Adopt', '领养', '領養'),
+      100,
+      false,
+      () => {
+        this.save.cats.push(createCatRecord(this.lang));
+        this.save.petHomes.catHouse = this.save.petHomes.catHouse || { level: 1, offsetX: null };
+      },
+    );
+    const dCount = this.save.dogs.length;
+    cards.dog = this._shopCard(
+      this.t('Adopt Puppy', '领养小狗', '領養小狗'),
+      `${dCount}/${MAX_DOGS}`,
+      dCount < MAX_DOGS ? this.t('Adopt', '领养', '領養') : this.t('Full', '已满', '已滿'),
+      dCount < MAX_DOGS ? DOG_PRICES[dCount] : null,
+      dCount >= MAX_DOGS,
+      () => {
+        this.save.dogs.push(createDogRecord(this.lang));
+        this.save.petHomes.dogBed = this.save.petHomes.dogBed || { level: 1, offsetX: null };
+      },
+    );
+    const sCount = this.save.snakes.length;
+    cards.snake = this._shopCard(
+      this.t('Adopt Snake', '领养小蛇', '領養小蛇'),
+      `${sCount}/${MAX_SNAKES}`,
+      sCount < MAX_SNAKES ? this.t('Adopt', '领养', '領養') : this.t('Full', '已满', '已滿'),
+      sCount < MAX_SNAKES ? SNAKE_PRICES[sCount] : null,
+      sCount >= MAX_SNAKES,
+      () => {
+        this.save.snakes.push(createSnakeRecord(this.lang));
+        this.save.petHomes.terrarium = this.save.petHomes.terrarium || { level: 1, offsetX: null };
+      },
+    );
+    const tiCount = this.save.tigers.length;
+    cards.tiger = this._shopCard(
+      this.t('Adopt Tiger Cub', '领养小老虎', '領養小老虎'),
+      `${tiCount}/${MAX_TIGERS}`,
+      tiCount < MAX_TIGERS ? this.t('Adopt', '领养', '領養') : this.t('Full', '已满', '已滿'),
+      tiCount < MAX_TIGERS ? TIGER_PRICES[tiCount] : null,
+      tiCount >= MAX_TIGERS,
+      () => {
+        this.save.tigers.push(createTigerRecord(this.lang));
+        this.save.petHomes.tigerDen = this.save.petHomes.tigerDen || { level: 1, offsetX: null };
+      },
+    );
+    const bCount = this.save.critters.filter((c) => c.kind === 'bird').length;
+    cards.bird = this._shopCard(
+      this.t('Little Bird', '小鸟', '小鳥'),
+      `${bCount}/${MAX_CRITTERS_EACH}`,
+      bCount < MAX_CRITTERS_EACH ? this.t('Adopt', '领养', '領養') : this.t('Full', '已满', '已滿'),
+      bCount < MAX_CRITTERS_EACH ? BIRD_PRICES[bCount] : null,
+      bCount >= MAX_CRITTERS_EACH,
+      () => {
+        this.save.critters.push(createCritterRecord('bird', this.lang));
+        this.save.petHomes.birdPerch = this.save.petHomes.birdPerch || { level: 1, offsetX: null };
+      },
+    );
+    const hCount = this.save.critters.filter((c) => c.kind === 'hamster').length;
+    cards.hamster = this._shopCard(
+      this.t('Hamster', '仓鼠', '倉鼠'),
+      `${hCount}/${MAX_CRITTERS_EACH}`,
+      hCount < MAX_CRITTERS_EACH ? this.t('Adopt', '领养', '領養') : this.t('Full', '已满', '已滿'),
+      hCount < MAX_CRITTERS_EACH ? HAMSTER_PRICES[hCount] : null,
+      hCount >= MAX_CRITTERS_EACH,
+      () => {
+        this.save.critters.push(createCritterRecord('hamster', this.lang));
+        this.save.petHomes.hamsterCage = this.save.petHomes.hamsterCage || { level: 1, offsetX: null };
+      },
+    );
+    const aq = this.save.aquarium;
+    const aqLv = aq ? aq.level : 0;
+    cards.aquarium = this._shopCard(
+      this.t('Aquarium', '鱼缸', '魚缸'),
+      aqLv ? `Lv ${aqLv}/3 (${aq.creatures.length}/${AQUARIUM_CAPS[aqLv - 1]})` : this.t('Not owned', '未购买', '未購買'),
+      aqLv < 3 ? (aqLv === 0 ? this.t('Buy', '买', '買') : this.t('Upgrade', '升级', '升級')) : this.t('Max', '满级', '滿級'),
+      aqLv < 3 ? AQUARIUM_PRICES[aqLv] : null,
+      aqLv >= 3,
+      () => {
+        if (!this.save.aquarium) this.save.aquarium = { level: 1, offsetX: null, creatures: [] };
+        else this.save.aquarium.level += 1;
+      },
+    );
+    if (aq) {
+      const cap = AQUARIUM_CAPS[(aq.level || 1) - 1];
+      for (const [sp, spec] of Object.entries(AQUA_SPECIES)) {
+        const locked = aq.level < spec.minLevel;
+        const full = aq.creatures.length >= cap;
+        const oneOnly = spec.maxCount && aq.creatures.filter((c) => c.species === sp).length >= spec.maxCount;
+        cards[sp] = this._shopCard(
           localizedObj(this.lang, spec),
-          `Lv ${cur}/${max}`,
-          cur < max ? (cur === 0 ? this.t('Buy', '买', '買') : this.t('Upgrade', '升级', '升級')) : this.t('Max', '满级', '滿級'),
-          cur < max ? spec.prices[cur] : null,
-          cur >= max,
-          () => { this.save.petHomes[hk] = { level: cur + 1, offsetX: null }; },
-        ));
+          locked ? `Lv ${spec.minLevel}+` : (oneOnly ? this.t('Max 1', '限1只', '限1隻') : `${aq.creatures.length}/${cap}`),
+          this.t('Add', '领养', '領養'),
+          locked || full || oneOnly ? null : spec.price,
+          locked || full || oneOnly,
+          () => { aq.creatures.push({ id: uid(), name: localizedObj(this.lang, spec), species: sp, adoptedAt: new Date().toISOString(), meals: 0 }); },
+        );
       }
     }
 
-    if (show('decor')) {
-      for (const [dk, spec] of Object.entries(ROOM_DECOR)) {
-        const owned = this.save.ownedDecor.includes(dk);
-        grid.appendChild(this._shopCard(
-          localizedObj(this.lang, spec),
-          spec.glows ? this.t('Glows at night', '夜间发光', '夜間發光') : this.t('Wall decor', '墙面装饰', '牆面裝飾'),
-          owned ? this.t('Owned', '已拥有', '已擁有') : this.t('Buy', '买', '買'),
-          owned ? null : spec.price,
-          owned,
-          () => { this.save.ownedDecor.push(dk); },
-        ));
-      }
+    const dhLv = this.save.dogHouse ? (this.save.dogHouse.level || 1) : 0;
+    cards.dogHouse = this._shopCard(
+      this.t('Dog House', '狗窝', '狗窩'),
+      `Lv ${dhLv}/3`,
+      dhLv < 3 ? (dhLv === 0 ? this.t('Buy', '买', '買') : this.t('Upgrade', '升级', '升級')) : this.t('Max', '满级', '滿級'),
+      dhLv < 3 ? DOG_HOUSE_PRICES[dhLv] : null,
+      dhLv >= 3,
+      () => {
+        if (!this.save.dogHouse) this.save.dogHouse = { level: 1, offsetX: null };
+        else this.save.dogHouse.level += 1;
+      },
+    );
+    for (const [hk, spec] of Object.entries(PET_HOMES)) {
+      if (hk === 'branch1') continue;
+      const cur = this.save.petHomes[hk] ? (this.save.petHomes[hk].level || 1) : 0;
+      const max = spec.prices.length;
+      cards[hk] = this._shopCard(
+        localizedObj(this.lang, spec),
+        `Lv ${cur}/${max}`,
+        cur < max ? (cur === 0 ? this.t('Buy', '买', '買') : this.t('Upgrade', '升级', '升級')) : this.t('Max', '满级', '滿級'),
+        cur < max ? spec.prices[cur] : null,
+        cur >= max,
+        () => { this.save.petHomes[hk] = { level: cur + 1, offsetX: null }; },
+      );
+    }
+
+    for (const [dk, spec] of Object.entries(ROOM_DECOR)) {
+      const owned = this.save.ownedDecor.includes(dk);
+      cards[dk] = this._shopCard(
+        localizedObj(this.lang, spec),
+        spec.glows ? this.t('Glows at night', '夜间发光', '夜間發光') : this.t('Wall decor', '墙面装饰', '牆面裝飾'),
+        owned ? this.t('Owned', '已拥有', '已擁有') : this.t('Buy', '买', '買'),
+        owned ? null : spec.price,
+        owned,
+        () => { this.save.ownedDecor.push(dk); },
+      );
+    }
+
+    for (const { id, items = [] } of cats) {
+      if (this.shopCategory !== 'all' && this.shopCategory !== id) continue;
+      for (const key of items) if (cards[key]) grid.appendChild(cards[key]);
     }
     this.sheetBody.appendChild(grid);
   }

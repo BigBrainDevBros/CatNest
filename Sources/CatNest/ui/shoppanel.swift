@@ -10,27 +10,38 @@ import CoreGraphics
 /// 商店里的一件商品
 struct ShopItem {
     enum ID: String, CaseIterable {
-        case feeder, tank, tree, treat, catnip, toy, dog, dogHouse, snake, bird, hamster, tiger, renameCard
+        // 顺序就是"全部"里从上到下的顺序：和分类标签一样一组一组排，先是宠物，后面跟着它的家
+        // 猫（改名卡只有猫用得上，见 AppRenameCard.swift）
+        case feeder, tank, treat, tree, catHouse, renameCard
+        // 狗
+        case dog, dogHouse, dogBed
+        // 小动物；branch 是垂下来的树枝，给小鸟停的，一张卡片管三根
+        case snake, terrarium, bird, birdPerch, branch, hamster, hamsterCage, tiger, tigerDen
         // 鱼缸和水生动物（见 AppAquarium.swift）
         case aquarium, aquaGoldfish, aquaClownfish, aquaJellyfish, aquaAxolotl, aquaTurtle, aquaOrca
-        // 游乐屋和小家升级（见 AppHomes.swift）
-        case playhouse, catHouse, terrarium, birdPerch, hamsterCage, dogBed, tigerDen
-        case branch         // 垂下来的树枝，一张卡片管三根
+        // 玩具；playhouse 是游乐屋（见 AppHomes.swift）
+        case toy, catnip, playhouse
         // 全屏小屋的装饰（见 AppDecor.swift）
         case fireplace, bookshelf, gallery, christmasTree, stringLights
 
         /// 是哪种小家 / 哪种装饰（别的商品 = nil；名字和 PetHomeKind、RoomDecor 里的一样）
         var home: PetHomeKind? { PetHomeKind(rawValue: rawValue) }
         var decor: RoomDecor? { RoomDecor(rawValue: rawValue) }
+        /// 放在哪个分类标签下。故意不写 default：加了新商品没分类，编译就会报错
         var category: Category {
-            if home != nil || self == .dogHouse { return .homes }
-            if decor != nil { return .decor }
             switch self {
-            case .dog, .snake, .bird, .hamster, .tiger,
-                 .aquarium, .aquaGoldfish, .aquaClownfish, .aquaJellyfish, .aquaAxolotl, .aquaTurtle, .aquaOrca:
-                return .pets
-            default:
-                return .care
+            case .feeder, .tank, .treat, .tree, .catHouse, .renameCard:
+                return .cats
+            case .dog, .dogHouse, .dogBed:
+                return .dogs
+            case .snake, .terrarium, .bird, .birdPerch, .branch, .hamster, .hamsterCage, .tiger, .tigerDen:
+                return .smallPets
+            case .aquarium, .aquaGoldfish, .aquaClownfish, .aquaJellyfish, .aquaAxolotl, .aquaTurtle, .aquaOrca:
+                return .fishTank
+            case .toy, .catnip, .playhouse:
+                return .toys
+            case .fireplace, .bookshelf, .gallery, .christmasTree, .stringLights:
+                return .room
             }
         }
         /// 买了以后变样的是桌面上的哪件东西
@@ -58,16 +69,20 @@ struct ShopItem {
     var hidden = false        // true：现在先不摆出来（比如还没有鱼缸时，水生动物的卡片）
 
     enum Category: Int, CaseIterable {
-        case all, care, pets, homes, decor
-        var title: String {
+        case all, cats, dogs, smallPets, fishTank, toys, room
+        /// 标签上的字：英文、简体、繁体
+        var names: (en: String, hans: String, hant: String) {
             switch self {
-            case .all: return L10n.tr("All", "全部", "全部")
-            case .care: return L10n.tr("Care", "用品", "用品")
-            case .pets: return L10n.tr("Pets", "宠物", "寵物")
-            case .homes: return L10n.tr("Homes", "小家", "小家")
-            case .decor: return L10n.tr("Decor", "装饰", "裝飾")
+            case .all: return ("All", "全部", "全部")
+            case .cats: return ("Cats", "猫", "貓")
+            case .dogs: return ("Dogs", "狗", "狗")
+            case .smallPets: return ("Small Pets", "小动物", "小動物")
+            case .fishTank: return ("Fish Tank", "鱼缸", "魚缸")
+            case .toys: return ("Toys", "玩具", "玩具")
+            case .room: return ("Room", "小屋", "小屋")
             }
         }
+        var title: String { L10n.tr(names.en, names.hans, names.hant) }
     }
 }
 
@@ -238,7 +253,8 @@ final class ShopPanelView: NSView {
     var onClose: (() -> Void)?
 
     private let u: CGFloat = 3              // 一个像素格 = 3pt
-    private let pad: CGFloat = 18
+    private static let pad: CGFloat = 18
+    private var pad: CGFloat { Self.pad }
     private let tabY: CGFloat = 53
     private let tabH: CGFloat = 24
     private let gridTop: CGFloat = 86       // 卡片从这里开始往下排
@@ -300,12 +316,25 @@ final class ShopPanelView: NSView {
         return NSRect(x: pad + CGFloat(k % 2) * (cardW + gap), y: gridTop + CGFloat(k / 2) * (cardH + gap), width: cardW, height: cardH)
     }
 
-    /// 顶部分类标签栏
-    private func tabRect(_ cat: ShopItem.Category) -> NSRect {
+    private static let tabGap: CGFloat = 4
+    private static let tabFont = InfoPanelView.font(11.5, .bold)
+
+    /// 每个标签多宽：先量出字有多宽，剩下的地方平分。字长的标签宽一点，这样英文也放得下
+    static func tabWidths(_ titles: [String]) -> [CGFloat] {
+        let text = titles.map { NSAttributedString(string: $0, attributes: [.font: tabFont]).size().width }
+        let room = size.width - pad * 2 - tabGap * CGFloat(titles.count - 1)
+        let spare = (room - text.reduce(0, +)) / CGFloat(titles.count)
+        return text.map { ($0 + spare).rounded(.down) }
+    }
+
+    /// 顶部分类标签栏，从左到右
+    private var tabRects: [(cat: ShopItem.Category, rect: NSRect)] {
         let all = ShopItem.Category.allCases
-        let tabGap: CGFloat = 6
-        let w = ((bounds.width - pad * 2 - tabGap * CGFloat(all.count - 1)) / CGFloat(all.count)).rounded(.down)
-        return NSRect(x: pad + CGFloat(cat.rawValue) * (w + tabGap), y: tabY, width: w, height: tabH)
+        var x = pad
+        return zip(all, Self.tabWidths(all.map(\.title))).map { cat, w in
+            defer { x += w + Self.tabGap }
+            return (cat, NSRect(x: x, y: tabY, width: w, height: tabH))
+        }
     }
 
     /// 翻页那一行：‹ 和 › 两个小按钮，中间写"1 / 2"
@@ -329,9 +358,7 @@ final class ShopPanelView: NSView {
     private func target(at p: NSPoint) -> Target? {
         if closeRect.contains(p) { return .close }
         if redeemRect.contains(p) { return .redeem }
-        for cat in ShopItem.Category.allCases where tabRect(cat).contains(p) {
-            return .tab(cat)
-        }
+        if let tab = tabRects.first(where: { $0.rect.contains(p) }) { return .tab(tab.cat) }
         if pageCount > 1 {
             if prevRect.contains(p) { return page > 0 ? .prevPage : nil }
             if nextRect.contains(p) { return page < pageCount - 1 ? .nextPage : nil }
@@ -389,14 +416,13 @@ final class ShopPanelView: NSView {
     }
 
     private func drawCategoryTabs() {
-        for cat in ShopItem.Category.allCases {
-            let r = tabRect(cat)
+        for (cat, r) in tabRects {
             let active = cat == activeCategory
             let hovered = hover == .tab(cat)
             fillCut(r, active ? C.accentDark : C.outline)
             let inner = r.insetBy(dx: u, dy: u)
             inner.paint(active ? C.accent : (hovered ? C.buttonHover : C.paperDark))
-            let label = NSAttributedString(string: cat.title, attributes: [.font: InfoPanelView.font(11.5, .bold), .foregroundColor: active ? NSColor.white : C.text])
+            let label = NSAttributedString(string: cat.title, attributes: [.font: Self.tabFont, .foregroundColor: active ? NSColor.white : C.text])
             let s = label.size()
             label.draw(at: NSPoint(x: r.midX - s.width / 2, y: r.midY - s.height / 2 - 0.5))
         }
@@ -427,6 +453,16 @@ final class ShopPanelView: NSView {
             let dx = CGFloat(2 - abs(i)) * u * (left ? -1 : 1) + (left ? u : -u)
             NSRect(x: cx + dx, y: cy + CGFloat(i) * u, width: u, height: u).paint(color)
         }
+    }
+
+    /// 换一个分类标签，从第一页看起
+    func select(_ cat: ShopItem.Category) {
+        guard cat != activeCategory else { return }
+        activeCategory = cat
+        page = 0
+        lastSignature = Self.signature(of: info, category: activeCategory)
+        rebuildShown()
+        needsDisplay = true
     }
 
     /// 翻几页（负数往前翻）
@@ -579,13 +615,7 @@ final class ShopPanelView: NSView {
         guard let t, t == wasPressed else { return }
         switch t {
         case .tab(let cat):
-            if cat != activeCategory {
-                activeCategory = cat
-                page = 0
-                lastSignature = Self.signature(of: info, category: activeCategory)
-                rebuildShown()
-                needsDisplay = true
-            }
+            select(cat)
         case .close: onClose?()
         case .redeem: onRedeem?()
         case .buy(let i):
