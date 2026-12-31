@@ -57,12 +57,12 @@ enum SantaGift {
 }
 
 extension AppDelegate {
-    /// 每 1.5 秒看一次：该发就发。新手教程开着、正在学习、有全屏 App 时先等等，别突然弹出来
+    /// 每 1.5 秒看一次：该发就发。新手教程开着、学习计时、有全屏 App 时先等等，别突然弹出来
     func giftTick() {
         let now = Date()
         let fish = HolidayGift.due(received: save.holidayGift, awaitingStarter: awaitingStarter, now: now)
         let suit = SantaGift.due(owned: save.unlockedAccessories, awaitingStarter: awaitingStarter, now: now)
-        guard fish || suit, !tutorial.isVisible, !isStudying, !save.userHidden,
+        guard fish || suit, !tutorial.isVisible, loop.calm != .timer, !save.userHidden,
               Desk.fullscreenFrames.isEmpty else { return }
         // 先记下来、存好，再弹窗：中途退出也不会发两次
         let fishReward = fish ? HolidayGift.reward(for: save.holidayGift) : 0

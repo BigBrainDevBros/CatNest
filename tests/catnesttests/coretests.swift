@@ -312,11 +312,11 @@ final class CoreTests: XCTestCase {
         let t0 = Date(timeIntervalSince1970: 1_000_000)
         var timer = StudyTimer()
         XCTAssertEqual(timer.phase, .ready)
-        XCTAssertFalse(timer.isStudying)
         XCTAssertNil(timer.advance(at: t0.addingTimeInterval(9999)))   // 还没摇：不会自己开始
 
         timer.start(at: t0)
-        XCTAssertTrue(timer.isStudying)
+        XCTAssertEqual(timer.phase, .study)
+        XCTAssertFalse(timer.isPaused)
         XCTAssertEqual(timer.remaining(at: t0.addingTimeInterval(600)), 900, accuracy: 0.01)
         XCTAssertEqual(timer.progress(at: t0.addingTimeInterval(750)), 0.5, accuracy: 0.001)
         XCTAssertNil(timer.advance(at: t0.addingTimeInterval(1499)))
@@ -339,7 +339,7 @@ final class CoreTests: XCTestCase {
         timer.start(at: t0)
         timer.pause(at: t0.addingTimeInterval(100))
         XCTAssertTrue(timer.isPaused)
-        XCTAssertFalse(timer.isStudying)
+        XCTAssertEqual(timer.phase, .study, "暂停还是在学习这一段，桌面不来回搬")
         // 暂停的时候时间不走
         XCTAssertNil(timer.advance(at: t0.addingTimeInterval(5000)))
         XCTAssertEqual(timer.remaining(at: t0.addingTimeInterval(5000)), 1400, accuracy: 0.01)

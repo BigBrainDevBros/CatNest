@@ -28,7 +28,7 @@ enum TidyLayout {
         }
     }
 
-    /// 整理模式：往两边归位。高的靠最外面，越往中间越矮，两边差不多宽，中间空出来。
+    /// 整理时：往两边归位。高的靠最外面，越往中间越矮，两边差不多宽，中间空出来。
     /// 间隔最多 gap；放不下就把每个间隔缩得一样小，再不够就一样多地叠一点。返回的顺序和 items 一样
     static func twoSides(_ items: [Item], minX: Double, maxX: Double, gap: Double) -> [Double] {
         guard !items.isEmpty else { return [] }

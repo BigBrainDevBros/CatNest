@@ -531,7 +531,7 @@ extension Dog {
         }
     }
 
-    /// 整理模式：醒着待在自己的位置（见 NeatBeds.swift），偶尔走一小段，困了才睡
+    /// 整理时：醒着待在自己的位置（见 NeatBeds.swift），偶尔走一小段，困了才睡
     func neatDecide(_ now: CFTimeInterval) {
         guard let bed = room.neatBed(of: id) else { neatIdle(now); return }
         let (lo, hi) = walkRange(lastFloor)
@@ -567,7 +567,7 @@ extension Dog {
         set(a, now, long ? .random(in: 8...20) : Self.defaultDuration(a))
     }
 
-    /// 开关整理模式时：手上没有要紧事的话，马上重新想想要干嘛
+    /// 开始 / 结束整理时：手上没有要紧事的话，马上重新想想要干嘛
     func settle(_ now: CFTimeInterval) {
         guard !isPressing, !isOut, !touring else { return }
         switch act {
@@ -776,7 +776,7 @@ extension Dog {
         let m = NSEvent.mouseLocation
         let moved = hypot(m.x - lastMouse.x, m.y - lastMouse.y) > 20
         lastMouse = m
-        guard !debugCycleActs, !isPressing, !wantsWalk, room.loop?.calmMode != true, !room.neatMode else { return }
+        guard !debugCycleActs, !isPressing, !wantsWalk, room.loop?.calmMode != true else { return }
 
         // 1. 有人拿着零食在附近：坐起来讨
         if now >= nextBegAt, canBeInterrupted(lazy: true),

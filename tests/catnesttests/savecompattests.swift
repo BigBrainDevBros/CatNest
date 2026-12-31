@@ -96,9 +96,35 @@ final class SaveCompatTests: XCTestCase {
         XCTAssertEqual(try decode(#"{"tucked": ["tree", "home-catHouse"]}"#).tucked, ["tree", "home-catHouse"])
     }
 
-    func testNeatFocusLoadsAndOldSavesHaveNone() throws {
-        XCTAssertNil(try decode("{}").neatFocus)
-        XCTAssertEqual(try decode(#"{"neatFocus": true}"#).neatFocus, true)
+    /// 整理模式、安静模式、学习时整洁合并成一个：以前开着前两个里的任何一个，现在就是开着安静模式
+    func testOldTidyAndCalmBecomeOneMode() throws {
+        XCTAssertNil(try decode("{}").calmModeManual)
+        XCTAssertEqual(try decode(#"{"calmModeManual": true}"#).calmModeManual, true)
+        XCTAssertEqual(try decode(#"{"tidyMode": true}"#).calmModeManual, true)
+        XCTAssertEqual(try decode(#"{"tidyMode": true, "calmModeManual": false}"#).calmModeManual, true)
+        XCTAssertEqual(try decode(#"{"tidyMode": false, "calmModeManual": true}"#).calmModeManual, true)
+        XCTAssertNotEqual(try decode(#"{"tidyMode": false, "calmModeManual": false}"#).calmModeManual, true)
+        XCTAssertNil(try decode(#"{"neatFocus": true}"#).calmModeManual, "这个开关只管学习的时候，不会一直开着")
+    }
+
+    /// 网页版的存档带着 tidyMode 和 neatFocus：别的东西都不丢；再导出就只剩合并后的一项，关掉以后不会又自己打开
+    func testWebSaveMigratesOnceAndKeepsTheRest() throws {
+        let web = """
+        {"version": 1, "name": "Mochi", "fish": 88, "tidyMode": true, "neatFocus": false, "treeOffset": 321.5,
+         "petHomes": {"catHouse": {"level": 1, "offsetX": 12}}, "tucked": ["tree"]}
+        """
+        var save = try decode(web)
+        XCTAssertEqual(save.fish, 88)
+        XCTAssertEqual(save.treeOffset, 321.5)
+        XCTAssertEqual(save.petHomes?["catHouse"]?.offsetX, 12)
+        XCTAssertEqual(save.tucked, ["tree"])
+        XCTAssertEqual(try SaveCodec.decode(try SaveCodec.encode(save)).calmModeManual, true)
+
+        save.calmModeManual = nil
+        let json = String(decoding: try SaveCodec.exportJSON(save), as: UTF8.self)
+        XCTAssertFalse(json.contains("tidyMode"))
+        XCTAssertFalse(json.contains("neatFocus"))
+        XCTAssertNil(try decode(json).calmModeManual)
     }
 
     /// 缺字段也不报错：名字、日期这些都给默认值

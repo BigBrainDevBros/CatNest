@@ -29,7 +29,7 @@ extension AppDelegate {
         list.append(MenuAction(title: L10n.tr("Fish Shop…", "小鱼干商店…", "小魚乾商店…"), symbol: "cart") { [unowned self] in
             self.openShop(near: nil)
         })
-        if !awaitingStarter { list.append(tidyModeMenuAction()) }
+        if !awaitingStarter { list.append(calmMenu()) }                     // 见 AppCalm.swift
         if let all = showAllMenuAction() { list.append(all) }
         list.append(.separator)
 
@@ -37,7 +37,6 @@ extension AppDelegate {
         if !care.isEmpty { list.append(.group(L10n.tr("Care & Play", "照顾和玩耍", "照顧和玩耍"), "heart", care)) }
         if !awaitingStarter {
             list.append(.group(L10n.tr("Rooms & Playgrounds", "房间和游乐场", "房間和遊樂場"), "house", roomMenu()))
-            list.append(.group(studyMenuTitle, "timer", studyMenuActions()))
         }
         list.append(.group(L10n.tr("Display", "显示", "顯示"), "eye", displayMenu(info)))
         list.append(.group(L10n.tr("Diary & Collection", "日记和图鉴", "日記和圖鑑"), "book", diaryMenu(info)))
@@ -104,14 +103,6 @@ extension AppDelegate {
         ]
     }
 
-    /// 学习那一组的标题：正在学的时候直接写剩多久
-    private var studyMenuTitle: String {
-        guard study.on, study.timer.phase != .ready else { return L10n.tr("Study", "学习", "學習") }
-        let left = study.timer.remainingLabel(at: Date())
-        return study.timer.phase == .rest ? L10n.tr("Study (break, \(left))", "学习（休息，剩 \(left)）", "學習（休息，剩 \(left)）")
-                                          : L10n.tr("Study (\(left) left)", "学习（剩 \(left)）", "學習（剩 \(left)）")
-    }
-
     /// 快捷显示开关（大小、全屏隐藏、宠物叫声统一在设置窗口管理）
     private func displayMenu(_ info: MenuInfo) -> [MenuAction] {
         let toggle: String
@@ -124,9 +115,6 @@ extension AppDelegate {
             MenuAction(title: toggle, symbol: info.isHidden ? "eye" : "eye.slash") { [unowned self] in
                 self.setUserHidden(!self.save.userHidden)
             },
-            MenuAction(title: info.workflowLabel.map { L10n.tr("Calm Mode (\($0))", "安静模式（\($0)）", "安靜模式（\($0)）") }
-                           ?? L10n.tr("Calm Mode", "安静模式", "安靜模式"),
-                       checked: info.calmMode, symbol: "moon.zzz") { [unowned self] in self.toggleManualCalm() },
             MenuAction(title: L10n.tr("See-Through Mode (Click-Through)", "通透模式（不挡点击）", "通透模式（不擋點擊）"),
                        checked: info.ghostMode, symbol: "hand.raised.slash") { [unowned self] in self.toggleGhostMode() },
         ]

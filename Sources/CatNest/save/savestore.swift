@@ -68,7 +68,7 @@ struct SaveData: Codable {
     var dailyBonusDay: String? = nil
     var dogs: [DogRecord]? = nil    // 小狗（老存档没有 = 没养狗）
     var workflowConfig: WorkflowConfig? = nil
-    var calmModeManual: Bool? = nil
+    var calmModeManual: Bool? = nil     // 安静模式（见 AppCalm.swift）；nil = 关
     var ghostMode: Bool? = nil
     var immortalMode: Bool? = nil
     var soundEnabled: Bool? = nil
@@ -92,11 +92,9 @@ struct SaveData: Codable {
     var tigers: [TigerRecord]? = nil    // 小老虎（见 Tiger.swift）
     var critters: [CritterRecord]? = nil   // 小鸟和仓鼠（见 Critter.swift）
     var renameCards: Int? = nil         // 手里的改名卡（见 AppRenameCard.swift）；nil = 没有
-    var neatFocus: Bool? = nil          // 学习时自动整洁（见 NeatMode.swift）；nil = 关
     var petHomes: [String: PetHomeState]? = nil   // 送的小家放在哪、升到几级（键是 PetHomeKind，见 PetHome.swift）
     var tucked: [String]? = nil         // 单独藏起来的宠物和物件（见 DeskThing.swift）
     var petCalls: Bool? = nil           // 宠物叫声（见 AppPetCalls.swift）；nil = 开
-    var tidyMode: Bool? = nil           // 整理模式（见 NeatMode.swift）；nil = 关
     var holidayGift: String? = nil      // 领过哪一次节日礼物（见 AppGift.swift）
     var ownedDecor: [String]? = nil     // 买过的小屋摆设（见 RoomDecor.swift）
     var hiddenDecor: [String]? = nil    // 买了但先收起来的摆设
@@ -111,9 +109,13 @@ struct SaveData: Codable {
         case strayNextAt, strayFriend, lastSeasonKey
         case dogHouse, givenAway
         case starter, snakes, aquarium
-        case petHomes, tigers, neatFocus, renameCards, critters
-        case petCalls, tucked, tidyMode, holidayGift, ownedDecor, hiddenDecor, sitters
+        case petHomes, tigers, renameCards, critters
+        case petCalls, tucked, holidayGift, ownedDecor, hiddenDecor, sitters
     }
+
+    /// 以前的存档才有、现在不再写的字段。网页版的存档里也还有 tidyMode。
+    /// （以前的 neatFocus"学习时整洁"不用读：现在学习计时总会整理）
+    private enum OldKeys: String, CodingKey { case tidyMode }
 
     /// 名字库（142 个）。领养和出生时从里面随机挑一个还没用过的
     static let names = [
@@ -193,6 +195,9 @@ extension SaveData {
         dogs = try c.decodeIfPresent([DogRecord].self, forKey: .dogs)
         workflowConfig = try c.decodeIfPresent(WorkflowConfig.self, forKey: .workflowConfig)
         calmModeManual = try c.decodeIfPresent(Bool.self, forKey: .calmModeManual)
+        // 整理模式合并进了安静模式：以前开着整理模式的，现在就是开着安静模式
+        let old = try decoder.container(keyedBy: OldKeys.self)
+        if try old.decodeIfPresent(Bool.self, forKey: .tidyMode) == true { calmModeManual = true }
         ghostMode = try c.decodeIfPresent(Bool.self, forKey: .ghostMode)
         immortalMode = try c.decodeIfPresent(Bool.self, forKey: .immortalMode)
         soundEnabled = try c.decodeIfPresent(Bool.self, forKey: .soundEnabled)
@@ -217,10 +222,8 @@ extension SaveData {
         tigers = try c.decodeIfPresent([TigerRecord].self, forKey: .tigers)
         critters = try c.decodeIfPresent([CritterRecord].self, forKey: .critters)
         renameCards = try c.decodeIfPresent(Int.self, forKey: .renameCards)
-        neatFocus = try c.decodeIfPresent(Bool.self, forKey: .neatFocus)
         tucked = try c.decodeIfPresent([String].self, forKey: .tucked)
         petCalls = try c.decodeIfPresent(Bool.self, forKey: .petCalls)
-        tidyMode = try c.decodeIfPresent(Bool.self, forKey: .tidyMode)
         holidayGift = try c.decodeIfPresent(String.self, forKey: .holidayGift)
         ownedDecor = try c.decodeIfPresent([String].self, forKey: .ownedDecor)
         hiddenDecor = try c.decodeIfPresent([String].self, forKey: .hiddenDecor)

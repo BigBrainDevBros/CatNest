@@ -59,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var shopIconCache: [String: CGImage] = [:]
     var workflowContext: WorkflowContext = .normal
     var workflowFrontmostBundleID: String?
-    var study = StudyState()            // 学习模式（见 AppStudy.swift）
+    var studyTimer: StudyTimer?         // 学习计时，nil = 没开（见 AppCalm.swift）
     var missYou = MissYouState()        // 好久没见的通知（见 MissYou.swift）
     private var slowTickCount = 0
     private var slowTimer: Timer?
@@ -215,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observeSystemEvents()
         setupMissYou()                      // 好久没见的通知（见 MissYou.swift）
         if options.debugStudy {
-            after(2) { [unowned self] in self.startStudyMode() }
+            after(2) { [unowned self] in self.startStudyTimer() }
             after(5) { [unowned self] in self.beginStudying() }
         }
         startTimers()
@@ -243,7 +243,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store.flush()
             return
         }
-        room.restoreLayoutForSaving()       // 整理模式 / 全屏小屋里退出：先把东西放回原样再存档
         walk?.close()                       // 正在散步：算它散完了这一段，再存档
         refreshMissYou(force: true)         // 关掉了：从现在起 24 小时没回来，就提醒你
         persist()
@@ -529,7 +528,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let state = WorkflowMonitor.currentState(
             hasFullscreen: hasFullscreen,
             config: config,
-            manualCalm: (save.calmModeManual == true) || isStudying
+            manualCalm: chosenCalm != nil
         )
         workflowContext = state.context
         if let bid = state.frontmostBundleID, bid != workflowFrontmostBundleID {
@@ -539,18 +538,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         workflowFrontmostBundleID = state.frontmostBundleID
         let shouldPause = state.mode == .hidden
-        let shouldCalm = state.mode == .calm
+        let calm = chosenCalm ?? (state.mode == .calm ? .automatic : nil)
         if loop.pausedForWorkflow != shouldPause { loop.pausedForWorkflow = shouldPause }
-        if loop.calmMode != shouldCalm { loop.calmMode = shouldCalm }
+        if loop.calm != calm { loop.calm = calm }
         audioCues.isSilenced = loop.calmMode || loop.pausedForWorkflow || loop.pausedForFullscreen || save.userHidden
         syncNeatMode()
-    }
-
-    func toggleManualCalm() {
-        save.calmModeManual = !(save.calmModeManual ?? false)
-        evaluateWorkflow(hasFullscreen: !Desk.fullscreenFrames.isEmpty)
-        statusBar.refresh()
-        persist()
     }
 
     func toggleGhostMode() {
@@ -571,7 +563,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         save.companionSeconds = clock.total
-        save.toys = room?.saveStates()
         save.bowlFood = room?.bowl.level
         save.water = room?.fountain.level
         if let room {
@@ -579,11 +570,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             save.feederStock = room.bowl.stock
             save.tankLevel = room.fountain.upgrade
             if !options.debugTree { save.treePieces = room.tree.pieces }   // 测试时搭满的爬架不存
-            save.treeOffset = room.tree.offset.map(Double.init)
-            saveDogHouse()
-            saveAquarium()
-            let homes = room.currentHomeStates()
-            save.petHomes = homes.isEmpty ? save.petHomes : Dictionary(uniqueKeysWithValues: homes.map { ($0.key.rawValue, $0.value) })
+            // 正在整理 / 开着全屏小屋：存的是原来的摆法，这样退出、崩溃都不会丢
+            room.withOriginalLayout {
+                save.toys = room.saveStates()
+                save.treeOffset = room.tree.offset.map(Double.init)
+                saveDogHouse()
+                saveAquarium()
+                let homes = room.currentHomeStates()
+                save.petHomes = homes.isEmpty ? save.petHomes : Dictionary(uniqueKeysWithValues: homes.map { ($0.key.rawValue, $0.value) })
+            }
         }
         save.treats = room?.treats.savedCount
         save.treatDay = room?.treats.day
@@ -764,9 +759,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         info.treatsCost = missing * TreatShelf.price
         info.catCount = cats.count
         info.hideInFullscreen = save.hideInFullscreen ?? false
-        info.calmMode = loop?.calmMode ?? false
         info.ghostMode = save.ghostMode == true
-        info.workflowLabel = workflowContext == .normal ? nil : workflowContext.displayName
         if walk == nil, let dog = dogMostWantingWalk {
             info.walkDogTitle = L10n.tr("Walk \(dog.name)", "带\(dog.name)去散步", "帶\(dog.name)去散步")
         }

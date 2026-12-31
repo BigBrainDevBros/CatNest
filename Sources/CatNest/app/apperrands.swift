@@ -20,7 +20,7 @@ extension AppDelegate {
         if g.canGoHome { out.insert(.home) }
         if room.anyHome(.playhouse) == nil {
             out.insert(.playhouse)                          // 还没买：点了打开商店
-        } else if room.home(.playhouse) != nil, !room.neatMode, room.loop?.calmMode != true, room.playhouse.hasRoom(room), !room.playhouse.isVisiting(g) {
+        } else if room.home(.playhouse) != nil, room.loop?.calmMode != true, room.playhouse.hasRoom(room), !room.playhouse.isVisiting(g) {
             out.insert(.playhouse)
         }
         return out

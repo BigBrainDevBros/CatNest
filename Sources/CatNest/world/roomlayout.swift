@@ -66,7 +66,7 @@ extension Playroom {
             + list.map { "\($0.id):\(Int(($0.item.width / Double(buildingScale)).rounded()))" }.sorted().joined(separator: ",")
     }
 
-    /// 每帧算好地面以后看一眼：进出全屏小屋时放大 / 缩小建筑；整理模式里东西变了就重新归位
+    /// 每帧算好地面以后看一眼：进出全屏小屋时放大 / 缩小建筑；整理时东西变了就重新归位
     func syncLayout(previousGround old: Floor) {
         guard ground.maxX > ground.minX else { return }
         let enlarge = Desk.roomFrame != nil
@@ -78,7 +78,7 @@ extension Playroom {
                 isEnlarged = false
                 buildingScale = 1
                 if neatMode {
-                    if let r = roomRestore { neatRestore = r }      // 在小屋里才开的整理模式：退出时回到桌面上的摆法
+                    if let r = roomRestore { neatRestore = r }      // 在小屋里才开始整理：退出时回到桌面上的摆法
                 } else {
                     roomRestore?.restore(on: ground)
                 }
@@ -105,7 +105,7 @@ extension Playroom {
         requestFrame()
     }
 
-    /// 整理模式：往两边归位
+    /// 整理时：往两边归位
     private func arrangeTwoSides(_ list: [Building]) {
         let xs = TidyLayout.twoSides(list.map(\.item), minX: Double(ground.minX), maxX: Double(ground.maxX),
                                      gap: Double(4 * CatCanvas.pixelSize))
@@ -144,10 +144,12 @@ extension Playroom {
         }, ground: from)
     }
 
-    /// 退出 App 之前：把整理模式、全屏小屋挪动过的东西都放回原来的位置，再存档
-    func restoreLayoutForSaving() {
-        leaveNeatMode()
-        roomRestore?.exact()
-        roomRestore = nil
+    /// 存档时用：建筑先当作还在原来的地方，存完马上换回来（中间不会画，屏幕上看不出来）
+    func withOriginalLayout(_ save: () -> Void) {
+        guard let original = neatRestore ?? roomRestore else { save(); return }
+        let now = snapshotLayout(on: ground)
+        original.exact()
+        save()
+        now.exact()
     }
 }

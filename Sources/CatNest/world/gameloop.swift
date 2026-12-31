@@ -25,7 +25,9 @@ final class GameLoop: NSObject {
     var pausedForRoom = false { didSet { if pausedForRoom != oldValue { refresh() } } }
     /// 宠物和东西现在都不显示
     var hidesEverything: Bool { hiddenByUser || pausedForFullscreen || pausedForWorkflow || pausedForRoom }
-    var calmMode = false { didSet { refreshTimer() } }
+    /// 现在为什么安静（见 AppCalm.swift），nil = 没在安静
+    var calm: CalmReason? { didSet { refreshTimer() } }
+    var calmMode: Bool { calm != nil }
     var isRunning: Bool { started && !pausedForDisplaySleep && !hidesEverything }
     private var started = false
 

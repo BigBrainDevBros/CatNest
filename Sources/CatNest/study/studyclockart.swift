@@ -3,7 +3,7 @@ import Foundation
 import CoreGraphics
 #endif
 
-/// 木牌上要显示的东西（学习模式每次画之前给一份）
+/// 木牌上要显示的东西（每次画之前给一份）
 struct StudyFace: Equatable {
     var phase: StudyTimer.Phase = .ready
     var seconds: Int = Int(StudyTimer.studySeconds)   // 还剩几秒
@@ -13,7 +13,7 @@ struct StudyFace: Equatable {
     var blink = false                                   // 等你摇的时候，小三角一闪一闪
 }
 
-/// 学习模式木牌时钟的像素画。
+/// 学习计时木牌时钟的像素画。
 ///
 /// 画布 80 x 46 格：最上面中间钉着一颗钉子（转动的中心），两根绳子挂着一块木牌，
 /// 木牌上贴着一张白纸条写着倒计时，左上角是小图标（书 = 学习、茶杯 = 休息），右上角是番茄（学完几轮）。

@@ -10,7 +10,7 @@ import CoreGraphics
 import QuartzCore
 #endif
 
-/// 整理模式里一只宠物睡在哪。一个睡觉的地方只睡一只
+/// 整理时一只宠物睡在哪。一个睡觉的地方只睡一只
 enum NeatBed: Equatable {
     case home                       // 自己的小家（猫房子、狗垫、老虎窝、饲养箱）
     case dogHouse(Int)              // 狗窝的第几个床位（买了几个就住几只）；醒着时在门口
@@ -72,7 +72,7 @@ struct NeatBeds {
 }
 
 extension Playroom {
-    /// 整理模式里每只宠物睡哪；没开就是空的
+    /// 整理时每只宠物睡哪；没在整理就是空的
     var neatBeds: [UUID: NeatBed] {
         guard neatMode else { return [:] }
         func has(_ k: PetHomeKind) -> Bool { home(k)?.placed == true }
@@ -112,7 +112,7 @@ extension Playroom {
 }
 
 extension CatController {
-    /// 整理模式里接下来干嘛：醒着待在自己的位置，偶尔走一小段，困了才睡；饿了 / 渴了先去吃喝。返回 false = 不用管
+    /// 整理时接下来干嘛：醒着待在自己的位置，偶尔走一小段，困了才睡；饿了 / 渴了先去吃喝。返回 false = 不用管
     func neatActivity(_ now: CFTimeInterval) -> Bool {
         guard let room, let bed = room.neatBed(of: id) else { return false }
         let roll = Double.random(in: 0..<1)

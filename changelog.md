@@ -8,7 +8,17 @@ All notable changes, features, and fixes for this project are documented in this
 
 ### Changed
 
+- **One Calm Mode (`Sources/CatNest/app/appcalm.swift`, `Sources/CatNest/app/appmenu.swift`)**: Study, Tidy Mode and Calm Mode are now one Calm Mode (安静模式) with one submenu in the menu bar and the Windows tray. Turning it on tidies the desktop, keeps pets quiet at their own places and mutes sounds; turning it off puts everything back. The study timer is an option inside it. Breaks relax the mode unless you turned it on yourself, pausing keeps it calm, and stopping the timer leaves a mode you turned on yourself running. Automatic calm (Settings > Focus) works as before and never moves anything.
+- **Saves (`Sources/CatNest/save/savestore.swift`)**: Saves with Tidy Mode or Calm Mode on open with the merged mode on. `tidyMode` is still read (older versions and the web app write it) but no longer written.
 - **See-Through Mode (`Sources/CatNest/app/appmenu.swift`)**: Ghost Mode is now called See-Through Mode (通透模式) in the menu. It works the same, and the saved setting carries over.
+
+### Removed
+
+- The separate Study and Tidy Mode menu entries and the "Neat While Studying" switch. The study timer now always tidies.
+
+### Fixed
+
+- **Layout Lost After A Crash (`Sources/CatNest/app/appdelegate.swift`, `Sources/CatNest/world/roomlayout.swift`)**: Autosaves made while the desktop was tidied, or while the Fullscreen Room was open, stored the temporary positions. They now always store your own layout.
 
 ---
 

@@ -1,5 +1,8 @@
 import XCTest
 @testable import CatNestLib
+#if canImport(AppKit)
+import AppKit
+#endif
 
 final class NeatModeTests: XCTestCase {
     /// 一个地方只睡一只：先小房子，再爬架，再游乐屋，最后睡空地
@@ -83,17 +86,103 @@ final class NeatModeTests: XCTestCase {
         XCTAssertEqual(NeatRules.x(at: f, on: b), 1050, accuracy: 0.001)
     }
 
-    /// 老存档没有整理模式这一项：默认关
-    func testTidyModeDefaultsOff() throws {
-        XCTAssertNil(try JSONDecoder().decode(SaveData.self, from: Data("{}".utf8)).tidyMode)
-        XCTAssertEqual(try JSONDecoder().decode(SaveData.self, from: Data(#"{"tidyMode": true}"#.utf8)).tidyMode, true)
+    /// 为什么安静：计时在跑 > 手动 > 自动；休息时放松，但手动开着的不受影响
+    func testCalmReason() {
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertNil(CalmReason.current(byHand: false, timer: nil))
+        XCTAssertEqual(CalmReason.current(byHand: true, timer: nil), .byHand)
+        XCTAssertEqual(CalmReason.current(byHand: true, timer: nil, automatic: true), .byHand)
+        XCTAssertEqual(CalmReason.current(byHand: false, timer: nil, automatic: true), .automatic)
+
+        var timer = StudyTimer()
+        XCTAssertEqual(CalmReason.current(byHand: false, timer: timer), .timer, "木牌一挂上就安静")
+        timer.start(at: t0)
+        XCTAssertEqual(CalmReason.current(byHand: true, timer: timer), .timer)
+        timer.pause(at: t0)
+        XCTAssertEqual(CalmReason.current(byHand: false, timer: timer), .timer, "暂停不把东西搬回去")
+        timer.skip(at: t0)
+        XCTAssertEqual(timer.phase, .rest)
+        XCTAssertNil(CalmReason.current(byHand: false, timer: timer), "休息：放松")
+        XCTAssertEqual(CalmReason.current(byHand: true, timer: timer), .byHand, "自己开着的：休息时也安静")
+        XCTAssertEqual(CalmReason.current(byHand: false, timer: timer, automatic: true), .automatic)
     }
 
-    /// 老存档没有这个开关：默认关
-    func testNeatFocusDefaultsOff() throws {
-        let save = try JSONDecoder().decode(SaveData.self, from: Data("{}".utf8))
-        XCTAssertNil(save.neatFocus)
-        let on = try JSONDecoder().decode(SaveData.self, from: Data(#"{"neatFocus": true}"#.utf8))
-        XCTAssertEqual(on.neatFocus, true)
+    /// 自动安静不动桌面，手动和计时才整理
+    func testOnlyChosenCalmTidies() {
+        XCTAssertTrue(CalmReason.byHand.tidies)
+        XCTAssertTrue(CalmReason.timer.tidies)
+        XCTAssertFalse(CalmReason.automatic.tidies)
+    }
+
+    /// 整理着的时候存档，存的是原来的摆法：这时崩溃或者退出，下次打开东西还在原处。关掉以后也回到原处
+    @MainActor
+    func testSavingWhileTidiedKeepsOriginalLayout() throws {
+        try XCTSkipIf(NSScreen.screens.isEmpty, "没有屏幕，算不出地面")
+        let room = Playroom(states: [ToyState(kind: .yarn, inCabinet: false, x: nil, slot: 0)], food: 1, water: 1,
+                            treePieces: 3, treeOffset: 333)
+        for i in 0..<5 { room.step(now: Double(i) / 60, dt: 1 / 60) }
+        guard room.ground.maxX - room.ground.minX > 600 else { throw XCTSkip("地面太窄") }
+        let toy = try XCTUnwrap(room.toys.first { $0.kind == .yarn })
+        let toyX = toy.pos.x
+
+        room.enterNeatMode()
+        room.step(now: 0.1, dt: 1 / 60)
+        let tidied = try XCTUnwrap(room.tree.offset)
+        XCTAssertNotEqual(tidied, 333, "爬架搬走了")
+        XCTAssertTrue(toy.inCabinet, "玩具收起来了")
+
+        var savedTree: CGFloat?, savedToy: ToyState?
+        room.withOriginalLayout {
+            savedTree = room.tree.offset
+            savedToy = room.saveStates().first { $0.kind == .yarn }
+        }
+        XCTAssertEqual(savedTree, 333)
+        XCTAssertEqual(savedToy?.inCabinet, false)
+        XCTAssertEqual(try XCTUnwrap(savedToy?.x), Double(toyX), accuracy: 1)
+        XCTAssertEqual(room.tree.offset, tidied, "存完还是整理好的样子")
+
+        room.leaveNeatMode()
+        XCTAssertFalse(room.neatMode)
+        XCTAssertEqual(room.tree.offset, 333)
+        XCTAssertFalse(toy.inCabinet)
+        XCTAssertEqual(toy.pos.x, toyX, accuracy: 1)
+    }
+
+    /// 安静模式里进出全屏小屋、在小屋里关掉安静模式：回到桌面以后，还是最开始的摆法
+    @MainActor
+    func testFullscreenRoomKeepsOriginalLayoutThroughCalmMode() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first, "没有屏幕")
+        let room = Playroom(states: [], food: 1, water: 1, treePieces: 3, treeOffset: 333)
+        var t = 0.0
+        func frames() { for _ in 0..<5 { t += 1 / 60; room.step(now: t, dt: 1 / 60) } }
+        func savedOffset() -> CGFloat? {
+            var x: CGFloat?
+            room.withOriginalLayout { x = room.tree.offset }
+            return x
+        }
+        defer { Desk.roomFrame = nil; Desk.roomFloorY = nil }
+        frames()
+        guard room.ground.maxX - room.ground.minX > 600 else { throw XCTSkip("地面太窄") }
+
+        for calmBeforeRoom in [true, false] {
+            if calmBeforeRoom { room.enterNeatMode() }
+            Desk.roomFrame = screen.frame
+            Desk.roomFloorY = screen.frame.minY + 60
+            frames()
+            XCTAssertTrue(room.isEnlarged)
+            XCTAssertEqual(savedOffset(), 333)
+            if !calmBeforeRoom { room.enterNeatMode() }
+            frames()
+            XCTAssertEqual(savedOffset(), 333)
+            room.leaveNeatMode()
+            frames()
+            XCTAssertNotEqual(room.tree.offset, 333, "还在小屋里：均匀排开")
+            XCTAssertEqual(savedOffset(), 333)
+            Desk.roomFrame = nil
+            Desk.roomFloorY = nil
+            frames()
+            XCTAssertFalse(room.isEnlarged)
+            XCTAssertEqual(try XCTUnwrap(room.tree.offset), 333, accuracy: 0.01)
+        }
     }
 }

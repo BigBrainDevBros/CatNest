@@ -31,13 +31,13 @@ final class Playroom {
     var tigers: [Tiger] = []                    // 小老虎（见 Tiger.swift）
     var critters: [Critter] = []                // 小鸟和仓鼠（见 Critter.swift）
     var aquarium: Aquarium?                     // 鱼缸（见 Aquarium.swift）；nil = 还没有
-    var studyClock: StudyClock?                 // 学习模式的木牌时钟（见 StudyClock.swift）；nil = 没开
+    var studyClock: StudyClock?                 // 学习计时的木牌时钟（见 StudyClock.swift）；nil = 没开
     var homes: [PetHome] = []                   // 送的小家：猫的小房子、蛇的饲养箱（见 PetHome.swift）
     var homeStates: [PetHomeKind: PetHomeState] = [:]   // 小家的存档（还没摆出来的也留着）
     var onHomeMoved: (@MainActor () -> Void)?   // 小家挪了位置：AppDelegate 存档
     var neatGap: (Double, Double)?              // 整理好以后，建筑之间的空地（见 NeatBeds.swift）
-    var neatMode = false                        // 整理模式：建筑归位、宠物回家（见 NeatMode.swift）
-    var neatRestore: LayoutSnapshot?            // 整理之前的摆法，关掉时放回去
+    var neatRestore: LayoutSnapshot?            // 整理之前的摆法，关掉时放回去；nil = 没在整理（见 NeatMode.swift）
+    var neatMode: Bool { neatRestore != nil }
     var neatToys: [(Toy, CGFloat)] = []         // 整理时在外面的玩具，和它在地面上的位置（0...1）
     var neatStored: [Toy] = []                  // 其中已经收进柜子的
     var isEnlarged = false                      // 全屏小屋开着，建筑放大了（见 RoomLayout.swift）
@@ -189,8 +189,13 @@ final class Playroom {
 
     func saveStates() -> [ToyState] {
         // 还没摆好位置的玩具不写 x，下次启动再随机摆
-        toys.map { ToyState(kind: $0.kind, inCabinet: $0.inCabinet,
-                            x: $0.needsPlacement ? nil : Double($0.pos.x), slot: $0.slot) }
+        toys.map { toy in
+            if let x = neatSpot(of: toy) {          // 整理时收进去的：按原来在地上存
+                return ToyState(kind: toy.kind, inCabinet: false, x: Double(x), slot: toy.slot)
+            }
+            return ToyState(kind: toy.kind, inCabinet: toy.inCabinet,
+                            x: toy.needsPlacement ? nil : Double(toy.pos.x), slot: toy.slot)
+        }
     }
 
     /// 柜子和玩具放在有 Dock 的那块屏幕上
@@ -273,7 +278,7 @@ final class Playroom {
         for tiger in tigers where !isTucked(tiger.id) { tiger.step(now: now, dt: dt, floor: ground) }
         for c in critters where !isTucked(c.id) { c.step(now: now, dt: dt, floor: ground) }
         playhouse.step(now: now, room: self)
-        if !hidden, !neatMode {                     // 整理模式：不互相找着玩
+        if !hidden, !neatMode {                     // 整理时：不互相找着玩
             social.step(now: now, cats: cats, dogs: dogs, calmMode: loop?.calmMode == true)
         }
         ready = true

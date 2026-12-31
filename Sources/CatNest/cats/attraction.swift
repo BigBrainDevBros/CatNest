@@ -79,8 +79,8 @@ extension CatController {
 
     /// 走到小房子了：软垫还空着就趴下睡一大觉，被占了就坐一会儿
     private func napAtHome(_ a: Attraction, _ now: CFTimeInterval) {
-        if room?.neatMode == true {         // 整理模式：到了自己的位置，困了才睡
-            // 走到一半才开的整理模式：这里可能已经不是它的位置了，重新想
+        if room?.neatMode == true {         // 整理时：到了自己的位置，困了才睡
+            // 走到一半才开始整理：这里可能已经不是它的位置了，重新想
             let mine = room.flatMap { r in r.neatBed(of: id).flatMap { r.neatX($0, home: .catHouse) } }
             if abs(pos.x - a.x) < 12, let mine, abs(mine - a.x) < 12 {
                 neatIdle(now)

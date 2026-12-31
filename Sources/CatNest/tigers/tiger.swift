@@ -318,7 +318,7 @@ final class Tiger: PixelMouseHandler {
         return min(max(h.settledBedX, lo), hi)
     }
 
-    /// 整理模式：醒着待在自己的位置（见 NeatBeds.swift），偶尔走一小段，困了才睡
+    /// 整理时：醒着待在自己的位置（见 NeatBeds.swift），偶尔走一小段，困了才睡
     private func neatDecide(_ now: CFTimeInterval) {
         guard let bed = room.neatBed(of: id) else { neatIdle(now); return }
         let (lo, hi) = walkRange(lastFloor)
@@ -346,7 +346,7 @@ final class Tiger: PixelMouseHandler {
         }
     }
 
-    /// 开关整理模式时：马上重新想想要干嘛
+    /// 开始 / 结束整理时：马上重新想想要干嘛
     func settle(_ now: CFTimeInterval) {
         guard !touring else { return }
         switch act {

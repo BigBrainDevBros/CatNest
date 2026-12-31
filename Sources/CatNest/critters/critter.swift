@@ -61,7 +61,7 @@ enum CritterRules {
         }
     }
 
-    /// 整理模式：少飞、少走、少睡，别的照常
+    /// 整理时：少飞、少走、少睡，别的照常
     static func neat(_ o: (Double, Critter.Act)) -> (Double, Critter.Act) {
         switch o.1 {
         case .fly, .move, .sleep: return (o.0 * 0.2, o.1)
@@ -182,7 +182,7 @@ final class Critter: PixelMouseHandler {
     }
 
     var isHungry: Bool { fullness < 0.3 }
-    private var isCalm: Bool { room.loop?.calmMode == true && !room.neatMode }      // 整理模式里醒着
+    private var isCalm: Bool { room.loop?.calmMode == true && !room.neatMode }      // 整理时醒着
     private var onGround: Bool { if case .ground = place { return true } else { return false } }
 
     /// 在屏幕上实际占的范围
@@ -334,7 +334,7 @@ final class Critter: PixelMouseHandler {
             goHome(then: .sleep, now)
             return
         }
-        // 整理模式：大多待在笼子里，醒着，偶尔出来转一转
+        // 整理时：大多待在笼子里，醒着，偶尔出来转一转
         if room.neatMode, place != .home, spot(.home) != nil, Double.random(in: 0..<1) < 0.6 {
             goHome(then: .idle, now)
             return
@@ -348,7 +348,7 @@ final class Critter: PixelMouseHandler {
         begin(chosen, now)
     }
 
-    /// 开关整理模式时：马上重新想想要干嘛
+    /// 开始 / 结束整理时：马上重新想想要干嘛
     func settle(_ now: CFTimeInterval) {
         guard !touring else { return }
         switch act {

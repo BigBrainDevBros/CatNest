@@ -1,9 +1,9 @@
 import Foundation
 
-/// 学习模式的计时：学 25 分钟 → 休息 5 分钟 → 再学 25 分钟……一直循环，直到你关掉。
+/// 学习计时：学 25 分钟 → 休息 5 分钟 → 再学 25 分钟……一直循环，直到你关掉。
 ///
 /// 用的是真实时间（Date），所以电脑睡一会儿再醒来，时间也是对的。
-/// 这里只管算时间，木牌长什么样在 StudyClock.swift，宠物怎么配合在 AppStudy.swift。
+/// 这里只管算时间，木牌长什么样在 StudyClock.swift，宠物怎么配合在 AppCalm.swift。
 struct StudyTimer: Equatable {
     enum Phase: String {
         case ready      // 木牌挂好了，等你摇一摇才开始
@@ -23,8 +23,6 @@ struct StudyTimer: Equatable {
     private(set) var rounds = 0                     // 学完了几轮
 
     var isPaused: Bool { pausedLeft != nil }
-    /// 正在学习（没暂停）：宠物要安静
-    var isStudying: Bool { phase == .study && !isPaused }
 
     /// 这一段一共多长
     var length: TimeInterval { phase == .rest ? restLength : studyLength }

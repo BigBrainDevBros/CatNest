@@ -16,7 +16,7 @@ import QuartzCore
 // - 走到门口以后由游乐屋带着它玩一圈：爬梯子上二楼 → 歇一会儿、看看风景 → 坐滑梯下来
 // - 老虎太大、蛇没有脚：在一楼的海洋球池里玩；小鸟直接飞上二楼
 // - 玩的时候还是宠物自己的窗口在画，位置由这里算。被你拎起来就算玩完了
-// - 整理模式、安静模式里不请新的客人
+// - 安静模式里不请新的客人
 
 /// 玩一圈的走法
 enum TourStyle { case climber, ground, flyer }
@@ -81,7 +81,7 @@ enum PlayTour {
         }
     }
 
-    /// 整理模式里：走到自己的位置，一直待着
+    /// 整理时：走到自己的位置，一直待着
     static func stayLegs(_ bed: NeatBed, start: Double) -> [TourLeg] {
         let seat = bedSeat(bed)
         func leg(_ m: TourMotion, _ a: SIMD2<Double>, _ b: SIMD2<Double>, _ speed: Double) -> TourLeg {
@@ -172,7 +172,7 @@ final class PlayhouseHost {
         var giveUpAt: CFTimeInterval
         var startedAt: CFTimeInterval?
         var legs: [TourLeg] = []
-        var bed: NeatBed?               // 整理模式里住进来的：哪个位置（nil = 来玩的）
+        var bed: NeatBed?               // 整理时住进来的：哪个位置（nil = 来玩的）
         var settled = false             // 到了自己的位置，待着不动
         var stayUntil: CFTimeInterval = 0
         init(guest: any PlayGuest, slot: Int, giveUpAt: CFTimeInterval) {
@@ -194,7 +194,7 @@ final class PlayhouseHost {
             endAll(now, groundY: room.ground.y)
             return
         }
-        let quiet = room.neatMode || room.loop?.calmMode == true || room.hidden
+        let quiet = room.loop?.calmMode == true || room.hidden
         for v in visits { advance(v, house: house, quiet: v.bed == nil ? quiet : !room.neatMode, now) }
         visits.removeAll { $0.guest == nil || $0.giveUpAt < 0 }
         guard !quiet else { return }
@@ -226,7 +226,7 @@ final class PlayhouseHost {
         return true
     }
 
-    /// 整理模式：去游乐屋里自己的位置待着。已经在路上了 / 去不了就返回 false
+    /// 整理时：去游乐屋里自己的位置待着。已经在路上了 / 去不了就返回 false
     func moveIn(_ g: any PlayGuest, _ bed: NeatBed, room: Playroom, _ now: CFTimeInterval) -> Bool {
         guard let house = room.home(.playhouse), house.placed, !isVisiting(g), g.canBeGuided else { return false }
         let v = Visit(guest: g, slot: 0, giveUpAt: now + 40)
@@ -267,7 +267,7 @@ final class PlayhouseHost {
                 v.settled = true
                 v.stayUntil = now + .random(in: 150...400)
             }
-            // 整理模式关了、饿了、换位置了、待久了想走走：出去
+            // 整理结束了、饿了、换位置了、待久了想走走：出去
             if g.wantsOut || house.room.neatBed(of: g.guestID) != bed || (now > v.stayUntil && !g.isNapping) {
                 v.legs = PlayTour.leaveLegs(bed)
                 v.startedAt = now

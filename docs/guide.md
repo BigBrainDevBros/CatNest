@@ -27,6 +27,17 @@ When you open CatNest for the first time, a 9-step tutorial walks you through th
 - Each cat's first rename is free via the **Rename** button (up to 12 characters). To rename again, buy a **Rename Card** in the shop (50 fish each, one per rename).
 - Two adult cats of opposite sexes that rub against each other 5 times (while fed and in good mood) can have a kitten with inherited coat traits and slight random variation.
 
+## Calm Mode
+
+The paw menu (tray menu on Windows) has one **Calm Mode** submenu:
+
+- **Calm Mode On**: Buildings move to both sides, toys go into the cabinet, pets stay at their own places and move less, and sounds are muted. Turn it off and everything goes back where it was. It stays on after a restart.
+- **Study Timer (25 + 5 min)**: A wooden clock drops from the top-right corner and Calm Mode starts. Shake or click the clock to begin 25 minutes of study. Each finished round earns 15 fish treats.
+- **Breaks**: Everything goes back and pets play for 5 minutes, unless you turned Calm Mode on yourself; then it stays calm. Pausing keeps the desktop as it is.
+- **Stopping**: Click **Study Timer** again to put away only the clock. Turning Calm Mode off also stops the timer.
+
+Meetings, presentations, fullscreen games, quiet hours and app rules (Settings > Focus) can still calm pets automatically. That never moves anything on your desktop.
+
 ## Fish Shop And Progression
 
 - Earn fish by petting, feeding, and spending companion time with your cats.
