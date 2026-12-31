@@ -49,12 +49,7 @@ extension AppDelegate {
         let tiger = Tiger(record: r, room: room)
         tiger.onClick = { tiger in tiger.pet() }
         tiger.onRightClick = { [unowned self] tiger in
-            self.infoPanel.close()
-            self.shop.close()
-            self.dogPanel.close()
-            self.snakeKeeper.panel?.close()
-            self.tigerKeeper.panelTigerID = tiger.id
-            self.tigerKeeper.panel?.show(near: tiger.spriteFrame)
+            self.openPetPanel(tiger, near: tiger.spriteFrame)
         }
         return tiger
     }
@@ -143,7 +138,10 @@ extension AppDelegate {
         return SnakePanelInfo(name: tiger.name,
                               summary: "\(StarterPet.tiger.displayName) · \(tiger.moodText)",
                               line: line,
-                              countLine: L10n.tr("Scroll on it to scratch its chin", "在它身上滚动滚轮：挠下巴", "在牠身上捲動滾輪：撓下巴"),
+                              countLine: L10n.tr("At home: \(room.tigers.count)/\(TigerRules.maxTigers)",
+                                                 "家里有 \(room.tigers.count)/\(TigerRules.maxTigers) 只",
+                                                 "家裡有 \(room.tigers.count)/\(TigerRules.maxTigers) 隻"),
+                              note: L10n.tr("Scroll on it to scratch its chin", "在它身上滚动滚轮：挠下巴", "在牠身上捲動滾輪：撓下巴"),
                               portrait: tiger.book.portrait(),
                               mood: tiger.mood, fullness: tiger.fullness, bond: tiger.bond,
                               errands: errands(for: tiger))

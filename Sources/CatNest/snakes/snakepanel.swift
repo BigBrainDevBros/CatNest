@@ -13,11 +13,15 @@ struct SnakePanelInfo {
     var summary: String         // "玉米蛇 · 很开心"
     var line: String            // "领养于 3 天前 · 喂过 5 次零食"
     var countLine: String       // "家里的蛇：2/3"
+    var note: String?           // 最下面一两行小字（老虎的提示、水生动物的介绍）
     var portrait: CGImage?
-    var mood: Double            // 0...1
-    var fullness: Double        // 0...1
-    var bond: Double            // 0...100
-    var errands: Set<PetErrand> = []    // 去玩 / 回家 / 游乐屋：现在能点哪几个
+    // 水生动物没有这三个数，也不能叫它去哪：nil = 不画
+    var mood: Double?           // 0...1
+    var fullness: Double?       // 0...1
+    var bond: Double?           // 0...100
+    var errands: Set<PetErrand>?        // 去玩 / 回家 / 游乐屋：现在能点哪几个
+    var feedTitle = L10n.tr("Treat", "喂零食", "餵零食")
+    var petTitle = L10n.tr("Pet", "摸摸", "摸摸")
 }
 
 /// 右键蛇弹出的面板：头像、名字、品种、心情 / 饱腹 / 亲密，喂零食、摸摸、改名
@@ -31,11 +35,12 @@ final class SnakePanelController: NSObject {
 
     private let panel: PetPanel
     private let view: SnakePanelView
+    private var timer: Timer?
     private var monitors: [Any] = []
 
-    override init() {
-        view = SnakePanelView(frame: NSRect(origin: .zero, size: SnakePanelView.size))
-        panel = PetPanel(size: SnakePanelView.size, level: PetPanel.Layer.menu)
+    init(size: NSSize = SnakePanelView.size) {
+        view = SnakePanelView(frame: NSRect(origin: .zero, size: size))
+        panel = PetPanel(size: size, level: PetPanel.Layer.menu)
         super.init()
         panel.contentView = view
         panel.ignoresMouseEvents = false
@@ -64,7 +69,7 @@ final class SnakePanelController: NSObject {
 
     func show(near anchor: CGRect) {
         refresh()
-        let size = SnakePanelView.size
+        let size = view.bounds.size
         let vf = (NSScreen.screens.first { $0.frame.contains(CGPoint(x: anchor.midX, y: anchor.midY)) }
                   ?? NSScreen.screens.first)?.visibleFrame ?? .zero
         var y = anchor.maxY + 8
@@ -74,6 +79,7 @@ final class SnakePanelController: NSObject {
         panel.setFrameOrigin(NSPoint(x: x.rounded(), y: y.rounded()))
         if !panel.isVisible { panel.orderFrontRegardless() }
         guard monitors.isEmpty else { return }
+        timer = makeTimer(1, tolerance: 0.2) { [unowned self] in self.refresh() }     // 状态、能点的按钮会变
         if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }) { monitors.append(m) }
@@ -93,11 +99,16 @@ final class SnakePanelController: NSObject {
     func close() {
         guard panel.isVisible else { return }
         panel.orderOut(nil)
+        timer?.invalidate()
+        timer = nil
         monitors.forEach(NSEvent.removeMonitor)
         monitors.removeAll()
     }
 
-    deinit { monitors.forEach(NSEvent.removeMonitor) }
+    deinit {
+        timer?.invalidate()
+        monitors.forEach(NSEvent.removeMonitor)
+    }
 }
 
 /// 面板的样子（和小狗面板一样的木框 + 纸张）。isFlipped = true：原点在左上角、y 向下
@@ -105,6 +116,7 @@ final class SnakePanelView: NSView {
     enum Button: Equatable { case feed, pet, rename, errand(PetErrand), close }
 
     static let size = NSSize(width: 300, height: 262 + ErrandRow.extra)
+    static let aquaSize = NSSize(width: 300, height: 212)      // 水生动物的卡片：没有状态条和那排按钮
     var info: SnakePanelInfo? { didSet { needsDisplay = true } }
     var onButton: ((Button) -> Void)?
 
@@ -167,30 +179,39 @@ final class SnakePanelView: NSView {
         text(info.summary, x: box.maxX + 12, y: pad + 26, size: 12, weight: .medium, color: C.sub)
         text(info.countLine, x: box.maxX + 12, y: pad + 44, size: 11, weight: .medium, color: C.accentDark)
 
-        // 三条状态
+        // 三条状态（水生动物没有）
         var y = box.maxY + 14
-        let rows: [(String, Double, NSColor)] = [
+        let rows: [(String, Double?, NSColor)] = [
             (L10n.tr("Mood", "心情", "心情"), info.mood, C.mood),
             (L10n.tr("Full", "饱腹", "飽腹"), info.fullness, C.hunger),
-            (L10n.tr("Bond", "亲密", "親密"), info.bond / 100, C.bond),
+            (L10n.tr("Bond", "亲密", "親密"), info.bond.map { $0 / 100 }, C.bond),
         ]
-        for (label, value, color) in rows {
+        for (label, amount, color) in rows {
+            guard let value = amount else { continue }
             text(label, x: pad, y: y, size: 12, weight: .bold, color: C.text)
-            let bar = NSRect(x: pad + 64, y: y + 3, width: bounds.width - pad * 2 - 64, height: 12)
+            let bar = NSRect(x: pad + 64, y: y + 3, width: bounds.width - pad * 2 - 64 - 40, height: 12)
             fillCut(bar, C.outline)
             fillCut(bar.insetBy(dx: u, dy: u), C.barBack)
             let inner = bar.insetBy(dx: u, dy: u)
             let w = (inner.width * CGFloat(min(max(value, 0), 1)) / u).rounded() * u
             if w > 0 { NSRect(x: inner.minX, y: inner.minY, width: w, height: inner.height).paint(color) }
+            let percent = NSAttributedString(string: "\(Int((min(max(value, 0), 1) * 100).rounded()))%",
+                                             attributes: [.font: InfoPanelView.font(11, .bold), .foregroundColor: C.text])
+            percent.draw(at: NSPoint(x: bounds.width - pad - percent.size().width, y: y + 1))
             y += 23
         }
         text(info.line, x: pad, y: y + 2, size: 11.5, weight: .medium, color: C.sub)
+        if let note = info.note {
+            NSAttributedString(string: note, attributes: [.font: InfoPanelView.font(11, .medium), .foregroundColor: C.accentDark])
+                .draw(with: NSRect(x: pad, y: y + 21, width: bounds.width - pad * 2, height: errandRow.y - y - 24 + (info.errands == nil ? ErrandRow.extra : 0)),
+                      options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        }
 
         var down: PetErrand?
         if case .errand(let e)? = pressed { down = e }
-        errandRow.draw(enabled: info.errands, pressed: down)
-        drawButton(feedRect, L10n.tr("Treat", "喂零食", "餵零食"), down: pressed == .feed)
-        drawButton(petRect, L10n.tr("Pet", "摸摸", "摸摸"), down: pressed == .pet)
+        if let errands = info.errands { errandRow.draw(enabled: errands, pressed: down) }
+        drawButton(feedRect, info.feedTitle, down: pressed == .feed)
+        drawButton(petRect, info.petTitle, down: pressed == .pet)
         drawButton(renameRect, L10n.tr("Rename", "改名", "改名"), down: pressed == .rename)
     }
 
@@ -230,7 +251,7 @@ final class SnakePanelView: NSView {
     private func button(at p: NSPoint) -> Button? {
         if closeRect.insetBy(dx: -4, dy: -4).contains(p) { return .close }
         guard let info else { return nil }
-        if let e = errandRow.errand(at: p, enabled: info.errands) { return .errand(e) }
+        if let errands = info.errands, let e = errandRow.errand(at: p, enabled: errands) { return .errand(e) }
         if feedRect.contains(p) { return .feed }
         if petRect.contains(p) { return .pet }
         if renameRect.contains(p) { return .rename }

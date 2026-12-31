@@ -69,10 +69,7 @@ extension AppDelegate {
             if dog.wantsWalk && !dog.isVisitor { self.startWalk(dog) } else if !self.dogClicked(dog) { dog.pet() }   // 做客的狗不带出去散步；连点两下 = 握手
         }
         dog.onRightClick = { [unowned self] dog in
-            self.infoPanel.close()
-            self.shop.close()
-            self.panelDogID = dog.id
-            self.dogPanel.show(near: dog.spriteFrame)
+            self.openPetPanel(dog, near: dog.spriteFrame)
         }
         return dog
     }
@@ -264,13 +261,18 @@ extension AppDelegate {
         let walksLine: String = dog.isVisitor
             ? visitLine
             : L10n.tr("Walks: \(r.walks) · \(last)", "散过 \(r.walks) 次步 · \(last)", "散過 \(r.walks) 次步 · \(last)")
+        let days = max(0, Int(Date().timeIntervalSince(r.adoptedAt) / 86400))
+        let since: String = days == 0 ? L10n.tr("Moved in today", "今天搬来的", "今天搬來的")
+            : L10n.tr("Home for \(days)d", "来家里 \(days) 天", "來家裡 \(days) 天")
+        let fed = r.treatsFed ?? 0, brushed = r.brushes ?? 0
+        let careLine = "\(since) · " + L10n.tr("Treats: \(fed) · Brushed: \(brushed)", "零食 \(fed) 次 · 梳毛 \(brushed) 次", "零食 \(fed) 次 · 梳毛 \(brushed) 次")
         return DogPanelInfo(name: dog.name, summary: "\(dog.look.summary) · \(dog.emotion.displayName)",
                             traitLine: "\(traitsStr) · \(trickPart)",
                             portrait: dog.book.portrait(),
                             walkNeed: dog.walkNeed, fullness: dog.needs.fullness,
-                            play: dog.needs.play, hygiene: dog.needs.hygiene,
+                            play: dog.needs.play, hygiene: dog.needs.hygiene, energy: dog.needs.energy,
                             mood: dog.mood, bond: dog.bond,
-                            walksLine: walksLine,
+                            walksLine: walksLine, careLine: careLine,
                             friendLine: friendLine,
                             canWalk: walk == nil && !dog.isOut && !dog.isVisitor,
                             errands: errands(for: dog),

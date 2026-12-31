@@ -47,6 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let snakeKeeper = SnakeKeeper()             // 蛇的面板、商店里下一条蛇（见 AppSnake.swift）
     let critterKeeper = CritterKeeper()         // 小鸟和仓鼠的面板（见 AppCritter.swift）
     let tigerKeeper = TigerKeeper()             // 小老虎的面板（见 AppTiger.swift）
+    let aquariumKeeper = AquariumKeeper()       // 鱼缸和水生动物的面板（见 AppAquarium.swift）
     private var userWasAway = false
     // 下面这些给 AppGameplay.swift 里的玩法逻辑用
     var diaryThrottle: [String: Date] = [:]     // 同一类事多久才再记一次日记
@@ -282,7 +283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if isBelly { habits.bellyRubCount += 1 } else { habits.strokeCount += 1 }
             self.save.ownerHabits = habits
         }
-        cat.onRightClick = { [unowned self, unowned cat] in self.showPanel(for: cat, near: cat.spriteFrame) }
+        cat.onRightClick = { [unowned self, unowned cat] in self.openPetPanel(cat, near: cat.spriteFrame) }
         cat.onPetClick = { [unowned self] cat in self.catClicked(cat) }     // 双击 = 击掌
         return cat
     }

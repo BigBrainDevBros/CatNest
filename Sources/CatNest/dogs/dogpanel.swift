@@ -17,9 +17,11 @@ struct DogPanelInfo {
     var fullness: Double        // 饱食度（0...1）
     var play: Double            // 玩耍度（0...1）
     var hygiene: Double         // 蓬松度/毛发（0...1）
+    var energy: Double          // 精力（0...1）
     var mood: Double
     var bond: Double            // 0...100
     var walksLine: String       // "散过 3 次步 · 上次：2 小时前"
+    var careLine: String        // "来家里 30 天 · 零食 5 次 · 梳毛 2 次"
     var friendLine: String?     // "好朋友：团子"
     var canWalk: Bool           // 不在散步中
     var errands: Set<PetErrand> = []    // 去玩 / 回家 / 游乐屋：现在能点哪几个
@@ -45,6 +47,7 @@ final class DogPanelController: NSObject {
 
     private let panel: PetPanel
     private let view: DogPanelView
+    private var timer: Timer?
     private var monitors: [Any] = []
 
     override init() {
@@ -103,6 +106,7 @@ final class DogPanelController: NSObject {
         panel.setFrameOrigin(NSPoint(x: x.rounded(), y: y.rounded()))
         if !panel.isVisible { panel.orderFrontRegardless() }
         guard monitors.isEmpty else { return }
+        timer = makeTimer(1, tolerance: 0.2) { [unowned self] in self.refresh() }     // 状态、能点的按钮会变
         if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }) { monitors.append(m) }
@@ -122,18 +126,23 @@ final class DogPanelController: NSObject {
     func close() {
         guard panel.isVisible else { return }
         panel.orderOut(nil)
+        timer?.invalidate()
+        timer = nil
         monitors.forEach(NSEvent.removeMonitor)
         monitors.removeAll()
     }
 
-    deinit { monitors.forEach(NSEvent.removeMonitor) }
+    deinit {
+        timer?.invalidate()
+        monitors.forEach(NSEvent.removeMonitor)
+    }
 }
 
 /// 面板的样子。isFlipped = true：原点在左上角、y 向下
 final class DogPanelView: NSView {
     enum Button: Equatable { case walk, feed, brush, bellyRub, trick, rename, giveAway, takeBack, errand(PetErrand), close }
 
-    static let size = NSSize(width: 332, height: 374 + ErrandRow.extra)
+    static let size = NSSize(width: 332, height: 416 + ErrandRow.extra)
     var info: DogPanelInfo? { didSet { needsDisplay = true } }
     var onButton: ((Button) -> Void)?
 
@@ -156,6 +165,8 @@ final class DogPanelView: NSView {
         static let muted = NSColor(rgb: 0xE4D3B6)
         static let walk = NSColor(rgb: 0x79C25B)
         static let hunger = NSColor(rgb: 0xE88D48)
+        static let energy = NSColor(rgb: 0xE8B923)
+        static let mood = NSColor(rgb: 0xF58DA6)
         static let play = NSColor(rgb: 0x5AA9E6)
         static let coat = NSColor(rgb: 0xB28DFF)
         static let bond = NSColor(rgb: 0xFF5C7C)
@@ -209,28 +220,34 @@ final class DogPanelView: NSView {
         text(info.summary, x: box.maxX + 12, y: pad + 26, size: 12, weight: .medium, color: C.sub)
         text(info.traitLine, x: box.maxX + 12, y: pad + 44, size: 11, weight: .medium, color: C.accentDark)
 
-        // 五条状态
+        // 七条状态
         var y = box.maxY + 14
         let rows: [(String, Double, NSColor)] = [
             (L10n.tr("Walk", "想出门", "想出門"), info.walkNeed, C.walk),
-            (L10n.tr("Hunger", "饱食", "飽食"), info.fullness, C.hunger),
+            (L10n.tr("Full", "饱食", "飽食"), info.fullness, C.hunger),
+            (L10n.tr("Energy", "精力", "精力"), info.energy, C.energy),
+            (L10n.tr("Mood", "心情", "心情"), info.mood, C.mood),
             (L10n.tr("Play", "玩耍", "玩耍"), info.play, C.play),
             (L10n.tr("Coat", "毛发", "毛髮"), info.hygiene, C.coat),
             (L10n.tr("Bond", "亲密", "親密"), info.bond / 100, C.bond),
         ]
         for (label, value, color) in rows {
             text(label, x: pad, y: y, size: 12, weight: .bold, color: C.text)
-            let bar = NSRect(x: pad + 64, y: y + 3, width: bounds.width - pad * 2 - 64, height: 12)
+            let bar = NSRect(x: pad + 64, y: y + 3, width: bounds.width - pad * 2 - 64 - 40, height: 12)
             fillCut(bar, C.outline)
             fillCut(bar.insetBy(dx: u, dy: u), C.barBack)
             let inner = bar.insetBy(dx: u, dy: u)
             let w = (inner.width * CGFloat(min(max(value, 0), 1)) / u).rounded() * u
             if w > 0 { NSRect(x: inner.minX, y: inner.minY, width: w, height: inner.height).paint(color) }
+            let percent = NSAttributedString(string: "\(Int((min(max(value, 0), 1) * 100).rounded()))%",
+                                             attributes: [.font: InfoPanelView.font(11, .bold), .foregroundColor: C.text])
+            percent.draw(at: NSPoint(x: bounds.width - pad - percent.size().width, y: y + 1))
             y += 23
         }
         text(info.walksLine, x: pad, y: y + 2, size: 11.5, weight: .medium, color: C.sub)
+        text(info.careLine, x: pad, y: y + 20, size: 11.5, weight: .medium, color: C.sub)
         if let friendLine = info.friendLine {
-            text(friendLine, x: pad, y: y + 20, size: 11.5, weight: .medium, color: C.accentDark)
+            text(friendLine, x: pad, y: y + 38, size: 11.5, weight: .medium, color: C.accentDark)
         }
 
         var down: PetErrand?

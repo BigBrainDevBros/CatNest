@@ -45,13 +45,7 @@ extension AppDelegate {
         let c = Critter(record: r, room: room)
         c.onClick = { c in c.pet() }
         c.onRightClick = { [unowned self] c in
-            self.infoPanel.close()
-            self.shop.close()
-            self.dogPanel.close()
-            self.snakeKeeper.panel?.close()
-            self.tigerKeeper.panel?.close()
-            self.critterKeeper.panelID = c.id
-            self.critterKeeper.panel?.show(near: c.spriteFrame)
+            self.openPetPanel(c, near: c.spriteFrame)
         }
         return c
     }
@@ -157,7 +151,7 @@ extension AppDelegate {
         let since: String = days == 0 ? L10n.tr("Moved in today", "今天搬来的", "今天搬來的")
             : L10n.tr("Home for \(days)d", "来家里 \(days) 天", "來家裡 \(days) 天")
         return SnakePanelInfo(name: c.name,
-                              summary: "\(c.kind.displayName) · \(c.moodText)",
+                              summary: "\(c.kind.displayName) · \(CritterLook.name(c.kind, c.look).capitalized) · \(c.moodText)",
                               line: "\(since) · " + L10n.tr("Treats: \(c.treatsFed)", "零食 \(c.treatsFed) 次", "零食 \(c.treatsFed) 次"),
                               countLine: L10n.tr("At home: \(ownedCritters(c.kind).count)/\(CritterRules.maxEach)",
                                                  "家里有 \(ownedCritters(c.kind).count)/\(CritterRules.maxEach) 只",

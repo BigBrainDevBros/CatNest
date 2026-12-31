@@ -162,7 +162,7 @@ final class InfoPanelView: NSView {
     #endif
     enum Button: CaseIterable { case adopt, rename, prevCat, nextCat, giveAway, play, goHome, playhouse, hideOne, close }
 
-    static let size = NSSize(width: 288, height: 343 + ErrandRow.extra)
+    static let size = NSSize(width: 332, height: 343 + ErrandRow.extra)
     var info: MenuInfo? { didSet { needsDisplay = true } }
     var portrait: CGImage? { didSet { needsDisplay = true } }
     var onButton: ((Button) -> Void)?
@@ -276,8 +276,9 @@ final class InfoPanelView: NSView {
         let renameWidth = max(46, renameTitle.size().width + 16)
         let closeLeft = bounds.width - 33
         let maxNameWidth = info.canRename ? max(40, closeLeft - renameWidth - 10 - left) : max(40, closeLeft - 6 - left)
-        let nameText = NSAttributedString(string: info.sexSymbol.isEmpty ? info.name : info.name + " " + info.sexSymbol,
-                                          attributes: [.font: Self.font(20, .bold), .foregroundColor: C.text])
+        let fullName = info.sexSymbol.isEmpty ? info.name : info.name + " " + info.sexSymbol
+        let nameText = NSAttributedString(string: fullName,
+                                          attributes: [.font: Self.font(Self.fitSize(fullName, 20, .bold, min: 13, width: maxNameWidth), .bold), .foregroundColor: C.text])
         let drawnNameWidth = min(nameText.size().width, maxNameWidth)
         nameText.draw(with: NSRect(x: left, y: pad + 2, width: maxNameWidth, height: 26),
                       options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
@@ -485,6 +486,13 @@ final class InfoPanelView: NSView {
         let base = NSFont.systemFont(ofSize: size, weight: weight)
         guard let d = base.fontDescriptor.withDesign(.rounded) else { return base }
         return NSFont(descriptor: d, size: size) ?? base
+    }
+
+    /// 一行放不下就把字号调小一点（最小到 min），长名字也能看全
+    static func fitSize(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, min smallest: CGFloat, width: CGFloat) -> CGFloat {
+        var k = size
+        while k > smallest, NSAttributedString(string: s, attributes: [.font: font(k, weight)]).size().width > width { k -= 1 }
+        return k
     }
 
     // MARK: 鼠标（按钮按下 / 抬起 / 悬停）

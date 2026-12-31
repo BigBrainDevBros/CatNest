@@ -14,20 +14,20 @@ struct AquariumPanelInfo {
         var name: String
         var species: String         // "金鱼"
         var icon: CGImage?
-        var meals: Int              // 吃过几片鱼食
     }
     var title: String               // "鱼缸 Lv 2"
     var countLine: String           // "住了 3/5 只"
     var rows: [Row]                 // 最多 8 只
 }
 
-/// 右键鱼缸弹出的面板：里面每只小动物的名字（点名字可以改名），还有"撒鱼食"和"去商店"两个按钮。
+/// 右键鱼缸弹出的面板：里面每只小动物（点一只打开它的卡片），还有"撒鱼食"、"商店"、"隐藏"三个按钮。
 @MainActor
 final class AquariumPanelController: NSObject {
     var infoProvider: (@MainActor () -> AquariumPanelInfo?)?
     var onFeed: (@MainActor () -> Void)?
     var onShop: (@MainActor () -> Void)?
-    var onRename: (@MainActor (UUID) -> Void)?
+    var onHide: (@MainActor () -> Void)?
+    var onOpen: (@MainActor (UUID) -> Void)?
 
     private let panel: PetPanel
     private let view: AquariumPanelView
@@ -48,11 +48,14 @@ final class AquariumPanelController: NSObject {
             case .shop:
                 self.close()
                 self.onShop?()
-            case .rename(let i):
+            case .hide:
+                self.close()
+                self.onHide?()
+            case .open(let i):
                 guard let rows = self.view.info?.rows, i < rows.count else { return }
                 let id = rows[i].id
-                self.close()                    // 先关面板，再弹输入框
-                self.onRename?(id)
+                self.close()
+                self.onOpen?(id)
             case .close:
                 self.close()
             }
@@ -103,7 +106,7 @@ final class AquariumPanelController: NSObject {
 
 /// 面板的样子（和小狗面板一样的木框 + 纸张）。isFlipped = true：原点在左上角、y 向下
 final class AquariumPanelView: NSView {
-    enum Button: Equatable { case feed, shop, rename(Int), close }
+    enum Button: Equatable { case feed, shop, hide, open(Int), close }
 
     static let size = NSSize(width: 384, height: 300)
     static let maxRows = 8
@@ -148,10 +151,10 @@ final class AquariumPanelView: NSView {
     }
 
     private var bottomY: CGFloat { bounds.height - pad - 34 }
-    private var feedRect: NSRect { NSRect(x: pad, y: bottomY, width: (bounds.width - pad * 2 - 8) * 0.6, height: 34) }
-    private var shopRect: NSRect {
-        NSRect(x: feedRect.maxX + 8, y: bottomY, width: bounds.width - pad * 2 - 8 - feedRect.width, height: 34)
-    }
+    private var feedRect: NSRect { NSRect(x: pad, y: bottomY, width: (bounds.width - pad * 2 - 16) * 0.44, height: 34) }
+    private var smallW: CGFloat { (bounds.width - pad * 2 - 16 - feedRect.width) / 2 }
+    private var shopRect: NSRect { NSRect(x: feedRect.maxX + 8, y: bottomY, width: smallW, height: 34) }
+    private var hideRect: NSRect { NSRect(x: shopRect.maxX + 8, y: bottomY, width: smallW, height: 34) }
 
     // MARK: 画
 
@@ -178,11 +181,12 @@ final class AquariumPanelView: NSView {
 
         drawButton(feedRect, L10n.tr("Sprinkle Food", "撒鱼食", "撒魚食"), down: pressed == .feed)
         drawButton(shopRect, L10n.tr("Shop", "商店", "商店"), down: pressed == .shop)
+        drawButton(hideRect, PetErrand.hide.title, down: pressed == .hide)
     }
 
     private func drawRow(_ row: AquariumPanelInfo.Row, _ i: Int) {
         let r = rowRect(i)
-        let down = pressed == .rename(i)
+        let down = pressed == .open(i)
         fillCut(r, C.outline)
         fillCut(r.insetBy(dx: u, dy: u), down ? C.flash : C.paperDark)
         // 左边一小块水，动物的图放在里面
@@ -197,9 +201,8 @@ final class AquariumPanelView: NSView {
         }
         let left = box.maxX + 8
         let w = r.maxX - u - 4 - left
-        text(row.name, x: left, y: r.minY + 4, width: w, size: 13, weight: .bold, color: C.text)
-        let meals = L10n.tr("\(row.species) · \(row.meals) snacks", "\(row.species) · 吃过 \(row.meals) 口", "\(row.species) · 吃過 \(row.meals) 口")
-        text(meals, x: left, y: r.minY + 21, width: w, size: 10.5, weight: .medium, color: C.sub)
+        text(row.name, x: left, y: r.minY + 4, width: w, size: InfoPanelView.fitSize(row.name, 13, .bold, min: 10, width: w), weight: .bold, color: C.text)
+        text(row.species, x: left, y: r.minY + 21, width: w, size: 10.5, weight: .medium, color: C.sub)
     }
 
     private func drawButton(_ r: NSRect, _ label: String, down: Bool) {
@@ -243,8 +246,9 @@ final class AquariumPanelView: NSView {
         if closeRect.insetBy(dx: -4, dy: -4).contains(p) { return .close }
         if feedRect.contains(p) { return .feed }
         if shopRect.contains(p) { return .shop }
+        if hideRect.contains(p) { return .hide }
         let n = min(info?.rows.count ?? 0, Self.maxRows)
-        for i in 0..<n where rowRect(i).contains(p) { return .rename(i) }
+        for i in 0..<n where rowRect(i).contains(p) { return .open(i) }
         return nil
     }
 

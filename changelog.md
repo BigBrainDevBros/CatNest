@@ -6,6 +6,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Complete Pet Panels (`Sources/CatNest/app/apppetpanels.swift`, `Sources/CatNest/ui/infopanel.swift`)**: Right-clicking the fish tank opens its panel again instead of a two-line menu, and clicking a fish, jellyfish, axolotl, turtle or orca there opens its own card. Right-clicking a dog house, cat tree, cage or other home lists the pets inside, so a dog or cat asleep out of sight can still be opened. Dog panels add energy, mood, days at home, treats and brushing; bird and hamster panels add their color; tiger panels add the count at home. Bars show percentages, long names fit, and open panels stay up to date. The Collection lists every pet's breed, species or color.
+
 ---
 
 ## [0.9.7] - 2026-12-31

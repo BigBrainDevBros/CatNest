@@ -74,16 +74,13 @@ extension AppDelegate {
 
     /// 右键物件：小菜单，只放跟这件东西有关的（商店、全部显示都在猫爪菜单里）
     func openThingMenu(_ thing: DeskThing, near rect: CGRect) {
-        infoPanel.close()
-        shop.close()
-        var list = [MenuAction(title: L10n.tr("Hide \(thing.displayName)", "隐藏\(thing.displayName)", "隱藏\(thing.displayName)"), symbol: "eye.slash") { [unowned self] in
+        closePetPanels()
+        var list = insideMenuActions(rect) + [MenuAction(title: L10n.tr("Hide \(thing.displayName)", "隐藏\(thing.displayName)", "隱藏\(thing.displayName)"), symbol: "eye.slash") { [unowned self] in
             self.tuck(thing)
         }]
         switch thing {
         case .tree:
             list.append(MenuAction(title: L10n.tr("Take Down the Cat Tree…", "拆掉猫爬架…", "拆掉貓爬架…"), symbol: "trash") { [unowned self] in self.removeCatTree() })
-        case .aquarium:
-            list.append(MenuAction(title: L10n.tr("Fish Tank Panel…", "鱼缸面板…", "魚缸面板…"), symbol: "info.circle") { [unowned self] in self.openAquariumPanel(near: rect) })
         default:
             break
         }

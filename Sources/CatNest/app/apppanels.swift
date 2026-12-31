@@ -118,7 +118,6 @@ extension AppDelegate {
                 let completed = Set((self.save.completedWishes ?? []).compactMap(WishKind.init(rawValue:)))
                 let current = self.panelCat
                 let currentRec = current.flatMap { self.record(of: $0) }
-                let aquaCount = self.save.aquarium?.creatures.count ?? 0
                 return CollectionSnapshot(
                     fish: self.save.fish ?? 0,
                     unlockedBadges: Set((self.save.unlockedBadges ?? []).compactMap(BadgeID.init(rawValue:))),
@@ -131,7 +130,7 @@ extension AppDelegate {
                     snakes: self.save.snakes ?? [],
                     tigers: self.save.tigers ?? [],
                     critters: self.save.critters ?? [],
-                    aquariumCount: aquaCount,
+                    aquarium: self.save.aquarium?.creatures ?? [],
                     departed: self.save.departed ?? [],
                     dailyWishes: wishes,
                     completedWishes: completed,

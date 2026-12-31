@@ -15,7 +15,7 @@ struct CollectionSnapshot {
     var snakes: [SnakeRecord] = []
     var tigers: [TigerRecord] = []
     var critters: [CritterRecord] = []
-    var aquariumCount: Int = 0
+    var aquarium: [AquaCreature] = []
     var departed: [DepartedCat]
     var dailyWishes: [WishKind]
     var completedWishes: Set<WishKind>
@@ -103,7 +103,7 @@ final class CollectionPanelController: NSWindowController {
             }
         })
 
-        let totalPets = s.cats.count + s.dogs.count + s.snakes.count + s.tigers.count + s.critters.count + s.aquariumCount
+        let totalPets = s.cats.count + s.dogs.count + s.snakes.count + s.tigers.count + s.critters.count + s.aquarium.count
         catpediaText.textStorage?.setAttributedString(styledText { out in
             if s.currentCatName.isEmpty {
                 appendHeader(out, L10n.tr("Household Overview (\(totalPets) companions)",
@@ -161,22 +161,20 @@ final class CollectionPanelController: NSWindowController {
                 }
             }
             for d in s.dogs {
-                appendRow(out, "  • \(d.name) (\(L10n.tr("Dog", "小狗", "小狗")))")
+                appendRow(out, "  • \(d.name) (\(L10n.tr("Dog", "小狗", "小狗")) · \(d.look.summary))")
             }
             for sn in s.snakes {
-                appendRow(out, "  • \(sn.name) (\(L10n.tr("Snake", "小蛇", "小蛇")))")
+                appendRow(out, "  • \(sn.name) (\(L10n.tr("Snake", "小蛇", "小蛇")) · \(sn.species.displayName))")
             }
             for t in s.tigers {
                 appendRow(out, "  • \(t.name) (\(L10n.tr("Tiger", "小老虎", "小老虎")))")
             }
             for cr in s.critters {
                 let kindLabel = cr.kind == .bird ? L10n.tr("Bird", "小鸟", "小鳥") : L10n.tr("Hamster", "仓鼠", "倉鼠")
-                appendRow(out, "  • \(cr.name) (\(kindLabel))")
+                appendRow(out, "  • \(cr.name) (\(kindLabel) · \(CritterLook.name(cr.kind, cr.look).capitalized))")
             }
-            if s.aquariumCount > 0 {
-                appendRow(out, "  • " + L10n.tr("Aquarium (\(s.aquariumCount) creatures)",
-                                                "鱼缸（\(s.aquariumCount) 只水生伙伴）",
-                                                "魚缸（\(s.aquariumCount) 隻水生夥伴）"))
+            for a in s.aquarium {
+                appendRow(out, "  • \(a.name) (\(L10n.tr("Fish Tank", "鱼缸", "魚缸")) · \(a.species.displayName))")
             }
             if totalPets == 0 {
                 appendRow(out, L10n.tr("  No companions adopted yet.", "  还没有领养宠物。", "  還沒有領養寵物。"), muted: true)

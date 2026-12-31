@@ -70,11 +70,7 @@ extension AppDelegate {
         let snake = Snake(record: r, room: room)
         snake.onClick = { snake in snake.pet() }
         snake.onRightClick = { [unowned self] snake in
-            self.infoPanel.close()
-            self.shop.close()
-            self.dogPanel.close()
-            self.snakeKeeper.panelSnakeID = snake.id
-            self.snakeKeeper.panel?.show(near: snake.spriteFrame)
+            self.openPetPanel(snake, near: snake.spriteFrame)
         }
         snake.onShed = { [unowned self] snake in
             self.writeDiary(L10n.tr("\(snake.name) shed its skin and looks shiny and new",

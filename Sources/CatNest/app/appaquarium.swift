@@ -7,6 +7,14 @@ import CoreGraphics
 #endif
 #endif
 
+/// AppDelegate 里和鱼缸有关的面板（扩展里不能加新的存储属性）
+@MainActor
+final class AquariumKeeper {
+    var panel: AquariumPanelController?
+    var card: SnakePanelController?         // 一只水生动物的卡片，和蛇共用一样的小卡片
+    var cardID: UUID?
+}
+
 /// 鱼缸：启动时摆出来、商店里买鱼缸和水生动物、右键面板、起名字、存档。
 /// 鱼缸本身在 Aquarium.swift，样子在 AquariumArt.swift，游泳的逻辑在 AquariumSim.swift。
 ///
@@ -43,7 +51,7 @@ extension AppDelegate {
     private func installAquarium(_ state: AquariumState) {
         let tank = Aquarium(room: room, state: state)
         tank.onMoved = { [unowned self] in self.persist() }
-        tank.onRightClick = { [unowned self] rect in self.openThingMenu(.aquarium, near: rect) }
+        tank.onRightClick = { [unowned self] rect in self.openAquariumPanel(near: rect) }
         tank.onFed = { [unowned self] in
             self.writeDiary(L10n.tr("Sprinkled food into the fish tank", "给鱼缸撒了鱼食", "給魚缸撒了魚食"),
                             key: "aquarium-feed", every: 3600)
@@ -89,38 +97,73 @@ extension AppDelegate {
 
     // MARK: - 右键面板
 
-    /// 面板只建一次，放在这里（extension 不能有普通的存储属性，所以用 static）
-    private static var aquariumPanelStore: AquariumPanelController?
-
     private var aquariumPanel: AquariumPanelController {
-        if let p = Self.aquariumPanelStore { return p }
+        if let p = aquariumKeeper.panel { return p }
         let p = AquariumPanelController()
         p.infoProvider = { [unowned self] in self.aquariumPanelInfo() }
         p.onFeed = { [unowned self] in self.room.aquarium?.feed() }
         p.onShop = { [unowned self] in self.openShop(near: self.room.aquarium?.frame) }
-        p.onRename = { [unowned self] id in self.renameAquaCreature(id) }
-        Self.aquariumPanelStore = p
+        p.onHide = { [unowned self] in self.tuck(.aquarium) }
+        p.onOpen = { [unowned self] id in self.openAquaCard(id) }
+        aquariumKeeper.panel = p
         return p
     }
 
     func openAquariumPanel(near rect: CGRect) {
-        infoPanel.close()
-        shop.close()
+        closePetPanels()
         aquariumPanel.show(near: rect)
     }
 
-    private func aquariumPanelInfo() -> AquariumPanelInfo? {
+    private var aquaCard: SnakePanelController {
+        if let p = aquariumKeeper.card { return p }
+        let p = SnakePanelController(size: SnakePanelView.aquaSize)
+        p.infoProvider = { [unowned self] in self.aquaCardInfo() }
+        p.onFeed = { [unowned self] in self.room.aquarium?.feed() }
+        p.onPet = { [unowned self] in                   // 水里的摸不到：中间那个按钮是"回鱼缸"
+            if let tank = self.room.aquarium { self.openAquariumPanel(near: tank.frame) }
+        }
+        p.onRename = { [unowned self] in
+            if let id = self.aquariumKeeper.cardID { self.renameAquaCreature(id) }
+        }
+        aquariumKeeper.card = p
+        return p
+    }
+
+    /// 打开一只水生动物的卡片
+    func openAquaCard(_ id: UUID) {
+        guard let tank = room.aquarium else { return }
+        closePetPanels()
+        aquariumKeeper.cardID = id
+        aquaCard.show(near: tank.frame)
+    }
+
+    func aquaCardInfo() -> SnakePanelInfo? {
+        guard let tank = room.aquarium, let c = tank.state.creatures.first(where: { $0.id == aquariumKeeper.cardID }) else { return nil }
+        let days = max(0, Int(Date().timeIntervalSince(c.adoptedAt) / 86400))
+        let since: String = days == 0 ? L10n.tr("Moved in today", "今天搬来的", "今天搬來的")
+            : L10n.tr("Home for \(days)d", "来家里 \(days) 天", "來家裡 \(days) 天")
+        let meals = c.meals ?? 0, same = tank.state.count(of: c.species)
+        return SnakePanelInfo(name: c.name, summary: c.species.displayName,
+                              line: "\(since) · " + L10n.tr("Snacks: \(meals)", "吃过 \(meals) 口", "吃過 \(meals) 口"),
+                              countLine: L10n.tr("In the tank: \(same)", "鱼缸里有 \(same) 只", "魚缸裡有 \(same) 隻"),
+                              note: c.species.habit,
+                              portrait: aquaIcon(c.species),
+                              feedTitle: L10n.tr("Feed", "撒鱼食", "撒魚食"),
+                              petTitle: L10n.tr("Tank", "回鱼缸", "回魚缸"))
+    }
+
+    func aquariumPanelInfo() -> AquariumPanelInfo? {
         guard let tank = room.aquarium else { return nil }
         let names: [String] = [L10n.tr("Small", "小", "小"), L10n.tr("Medium", "中", "中"), L10n.tr("Large", "大", "大")]
         let size = names[AquariumRules.clampLevel(tank.level) - 1]
         let title = L10n.tr("\(size) Fish Tank · Lv \(tank.level)", "\(size)鱼缸 · Lv \(tank.level)", "\(size)魚缸 · Lv \(tank.level)")
         let n = tank.state.creatures.count, cap = tank.capacity
-        let count = L10n.tr("\(n)/\(cap) friends · click a name to rename",
-                            "住了 \(n)/\(cap) 只 · 点名字可以改名",
-                            "住了 \(n)/\(cap) 隻 · 點名字可以改名")
+        let count = L10n.tr("\(n)/\(cap) friends · click one to see its card",
+                            "住了 \(n)/\(cap) 只 · 点一只看它的卡片",
+                            "住了 \(n)/\(cap) 隻 · 點一隻看牠的卡片")
         let rows: [AquariumPanelInfo.Row] = tank.state.creatures.map { c in
             AquariumPanelInfo.Row(id: c.id, name: c.name, species: c.species.displayName,
-                                  icon: aquaIcon(c.species), meals: c.meals ?? 0)
+                                  icon: aquaIcon(c.species))
         }
         return AquariumPanelInfo(title: title, countLine: count, rows: rows)
     }
@@ -253,6 +296,12 @@ extension AquaSpecies {
         case .aquaJellyfish: self = .jellyfish
         default: return nil
         }
+    }
+
+    /// 卡片上的介绍：排成一行，去掉括号里"要几级鱼缸"这种买之前才用看的
+    var habit: String {
+        let text = blurb.prefix { $0 != "(" && $0 != "（" }.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.replacingOccurrences(of: "\n", with: L10n.isEnglish ? " " : "，")
     }
 
     /// 每种动物的一句介绍
