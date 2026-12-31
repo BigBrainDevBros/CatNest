@@ -127,7 +127,7 @@ extension AppDelegate {
             MenuAction(title: info.workflowLabel.map { L10n.tr("Calm Mode (\($0))", "安静模式（\($0)）", "安靜模式（\($0)）") }
                            ?? L10n.tr("Calm Mode", "安静模式", "安靜模式"),
                        checked: info.calmMode, symbol: "moon.zzz") { [unowned self] in self.toggleManualCalm() },
-            MenuAction(title: L10n.tr("Ghost Mode (Click-Through)", "穿透模式（不挡点击）", "穿透模式（不擋點擊）"),
+            MenuAction(title: L10n.tr("See-Through Mode (Click-Through)", "通透模式（不挡点击）", "通透模式（不擋點擊）"),
                        checked: info.ghostMode, symbol: "hand.raised.slash") { [unowned self] in self.toggleGhostMode() },
         ]
         if ownsSantaSuit && !records.isEmpty {

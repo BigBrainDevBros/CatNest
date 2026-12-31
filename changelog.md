@@ -6,6 +6,10 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- **See-Through Mode (`Sources/CatNest/app/appmenu.swift`)**: Ghost Mode is now called See-Through Mode (通透模式) in the menu. It works the same, and the saved setting carries over.
+
 ---
 
 ## [0.9.6] - 2026-12-25
