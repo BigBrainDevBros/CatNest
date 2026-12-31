@@ -8,6 +8,7 @@ All notable changes, features, and fixes for this project are documented in this
 
 ### Changed
 
+- **Fish Shop Tabs By Pet (`Sources/CatNest/ui/shoppanel.swift`, `web/ui.js`)**: The shop tabs are now All, Cats, Dogs, Small Pets, Fish Tank, Toys, and Room, so everything for one pet sits together. All lists items in the same order, with each pet next to its home. Prices and items are unchanged.
 - **See-Through Mode (`Sources/CatNest/app/appmenu.swift`)**: Ghost Mode is now called See-Through Mode (通透模式) in the menu. It works the same, and the saved setting carries over.
 
 ---

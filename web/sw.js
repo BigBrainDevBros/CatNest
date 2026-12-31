@@ -1,4 +1,4 @@
-const CACHE = 'catnest-web-v3';
+const CACHE = 'catnest-web-v4';
 const PRECACHE = [
   './',
   './index.html',

@@ -31,6 +31,7 @@ When you open CatNest for the first time, a 9-step tutorial walks you through th
 
 - Earn fish by petting, feeding, and spending companion time with your cats.
 - Spend fish in the **Fish Shop** to upgrade the Auto Feeder, Big Water Tank, Cat Tree, Cat Treats, Catnip, and unlock new toys.
+- The shop is sorted into tabs: **All**, **Cats**, **Dogs**, **Small Pets** (snakes, birds, hamsters, tigers), **Fish Tank**, **Toys**, and **Room** (Fullscreen Room decorations). Each pet sits next to its home. Upgrades for a home show up once you have that home.
 - **Redeem Codes**: Enter gift codes in the panel's **Redeem** dialog for bonus fish or special items.
 
 ## Source Map (`Sources/CatNest/`)
