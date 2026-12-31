@@ -372,8 +372,9 @@ export const NAMES_ZH = [
   '拿铁', '抹茶', '桃子', '柚子', '橘子', '芝麻', '咪咪', '胖橘',
 ];
 
-export const TRAITS_CAT = ['playful', 'lazy', 'curious', 'clingy', 'shy', 'foodie', 'neat', 'zoomy'];
-export const TRAITS_DOG = ['energetic', 'loyal', 'gentle', 'goofy', 'smart', 'cuddly', 'alert', 'foodie'];
+// Raw values of the desktop's Trait and DogTrait enums. An unknown name makes it reject the save.
+export const TRAITS_CAT = ['glutton', 'sleepy', 'playful', 'clingy', 'timid', 'lively', 'curious', 'independent', 'zen', 'collector'];
+export const TRAITS_DOG = ['loyal', 'goofy', 'energetic', 'gentle', 'curious', 'foodie', 'protective', 'cuddly'];
 
 export function dailyWishesForDay(dayStr) {
   let hash = 14695981039346656037n;

@@ -17,8 +17,8 @@ import {
 } from './pixelart.js';
 import { getExactCatSprite, clearCatSpriteCache } from './catart.js';
 import {
-  createCatRecord, createDogRecord, createSnakeRecord, createTigerRecord, createCritterRecord,
-  inheritCoat, areRelated, growthStage, completeWish, checkPromoCode,
+  addCat, addKitten, createDogRecord, createSnakeRecord, createTigerRecord, createCritterRecord,
+  areRelated, catStage, petStats, cheerPet, completeWish, checkPromoCode,
   encodeSaveCode, decodeSaveCode, uid, createDefaultSave, persistSave,
 } from './save.js';
 
@@ -212,7 +212,7 @@ export class CatNestUI {
     pctx.imageSmoothingEnabled = false;
     const theme = this.save.activeTheme || 'classicWood';
     let spr;
-    if (species === 'cat') spr = getExactCatSprite(record.coat || { base: 'orange' }, growthStage(record.companionSeconds || 0), 'sit', 0, false, false, record.accessory, theme);
+    if (species === 'cat') spr = getExactCatSprite(record.coat || { base: 'orange' }, catStage(this.save, record), 'sit', 0, false, false, record.equippedAccessory, theme);
     else if (species === 'dog') spr = getDogSprite(record.look?.breed || 'shiba', 'happy', 0, theme);
     else if (species === 'snake') spr = getSnakeSprite(record.species || 'cornSnake', 'coil', 0, theme);
     else if (species === 'tiger') spr = getTigerSprite('sit', 0, theme);
@@ -222,25 +222,25 @@ export class CatNestUI {
     const coatDesc = species === 'cat'
       ? `${localizedObj(this.lang, FUR_COLORS[record.coat?.base || 'orange'])} · ${localizedObj(this.lang, COAT_PATTERNS[record.coat?.pattern || 'solid'])}`
       : (species === 'dog' ? localizedObj(this.lang, DOG_BREEDS[record.look?.breed || 'shiba']) : species);
-    const stage = species === 'cat' ? growthStage(record.companionSeconds || 0) : species;
+    const stage = species === 'cat' ? catStage(this.save, record) : species;
+    const stats = petStats(species, record);
     const infoCard = el('div', { class: 'cn-card pet-header' }, [
       port,
       el('div', { class: 'pet-meta' }, [
         el('div', { class: 'pet-name', text: record.name }),
         el('div', { class: 'cn-sub', text: coatDesc }),
-        el('div', { class: 'cn-sub', text: `${this.t('Stage', '阶段', '階段')}: ${stage} · ${this.t('Bond', '亲密', '親密')}: ${Math.round(record.bond || 0)}` }),
+        el('div', { class: 'cn-sub', text: `${this.t('Stage', '阶段', '階段')}: ${stage} · ${this.t('Bond', '亲密', '親密')}: ${Math.round(stats.bond || 0)}` }),
         record.traits?.length ? el('div', { class: 'cn-sub', text: `${this.t('Traits', '性格', '性格')}: ${record.traits.join(', ')}` }) : null,
       ]),
     ]);
     this.sheetBody.appendChild(infoCard);
 
     // Needs
-    const n = record.needs || { hunger: 0.85, thirst: 0.85, energy: 0.9, fun: 0.8 };
     const bars = el('div', { class: 'cn-card' }, [
-      this._bar(this.t('Mood', '心情', '心情'), record.mood ?? 0.8),
-      this._bar(this.t('Hunger', '饱食', '飽食'), n.hunger ?? 0.85),
-      this._bar(this.t('Thirst', '饮水', '飲水'), n.thirst ?? 0.85),
-      this._bar(this.t('Energy', '精力', '精力'), n.energy ?? 0.9),
+      this._bar(this.t('Mood', '心情', '心情'), stats.mood ?? 0.8),
+      this._bar(this.t('Hunger', '饱食', '飽食'), stats.fullness ?? 0.85),
+      this._bar(this.t('Thirst', '饮水', '飲水'), stats.hydration ?? 0.85),
+      this._bar(this.t('Energy', '精力', '精力'), stats.energy ?? 0.9),
     ]);
     this.sheetBody.appendChild(bars);
 
@@ -250,8 +250,7 @@ export class CatNestUI {
         class: 'cn-btn',
         text: this.t('Pet', '摸摸', '摸摸'),
         onClick: () => {
-          record.bond = Math.min(100, (record.bond || 0) + 2);
-          record.mood = Math.min(1, (record.mood || 0.7) + 0.1);
+          cheerPet(species, record, 0.1, 2);
           this.app.audio.play(species === 'dog' ? 'bark' : 'meow');
           if (species === 'cat') completeWish(this.save, 'petCat');
           else completeWish(this.save, 'pamperPet');
@@ -263,7 +262,7 @@ export class CatNestUI {
         class: 'cn-btn',
         text: this.t('Rename', '改名', '改名'),
         onClick: () => {
-          const isFree = (record.renames || 0) === 0;
+          const isFree = !record.renamed;
           if (!isFree && (this.save.renameCards || 0) <= 0) {
             this.toast(this.t('Buy a Rename Card in Shop', '请先在商店买改名卡', '請先在商店買改名卡'));
             return;
@@ -271,7 +270,7 @@ export class CatNestUI {
           const next = prompt(this.t('New name:', '新名字：', '新名字：'), record.name);
           if (!next || !next.trim()) return;
           record.name = next.trim().slice(0, 18);
-          record.renames = (record.renames || 0) + 1;
+          record.renamed = true;
           if (!isFree) this.save.renameCards -= 1;
           this.saveAndRefresh();
         },
@@ -298,12 +297,8 @@ export class CatNestUI {
             this.toast(this.t('No unrelated mate yet', '暂无非近亲伴侣', '暫無非近親伴侶'));
             return;
           }
-          const kit = createCatRecord(this.lang, {
-            coat: inheritCoat(record.coat, mate.coat),
-            parentIds: [record.id, mate.id],
-          });
-          this.save.cats.push(kit);
-          this.save.diary.unshift({ at: new Date().toISOString(), text: `${record.name} & ${mate.name} welcomed ${kit.name}!` });
+          const kit = addKitten(this.save, this.lang, record, mate);
+          this.save.diary.push({ at: new Date().toISOString(), text: `${record.name} & ${mate.name} welcomed ${kit.name}!` });
           this.toast(`${kit.name}!`);
           this.saveAndRefresh();
         },
@@ -316,7 +311,8 @@ export class CatNestUI {
       onClick: () => {
         if ((this.save.fish || 0) < sitterCost) return this.toast(this.t('Not enough fish', '小鱼干不够', '小魚乾不夠'));
         this.save.fish -= sitterCost;
-        const until = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+        const paidUntil = Date.parse(this.save.sitters[record.id]) || 0;
+        const until = new Date(Math.max(Date.now(), paidUntil) + 24 * 3600 * 1000).toISOString();
         this.save.sitters[record.id] = until;
         this.toast(this.t('Pet Sitter active for 24h', '托管 24 小时已开启', '託管 24 小時已開啟'));
         this.saveAndRefresh();
@@ -331,24 +327,24 @@ export class CatNestUI {
       ]);
       const grid = el('div', { class: 'chip-grid' });
       grid.appendChild(el('button', {
-        class: `cn-btn sm ${!record.accessory ? 'accent' : ''}`,
+        class: `cn-btn sm ${!record.equippedAccessory ? 'accent' : ''}`,
         text: this.t('None', '无', '無'),
-        onClick: () => { record.accessory = null; this.saveAndRefresh(); },
+        onClick: () => { record.equippedAccessory = null; this.saveAndRefresh(); },
       }));
       for (const [id, spec] of Object.entries(ACCESSORIES)) {
         const owned = this.save.unlockedAccessories.includes(id) || spec.limited;
         const label = localizedObj(this.lang, spec) + (owned ? '' : ` (${spec.price})`);
         grid.appendChild(el('button', {
-          class: `cn-btn sm ${record.accessory === id ? 'accent' : ''}`,
+          class: `cn-btn sm ${record.equippedAccessory === id ? 'accent' : ''}`,
           text: label,
           onClick: () => {
             if (owned) {
-              record.accessory = id;
+              record.equippedAccessory = id;
               this.saveAndRefresh();
             } else if ((this.save.fish || 0) >= spec.price) {
               this.save.fish -= spec.price;
               this.save.unlockedAccessories.push(id);
-              record.accessory = id;
+              record.equippedAccessory = id;
               this.saveAndRefresh();
             } else {
               this.toast(this.t('Not enough fish', '小鱼干不够', '小魚乾不夠'));
@@ -564,7 +560,7 @@ export class CatNestUI {
         100,
         false,
         () => {
-          this.save.cats.push(createCatRecord(this.lang));
+          addCat(this.save, this.lang);
           this.save.petHomes.catHouse = this.save.petHomes.catHouse || { level: 1, offsetX: null };
         },
       ));
@@ -682,7 +678,7 @@ export class CatNestUI {
           cur < max ? (cur === 0 ? this.t('Buy', '买', '買') : this.t('Upgrade', '升级', '升級')) : this.t('Max', '满级', '滿級'),
           cur < max ? spec.prices[cur] : null,
           cur >= max,
-          () => { this.save.petHomes[hk] = { level: cur + 1, offsetX: null }; },
+          () => { this.save.petHomes[hk] = { ...this.save.petHomes[hk], level: cur + 1 }; },
         ));
       }
     }
@@ -732,7 +728,7 @@ export class CatNestUI {
     const diaryCard = el('div', { class: 'cn-card' }, [
       el('div', { class: 'card-title', text: this.t('Cat Diary', '猫咪日记', '貓咪日記') }),
     ]);
-    for (const entry of (this.save.diary || []).slice(0, 12)) {
+    for (const entry of (this.save.diary || []).slice(-12).reverse()) {
       diaryCard.appendChild(el('div', { class: 'list-row' }, [
         el('span', { text: entry.text }),
       ]));

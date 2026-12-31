@@ -35,6 +35,7 @@ CatNest is built by BigBrainDevBros. These are the rules every change follows, f
 
 - Every new field in `SaveData` is optional or has a default, and is read with `decodeIfPresent`, so older saves keep loading.
 - Add a case to `tests/catnesttests/savecompattests.swift` when you change what is saved.
+- The web app (`web/`) reads and writes the same saves. `tests/fixtures/` holds codes made by each side for the other to read: `tests/catnesttests/websavetests.swift` and `scripts/check-web.mjs` fail when they are stale and say how to regenerate them. Never regenerate `legacy-web-codes.json`.
 
 ## Versions And Releases
 
@@ -47,5 +48,6 @@ CatNest is built by BigBrainDevBros. These are the rules every change follows, f
 ```bash
 swift build && swift test
 python3 scripts/check-repository.py
+node scripts/check-web.mjs
 bash scripts/check-windows.sh
 ```
