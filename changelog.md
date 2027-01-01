@@ -6,6 +6,18 @@ All notable changes, features, and fixes for this project are documented in this
 
 ## [Unreleased]
 
+---
+
+## [0.9.8] - 2027-01-01
+
+### Added
+
+- **Tidy Up (`Sources/CatNest/world/roomlayout.swift`, `Sources/CatNest/app/appmenu.swift`)**: "Tidy Up Homes & Toys" (整理房子和玩具) in the paw menu lines up every home and building and puts the toys on the desktop into the cabinet in one click. A toy in use goes in when the pet is done. The new layout stays, and pets keep playing.
+
+### Changed
+
+- **Calm Mode Puts Pets To Sleep (`Sources/CatNest/world/neatbeds.swift`, `Sources/CatNest/world/neatmode.swift`)**: Turning on Calm Mode or studying with the timer sends every pet to its own place to sleep until it ends. Cats still get up to eat or drink. Automatic calm (Settings > Focus) works as before.
+
 ### Fixed
 
 - **Complete Pet Panels (`Sources/CatNest/app/apppetpanels.swift`, `Sources/CatNest/ui/infopanel.swift`)**: Right-clicking the fish tank opens its panel again instead of a two-line menu, and clicking a fish, jellyfish, axolotl, turtle or orca there opens its own card. Right-clicking a dog house, cat tree, cage or other home lists the pets inside, so a dog or cat asleep out of sight can still be opened. Dog panels add energy, mood, days at home, treats and brushing; bird and hamster panels add their color; tiger panels add the count at home. Bars show percentages, long names fit, and open panels stay up to date. The Collection lists every pet's breed, species or color.
