@@ -42,11 +42,13 @@ final class CalmSleepTests: XCTestCase {
     }
 
     private var awake: [String] {
-        app.cats.filter { $0.activity != .sleeping }.map { "\($0.name) \($0.activity)" }
-            + app.dogs.filter { $0.act != .sleep && $0.act != .inHouse }.map { "\($0.name) \($0.act)" }
-            + app.room.snakes.filter { $0.act != .sleep }.map { "\($0.name) \($0.act)" }
-            + app.room.tigers.filter { $0.act != .sleep }.map { "\($0.name) \($0.act)" }
-            + app.room.critters.filter { $0.act != .sleep }.map { "\($0.name) \($0.act)" }
+        var list: [String] = []
+        for c in app.cats where c.activity != .sleeping { list.append("\(c.name) \(c.activity)") }
+        for d in app.dogs where d.act != .sleep && d.act != .inHouse { list.append("\(d.name) \(d.act)") }
+        for s in app.room.snakes where s.act != .sleep { list.append("\(s.name) \(s.act)") }
+        for t in app.room.tigers where t.act != .sleep { list.append("\(t.name) \(t.act)") }
+        for c in app.room.critters where c.act != .sleep { list.append("\(c.name) \(c.act)") }
+        return list
     }
 
     func testEveryPetSleepsInCalmMode() {
