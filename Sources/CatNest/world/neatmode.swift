@@ -10,24 +10,11 @@ import CoreGraphics
 import QuartzCore
 #endif
 
-/// 安静模式里的"整理"：建筑往两边归位、玩具收进柜子，宠物都待在自己的位置附近，醒着、少走动，困了才睡；关掉以后放回原样。
+/// 安静模式里的"整理"：建筑往两边归位、玩具收进柜子，宠物都回自己的位置睡觉；关掉以后放回原样。
 /// 什么时候整理由 AppCalm.swift 决定（手动打开或学习计时；自动安静不整理）
 enum NeatRules {
-    /// 整理时接下来干嘛
-    enum Next: Equatable { case idle, stroll, goHome, sleep }
-
-    /// 醒着的时候大多待在自己的位置上，偶尔出来走一小段再回去；真的困了才睡。roll：0...1 的随机数
-    static func next(atPlace: Bool, sleepy: Bool, roll: Double) -> Next {
-        if atPlace { return sleepy ? .sleep : (roll < 0.1 ? .stroll : .idle) }
-        return sleepy || roll < 0.6 ? .goHome : .idle
-    }
-
-    /// 没有精力值的宠物（老虎、蛇）困不困：白天不睡，夜里偶尔打个盹
-    static func dozy(hour: Int, roll: Double) -> Bool { roll < (hour >= 8 && hour < 21 ? 0 : 0.012) }
-
-    @MainActor static func dozy() -> Bool {
-        dozy(hour: Calendar.current.component(.hour, from: Date()), roll: .random(in: 0..<1))
-    }
+    /// 一觉睡多久。醒了看看饿不饿，再接着睡
+    static func nap() -> Double { .random(in: 120...240) }
 
     /// x 在地面上的比例（最左 0，最右 1），和反过来
     static func fraction(of x: CGFloat, on g: Floor) -> CGFloat {
@@ -51,7 +38,7 @@ extension Playroom {
         syncLayout(previousGround: ground)      // 先算好建筑停在哪，宠物才知道往哪走
         settlePets()
         requestFrame()
-        Log.debug("安静模式：建筑归位，宠物回家")
+        Log.debug("安静模式：建筑归位，宠物回家睡觉")
     }
 
     /// 关掉：东西放回原来的地方，宠物继续玩

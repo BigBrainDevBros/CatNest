@@ -51,7 +51,7 @@ final class PetHome: PixelMouseHandler {
     private let view: PixelView
     private var velY: CGFloat = 0
     private var sliding = false
-    private var ground = Floor(y: 0, minX: 0, maxX: 0)
+    private(set) var ground = Floor(y: 0, minX: 0, maxX: 0)
     private var wobbleUntil: CFTimeInterval = 0
     /// 仓鼠跑轮转到第几帧（仓鼠在上面跑的时候由它来改）
     var spin = 0 {

@@ -318,33 +318,18 @@ final class Tiger: PixelMouseHandler {
         return min(max(h.settledBedX, lo), hi)
     }
 
-    /// 整理时：醒着待在自己的位置（见 NeatBeds.swift），偶尔走一小段，困了才睡
+    /// 整理时：走回自己的位置睡觉（见 NeatBeds.swift）
     private func neatDecide(_ now: CFTimeInterval) {
-        guard let bed = room.neatBed(of: id) else { neatIdle(now); return }
+        guard let bed = room.neatBed(of: id) else { neatSleep(now); return }
         let (lo, hi) = walkRange(lastFloor)
-        let x = room.neatX(bed, home: .tigerDen).map { min(max($0, lo), hi) }
-        switch NeatRules.next(atPlace: x.map { abs($0 - pos.x) < 4 } ?? false, sleepy: false, roll: .random(in: 0..<1)) {
-        case .stroll:
-            walk(to: min(max(pos.x + (Bool.random() ? 1 : -1) * .random(in: 100...240), lo), hi), then: .sit, now)
-        case .goHome:
-            if let x {
-                walk(to: x, then: .loaf, now)
-            } else if !room.playhouse.moveIn(self, bed, room: room, now) {
-                set(.sit, now, 1.5)
-            }
-        default:
-            neatIdle(now)
+        if let x = room.neatX(bed, home: .tigerDen).map({ min(max($0, lo), hi) }) {
+            if abs(x - pos.x) < 4 { neatSleep(now) } else { walk(to: x, then: .sleep, now) }
+        } else if !room.playhouse.moveIn(self, bed, room: room, now) {
+            set(.sit, now, 1.5)
         }
     }
 
-    /// 在自己的位置上：趴着、坐着、舔爪子、打哈欠，偶尔打个盹
-    func neatIdle(_ now: CFTimeInterval) {
-        if NeatRules.dozy() {
-            set(.sleep, now, .random(in: 40...90))
-        } else {
-            begin(pick([(30, .loaf), (20, .sit), (18, .groom), (8, .yawn), (8, .stand)]), now)
-        }
-    }
+    func neatSleep(_ now: CFTimeInterval) { set(.sleep, now, NeatRules.nap()) }
 
     /// 开始 / 结束整理时：马上重新想想要干嘛
     func settle(_ now: CFTimeInterval) {

@@ -168,30 +168,18 @@ extension Snake {
         }
     }
 
-    /// 整理时：醒着待在自己的位置（见 NeatBeds.swift），偶尔爬一小段，困了才睡
+    /// 整理时：爬回自己的位置盘着睡（见 NeatBeds.swift）
     func neatDecide(_ now: CFTimeInterval) {
-        guard let bed = room.neatBed(of: id) else { neatIdle(now); return }
+        guard let bed = room.neatBed(of: id) else { neatSleep(now); return }
         let (lo, hi) = walkRange(lastFloor)
-        let x = room.neatX(bed, home: .terrarium).map { min(max($0, lo), hi) }
-        switch NeatRules.next(atPlace: x.map { abs($0 - pos.x) < 4 } ?? false, sleepy: false, roll: .random(in: 0..<1)) {
-        case .stroll:
-            walk(to: min(max(pos.x + (Bool.random() ? 1 : -1) * .random(in: 70...160), lo), hi), then: .tongue, now)
-        case .goHome:
-            if let x {
-                walk(to: x, then: .rest, now)
-            } else if !room.playhouse.moveIn(self, bed, room: room, now) {
-                set(.rest, now, 1.5)
-            }
-        default:
-            neatIdle(now)
+        if let x = room.neatX(bed, home: .terrarium).map({ min(max($0, lo), hi) }) {
+            if abs(x - pos.x) < 4 { neatSleep(now) } else { walk(to: x, then: .sleep, now) }
+        } else if !room.playhouse.moveIn(self, bed, room: room, now) {
+            set(.rest, now, 1.5)
         }
     }
 
-    /// 在自己的位置上：趴着、盘着、吐信子、抬头看看，偶尔打个盹
-    func neatIdle(_ now: CFTimeInterval) {
-        let a: Act = NeatRules.dozy() ? .sleep : pickWeighted([(18, .rest), (18, .coil), (14, .tongue), (10, .raise)])
-        set(a, now, a == .sleep ? .random(in: 40...90) : Self.defaultDuration(a))
-    }
+    func neatSleep(_ now: CFTimeInterval) { set(.sleep, now, NeatRules.nap()) }
 
     /// 开始 / 结束整理时：马上重新想想要干嘛
     func settle(_ now: CFTimeInterval) {

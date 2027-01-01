@@ -524,48 +524,27 @@ extension Dog {
         let tx = min(max(x, lo), hi)
         if abs(tx - pos.x) < 4 {
             mood = min(1, mood + PetHomeRules.comfort(level: room.home(.dogBed)?.level ?? 1))
-            set(.sleep, now, .random(in: 60...150))
+            set(.sleep, now, room.neatMode ? NeatRules.nap() : .random(in: 60...150))
         } else {
             walkToSocial(x: tx, then: .sleep, faceLeft: Bool.random(), duration: .random(in: 60...150), now: now)
             actUntil = now + 90
         }
     }
 
-    /// 整理时：醒着待在自己的位置（见 NeatBeds.swift），偶尔走一小段，困了才睡
+    /// 整理时：去自己的位置睡觉（见 NeatBeds.swift）
     func neatDecide(_ now: CFTimeInterval) {
-        guard let bed = room.neatBed(of: id) else { neatIdle(now); return }
-        let (lo, hi) = walkRange(lastFloor)
-        let x = room.neatX(bed, home: .dogBed).map { min(max($0, lo), hi) }
-        let next = NeatRules.next(atPlace: x.map { abs($0 - pos.x) < 6 } ?? false, sleepy: needs.isTired, roll: .random(in: 0..<1))
-        switch (next, bed) {
-        case (.idle, _):
-            neatIdle(now)
-        case (.stroll, _):
-            let far = pos.x + (Bool.random() ? 1 : -1) * .random(in: 90...220)
-            walkToSocial(x: min(max(far, lo), hi), then: .sit, faceLeft: Bool.random(), duration: .random(in: 4...9), now: now)
-            actUntil = now + 30
-        case (_, .upstairs), (_, .downstairs):
+        guard let bed = room.neatBed(of: id) else { neatSleep(now); return }
+        switch bed {
+        case .upstairs, .downstairs:
             if !room.playhouse.moveIn(self, bed, room: room, now) { set(.sit, now, 1.5) }
-        case (_, .dogHouse) where needs.isTired && usableHouse() != nil:
+        case .dogHouse where usableHouse() != nil:
             if let h = usableHouse() { goToHouse(h, now) }
         default:
-            guard let x else { neatIdle(now); return }
-            if needs.isTired { restAt(x, now); return }
-            walkToSocial(x: x, then: Bool.random() ? .sit : .lie, faceLeft: Bool.random(), duration: .random(in: 6...14), now: now)
-            actUntil = now + 90
+            if let x = room.neatX(bed, home: .dogBed) { restAt(x, now) } else { neatSleep(now) }
         }
     }
 
-    /// 在自己的位置上：困了就睡，不困就坐着、趴着、摇尾巴、做点小动作
-    func neatIdle(_ now: CFTimeInterval) {
-        if needs.isTired {
-            set(.sleep, now, .random(in: 60...150))
-            return
-        }
-        let a = pickWeighted([(20, .sit), (20, .lie), (16, .wagSit), (8, .headTilt), (5, .yawn), (5, .stretch), (5, .scratch), (3, .bellyUp)])
-        let long = a == .sit || a == .lie || a == .wagSit
-        set(a, now, long ? .random(in: 8...20) : Self.defaultDuration(a))
-    }
+    func neatSleep(_ now: CFTimeInterval) { set(.sleep, now, NeatRules.nap()) }
 
     /// 开始 / 结束整理时：手上没有要紧事的话，马上重新想想要干嘛
     func settle(_ now: CFTimeInterval) {
@@ -573,7 +552,7 @@ extension Dog {
         switch act {
         case .dragged, .falling: return
         case .inHouse:
-            if !room.neatMode || !needs.isTired { actUntil = min(actUntil, now + .random(in: 1...6)) }
+            if !room.neatMode { actUntil = min(actUntil, now + .random(in: 1...6)) }
         default:
             interrupt()
             set(.stand, now, .random(in: 0.2...1.2))
@@ -622,6 +601,7 @@ extension Dog {
         }
         pos.x = h.doorX
         pos.y = lastFloor.y
+        if room.neatMode { return }                     // 安静模式：一直睡在窝里
         let rested = needs.energy > 0.97 && now - actStart > 30
         if now >= actUntil || rested { leaveHouse(now) }
     }

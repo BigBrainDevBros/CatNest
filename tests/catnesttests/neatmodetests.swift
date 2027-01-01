@@ -41,17 +41,6 @@ final class NeatModeTests: XCTestCase {
         XCTAssertLessThan(NeatBeds.floorX(9, of: 10, from: 0, to: 100, step: 120), 100)
     }
 
-    /// 醒着的不睡觉，只是少走动；困了才睡
-    func testAwakePetsStayPutInsteadOfSleeping() {
-        let rolls = stride(from: 0.0, to: 1.0, by: 0.01)
-        let awake = rolls.map { NeatRules.next(atPlace: true, sleepy: false, roll: $0) }
-        XCTAssertFalse(awake.contains(.sleep))
-        XCTAssertEqual(awake.filter { $0 == .stroll }.count, 10)
-        XCTAssertTrue(rolls.allSatisfy { NeatRules.next(atPlace: true, sleepy: true, roll: $0) == .sleep })
-        XCTAssertTrue(rolls.allSatisfy { NeatRules.next(atPlace: false, sleepy: true, roll: $0) == .goHome })
-        XCTAssertLessThan(rolls.filter { NeatRules.dozy(hour: 12, roll: $0) }.count, rolls.filter { NeatRules.dozy(hour: 23, roll: $0) }.count)
-    }
-
     func testWidestGapIsBetweenBuildings() {
         let g = NeatBeds.widestGap([(700, 900), (0, 200), (150, 300)], minX: 0, maxX: 1000)
         XCTAssertEqual(g.0, 300); XCTAssertEqual(g.1, 700)

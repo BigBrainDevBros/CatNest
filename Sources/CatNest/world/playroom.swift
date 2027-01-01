@@ -38,6 +38,7 @@ final class Playroom {
     var neatGap: (Double, Double)?              // 整理好以后，建筑之间的空地（见 NeatBeds.swift）
     var neatRestore: LayoutSnapshot?            // 整理之前的摆法，关掉时放回去；nil = 没在整理（见 NeatMode.swift）
     var neatMode: Bool { neatRestore != nil }
+    var toysToStore: [Toy] = []                  // 点了"整理"，等着收进柜子的玩具（见 RoomLayout.swift）
     var neatToys: [(Toy, CGFloat)] = []         // 整理时在外面的玩具，和它在地面上的位置（0...1）
     var neatStored: [Toy] = []                  // 其中已经收进柜子的
     var isEnlarged = false                      // 全屏小屋开着，建筑放大了（见 RoomLayout.swift）
@@ -241,6 +242,7 @@ final class Playroom {
         syncHomes()
         syncLayout(previousGround: oldGround)
         if neatMode { neatStoreToys() }
+        if !toysToStore.isEmpty { storeTidiedToys() }
         tree.step(now: now, dt: dt, ground: ground)
         dogHouse?.step(now: now, dt: dt, ground: ground)
         aquarium?.step(now: now, dt: dt, ground: ground)

@@ -29,7 +29,13 @@ extension AppDelegate {
         list.append(MenuAction(title: L10n.tr("Fish Shop…", "小鱼干商店…", "小魚乾商店…"), symbol: "cart") { [unowned self] in
             self.openShop(near: nil)
         })
-        if !awaitingStarter { list.append(calmMenu()) }                     // 见 AppCalm.swift
+        if !awaitingStarter {
+            list.append(calmMenu())                                         // 见 AppCalm.swift
+            list.append(MenuAction(title: L10n.tr("Tidy Up Homes & Toys", "整理房子和玩具", "整理房子和玩具"), symbol: "wand.and.stars") { [unowned self] in
+                self.room.tidyUp()
+                self.persist()
+            })
+        }
         if let all = showAllMenuAction() { list.append(all) }
         list.append(.separator)
 

@@ -154,7 +154,7 @@ extension CatController {
             return
         }
         if room?.neatBed(of: self.id) == .tree(id) {        // 整理时：这就是它的位置
-            neatIdle(now)
+            neatSleep(now)
             return
         }
         arriveTreeSpot(s, now)
@@ -277,7 +277,7 @@ extension CatController {
         inCondo = true
         surface = .tree(spot: CatTree.condoID, offsetX: 2 * ps)
         Log.debug("\(name) 钻进了猫窝")
-        if needs.isSleepy || (room?.neatMode != true && Double.random(in: 0..<1) < 0.6) {
+        if needs.isSleepy || room?.neatMode == true || Double.random(in: 0..<1) < 0.6 {
             setActivity(.sleeping, now, duration: .random(in: 40...120))
         } else {
             setActivity(.loafing, now, duration: .random(in: 6...12))      // 醒着：门口的眼睛一眨一眨

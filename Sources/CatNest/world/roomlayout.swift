@@ -114,6 +114,37 @@ extension Playroom {
                                      minX: Double(ground.minX), maxX: Double(ground.maxX))
     }
 
+    /// 菜单里的"整理"：建筑摆整齐，地上的玩具收进柜子。摆好就一直这样，不会自己放回去
+    func tidyUp() {
+        guard ground.maxX > ground.minX, !isDraggingBuilding else { return }
+        toysToStore = toys.filter { !$0.inCabinet && !$0.isTucked }
+        neatToys = []                               // 安静模式收进去的也留在柜子里
+        neatStored = []
+        if isEnlarged {
+            layoutDone = ""                         // 全屏小屋有自己的摆法：下一帧重新排
+        } else {
+            arrangeTwoSides(buildings)
+            if neatMode { neatRestore = snapshotLayout(on: ground) }
+        }
+        let hanging = homes.filter { $0.kind.hangs && $0.placed && !isTucked(.home($0.kind)) }.sorted { $0.pos.x < $1.pos.x }
+        let items = hanging.map { TidyLayout.Item(left: Double($0.halfWidth), right: Double($0.halfWidth)) }
+        if let top = hanging.first?.ground, let xs = TidyLayout.centers(items, minX: Double(top.minX), maxX: Double(top.maxX)) {
+            for (h, x) in zip(hanging, xs) { h.place(centerX: CGFloat(x), ground: top) }
+        }
+        requestFrame()
+        Log.debug("整理：建筑摆整齐，收 \(toysToStore.count) 个玩具")
+    }
+
+    /// 把要收的玩具放进柜子。有宠物正在玩的等它玩完（每帧看一眼）；你拿起来的就不收了
+    func storeTidiedToys() {
+        toysToStore.removeAll { toy in
+            if toy.inCabinet || toy.heldByUser || toy.isTucked { return true }
+            guard toy.isOnFloor, !toy.occupied, toy.claimedBy == nil else { return false }
+            store(toy, slot: nil)
+            return true
+        }
+    }
+
     /// 全屏小屋：按现在的左右顺序均匀排开
     private func arrangeEvenly(_ list: [Building]) {
         let sorted = list.sorted { $0.x < $1.x }

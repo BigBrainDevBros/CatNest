@@ -61,14 +61,6 @@ enum CritterRules {
         }
     }
 
-    /// 整理时：少飞、少走、少睡，别的照常
-    static func neat(_ o: (Double, Critter.Act)) -> (Double, Critter.Act) {
-        switch o.1 {
-        case .fly, .move, .sleep: return (o.0 * 0.2, o.1)
-        default: return o
-        }
-    }
-
     /// 飞一段要多久（秒），p 是飞到哪了（0...1）时在直线上面多高
     static func flightTime(distance: Double) -> Double { min(4, max(0.5, distance / 230)) }
     static func flightArc(_ p: Double, distance: Double) -> Double {
@@ -182,7 +174,7 @@ final class Critter: PixelMouseHandler {
     }
 
     var isHungry: Bool { fullness < 0.3 }
-    private var isCalm: Bool { room.loop?.calmMode == true && !room.neatMode }      // 整理时醒着
+    private var isCalm: Bool { room.loop?.calmMode == true || room.neatMode }
     private var onGround: Bool { if case .ground = place { return true } else { return false } }
 
     /// 在屏幕上实际占的范围
@@ -334,14 +326,13 @@ final class Critter: PixelMouseHandler {
             goHome(then: .sleep, now)
             return
         }
-        // 整理时：大多待在笼子里，醒着，偶尔出来转一转
-        if room.neatMode, place != .home, spot(.home) != nil, Double.random(in: 0..<1) < 0.6 {
-            goHome(then: .idle, now)
+        if room.neatMode {                              // 没有笼子：就在这里睡
+            set(.sleep, now, NeatRules.nap())
             return
         }
         let hour = Calendar.current.component(.hour, from: Date())
         let ctx = CritterRules.Context(calm: isCalm, daytime: hour >= 7 && hour < 20, onGround: onGround)
-        let options = CritterRules.weights(kind, ctx).map { room.neatMode ? CritterRules.neat($0) : $0 }.map { (recentActs.contains($0.1) ? $0.0 * 0.4 : $0.0, $0.1) }
+        let options = CritterRules.weights(kind, ctx).map { (recentActs.contains($0.1) ? $0.0 * 0.4 : $0.0, $0.1) }
         let chosen = pick(options)
         recentActs.append(chosen)
         if recentActs.count > 3 { recentActs.removeFirst() }

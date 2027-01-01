@@ -48,7 +48,7 @@ extension CatController: PlayGuest {
         case .slide:
             if activity != .loafing { setActivity(.loafing, now, duration: 60) }
         case .stay:
-            if case .walking = activity { neatIdle(now) } else if now >= activityEnd { neatIdle(now) }
+            if case .walking = activity { neatSleep(now) } else if now >= activityEnd { neatSleep(now) }
         }
     }
 
@@ -120,7 +120,7 @@ extension Dog: PlayGuest {
         case .slide:
             if act != .lie { set(.lie, now, 60) }
         case .stay:
-            if act == .walk || now >= actUntil { neatIdle(now) }
+            if act == .walk || now >= actUntil { neatSleep(now) }
         }
     }
 
@@ -181,7 +181,7 @@ extension Snake: PlayGuest {
     func tourPose(_ s: TourSpot, _ now: CFTimeInterval) {
         facingLeft = s.facingLeft
         if s.motion == .stay {
-            if act == .slither || now >= actUntil { neatIdle(now) }
+            if act == .slither || now >= actUntil { neatSleep(now) }
         } else if s.motion == .rest {
             if act != .coil { set(.coil, now, 60) }
         } else {
@@ -246,7 +246,7 @@ extension Tiger: PlayGuest {
     func tourPose(_ s: TourSpot, _ now: CFTimeInterval) {
         facingLeft = s.facingLeft
         if s.motion == .stay {
-            if act == .walk || now >= actUntil { neatIdle(now) }
+            if act == .walk || now >= actUntil { neatSleep(now) }
             return
         }
         let want: Act = s.motion == .rest ? .loaf : .walk
