@@ -161,10 +161,14 @@ final class SettingsPanelController: NSWindowController {
         let sizeLbl = NSTextField(labelWithString: L10n.tr("Pet Size:", "宠物大小：", "寵物大小："))
         sizeLbl.frame = NSRect(x: 20, y: 180, width: 110, height: 22)
         let minusBtn = NSButton(title: "−", target: self, action: #selector(scaleDown))
+        minusBtn.toolTip = L10n.tr("Decrease Pet Size", "缩小宠物", "縮小寵物")
+        minusBtn.setAccessibilityLabel(minusBtn.toolTip)
         minusBtn.frame = NSRect(x: 135, y: 176, width: 36, height: 26)
         sizeLabel.frame = NSRect(x: 178, y: 180, width: 54, height: 22)
         sizeLabel.alignment = .center
         let plusBtn = NSButton(title: "+", target: self, action: #selector(scaleUp))
+        plusBtn.toolTip = L10n.tr("Increase Pet Size", "放大宠物", "放大寵物")
+        plusBtn.setAccessibilityLabel(plusBtn.toolTip)
         plusBtn.frame = NSRect(x: 236, y: 176, width: 36, height: 26)
 
         loginCheck.title = L10n.tr("Launch CatNest at Login", "开机自动启动 CatNest", "開機自動啟動 CatNest")
