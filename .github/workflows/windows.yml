@@ -1,5 +1,5 @@
-# 在 GitHub 的 Windows 机器上编译 CatNest.exe，打成 zip 放在这次运行的"Artifacts"里下载。
-name: Windows build
+# 在 GitHub 的 Windows 机器上Build Windows Executable CatNest.exe，打成 zip 放在这次运行的"Artifacts"里下载。
+name: Windows Build
 
 on:
   push:
@@ -11,27 +11,32 @@ permissions:
 
 jobs:
   build:
+    name: Build Windows Archive
     runs-on: windows-2022
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - name: Check Out Repository
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: 安装 Swift
+      - name: Set Up Swift
         uses: compnerd/gha-setup-swift@main
         with:
           branch: swift-6.1.2-release
           tag: 6.1.2-RELEASE
 
-      - name: 编译
+      - name: Build Windows Executable
         # /SUBSYSTEM:WINDOWS：双击打开时不弹黑色的命令行窗口
         run: swift build -c release -Xlinker /SUBSYSTEM:WINDOWS -Xlinker /ENTRY:mainCRTStartup
 
-      - name: 打包（exe + Swift 运行库）
+      - name: Package Executable And Swift Runtime
         shell: pwsh
         run: ./scripts/package-windows.ps1
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload Windows Archive
+        uses: actions/upload-artifact@v4
         with:
           name: CatNest-windows
           path: build/CatNest-windows.zip
+          if-no-files-found: error
